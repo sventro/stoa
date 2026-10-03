@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -123,45 +123,25 @@ private fun RoomSwitcherRail(
     onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    // One persistent accent bar that snaps to the selected tile — no glide animation.
-    val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
-    val barOffset = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp
-    Box {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
-        ) {
-            items(
-                count = state.rooms.size,
-                key = { index -> state.rooms[index].roomId.value },
-            ) { index ->
-                val room = state.rooms[index]
-                RailAvatar(
-                    room = room,
-                    isSelected = room.roomId == selectedRoomId,
-                    onClick = { onRoomClick(room) },
-                )
-            }
-            item(key = "all_rooms") {
-                AllRoomsRailButton(onClick = onAllRoomsClick)
-            }
-        }
-        if (selectedIndex >= 0) {
-            // Telegram-style accent bar: full tile height, rounded, gliding on the left edge.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 4.dp)
-                    .offset(y = barOffset)
-                    .width(AccentBarWidth)
-                    .height(RoomRailTileHeight)
-                    .background(
-                        color = ElementTheme.colors.bgActionPrimaryRest,
-                        shape = RoundedCornerShape(percent = 50),
-                    )
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
+    ) {
+        items(
+            count = state.rooms.size,
+            key = { index -> state.rooms[index].roomId.value },
+        ) { index ->
+            val room = state.rooms[index]
+            RailAvatar(
+                room = room,
+                isSelected = room.roomId == selectedRoomId,
+                onClick = { onRoomClick(room) },
             )
+        }
+        item(key = "all_rooms") {
+            AllRoomsRailButton(onClick = onAllRoomsClick)
         }
     }
 }
@@ -170,7 +150,6 @@ private fun RoomSwitcherRail(
  * Height of one rail tile including its vertical padding (avatar plus up to two label lines);
  * drives the accent bar's glide.
  */
-private val RoomRailTileHeight = 96.dp
 
 @Composable
 private fun RailAvatar(
@@ -178,60 +157,77 @@ private fun RailAvatar(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(
-                onClick = onClick,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .clickable(onClick = onClick),
     ) {
-        Box {
-            Avatar(
-                avatarData = room.avatarData,
-                avatarType = AvatarType.Room(
-                    heroes = room.heroes,
-                    isTombstoned = room.isTombstoned,
-                ),
+        if (isSelected) {
+            // The selected tile's own leading border: flush to the tile's left edge, full tile
+            // height with a small vertical inset, rounded ends — part of the tile, not an overlay.
+            Box(
                 modifier = Modifier
-                    .padding(top = 6.dp)
-                    .size(44.dp)
-                    .then(
-                        if (isSelected) {
-                            Modifier.background(
-                                color = ElementTheme.colors.bgAccentSelected,
-                                shape = RoundedCornerShape(percent = 50),
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
+                    .align(Alignment.CenterStart)
+                    .padding(vertical = 6.dp)
+                    .fillMaxHeight()
+                    .width(AccentBarWidth)
+                    .background(
+                        color = ElementTheme.colors.bgActionPrimaryRest,
+                        shape = RoundedCornerShape(percent = 50),
+                    )
             )
-            if (room.hasNewContent) {
-                UnreadIndicatorAtom(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(14.dp),
-                    count = railUnreadCount(room),
-                    color = if (railIsHighlighted(room)) {
-                        ElementTheme.colors.unreadIndicator
-                    } else {
-                        ElementTheme.colors.iconQuaternary
-                    },
-                )
-            }
         }
-        Text(
-            text = room.name ?: room.roomId.value,
-            style = ElementTheme.typography.fontBodySmMedium,
-            color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-                .fillMaxWidth(),
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                Avatar(
+                    avatarData = room.avatarData,
+                    avatarType = AvatarType.Room(
+                        heroes = room.heroes,
+                        isTombstoned = room.isTombstoned,
+                    ),
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .size(44.dp)
+                        .then(
+                            if (isSelected) {
+                                Modifier.background(
+                                    color = ElementTheme.colors.bgAccentSelected,
+                                    shape = RoundedCornerShape(percent = 50),
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
+                )
+                if (room.hasNewContent) {
+                    UnreadIndicatorAtom(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(14.dp),
+                        count = railUnreadCount(room),
+                        color = if (railIsHighlighted(room)) {
+                            ElementTheme.colors.unreadIndicator
+                        } else {
+                            ElementTheme.colors.iconQuaternary
+                        },
+                    )
+                }
+            }
+            Text(
+                text = room.name ?: room.roomId.value,
+                style = ElementTheme.typography.fontBodySmMedium,
+                color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -304,8 +300,6 @@ private fun RoomSwitcherSidebar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
-        val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
-        val barOffset = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp
         Box {
             LazyColumn(
                 modifier = Modifier.fillMaxHeight(),
@@ -326,27 +320,9 @@ private fun RoomSwitcherSidebar(
                     AllRoomsSidebarRow(onClick = onAllRoomsClick)
                 }
             }
-            if (selectedIndex >= 0) {
-                // Telegram-style accent bar: full row height, rounded, gliding on the left edge.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 4.dp)
-                        .offset(y = barOffset)
-                        .width(AccentBarWidth)
-                        .height(RoomSidebarRowHeight)
-                        .background(
-                            color = ElementTheme.colors.bgActionPrimaryRest,
-                            shape = RoundedCornerShape(percent = 50),
-                        )
-                )
-            }
         }
     }
 }
-
-/** Height of one sidebar row; drives the sidebar accent bar's glide. */
-private val RoomSidebarRowHeight = 56.dp
 
 @Composable
 private fun SidebarRow(
@@ -354,51 +330,71 @@ private fun SidebarRow(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .combinedClickable(
-                onClick = onClick,
-                indication = ripple(),
-                interactionSource = remember { MutableInteractionSource() }
-            )
-            .padding(horizontal = 16.dp)
-            .then(
-                if (isSelected) {
-                    Modifier.background(ElementTheme.colors.bgAccentSelected)
-                } else {
-                    Modifier
-                }
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .height(56.dp),
     ) {
-        Avatar(
-            avatarData = room.avatarData,
-            avatarType = AvatarType.Room(
-                heroes = room.heroes,
-                isTombstoned = room.isTombstoned,
-            ),
-        )
-        Text(
-            text = room.name ?: room.roomId.value,
-            style = ElementTheme.typography.fontBodyMdMedium,
-            color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
-        if (room.hasNewContent) {
-            UnreadIndicatorAtom(
-                count = railUnreadCount(room),
-                color = if (room.isHighlighted) {
-                    ElementTheme.colors.unreadIndicator
-                } else {
-                    ElementTheme.colors.iconQuaternary
-                },
+        if (isSelected) {
+            // The selected row's own leading border: flush to the row's left edge, full height
+            // with a small vertical inset, rounded ends — part of the row, not an overlay.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(vertical = 6.dp)
+                    .fillMaxHeight()
+                    .width(AccentBarWidth)
+                    .background(
+                        color = ElementTheme.colors.bgActionPrimaryRest,
+                        shape = RoundedCornerShape(percent = 50),
+                    )
             )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .combinedClickable(
+                    onClick = onClick,
+                    indication = ripple(),
+                    interactionSource = remember { MutableInteractionSource() }
+                )
+                .padding(horizontal = 16.dp)
+                .then(
+                    if (isSelected) {
+                        Modifier.background(ElementTheme.colors.bgAccentSelected)
+                    } else {
+                        Modifier
+                    }
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Avatar(
+                avatarData = room.avatarData,
+                avatarType = AvatarType.Room(
+                    heroes = room.heroes,
+                    isTombstoned = room.isTombstoned,
+                ),
+            )
+            Text(
+                text = room.name ?: room.roomId.value,
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            if (room.hasNewContent) {
+                UnreadIndicatorAtom(
+                    count = railUnreadCount(room),
+                    color = if (room.isHighlighted) {
+                        ElementTheme.colors.unreadIndicator
+                    } else {
+                        ElementTheme.colors.iconQuaternary
+                    },
+                )
+            }
         }
     }
 }
