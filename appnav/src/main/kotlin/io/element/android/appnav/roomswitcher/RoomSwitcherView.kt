@@ -152,7 +152,7 @@ private fun RailAvatar(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    val selectionBarColor = ElementTheme.colors.bgActionPrimaryRest
+    val selectionBarColor = ElementTheme.colors.textActionAccent
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -161,6 +161,8 @@ private fun RailAvatar(
                     // The selection bar drawn in the tile's own coordinate space: exactly as tall
                     // as the tile's real measured size, flush left, fully rounded ends. No
                     // separate coordinates (cannot drift), no constrained child (cannot collapse).
+                    // Same token as the selected label, so bar and text stay identical under any
+                    // future accent-colour setting.
                     Modifier.drawBehind {
                         drawRoundRect(
                             color = selectionBarColor,
@@ -324,7 +326,7 @@ private fun SidebarRow(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    val selectionBarColor = ElementTheme.colors.bgActionPrimaryRest
+    val selectionBarColor = ElementTheme.colors.textActionAccent
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -332,7 +334,9 @@ private fun SidebarRow(
             .then(
                 if (isSelected) {
                     // The selection bar drawn in the row's own coordinate space: exactly as tall
-                    // as the row's real measured size, flush left, fully rounded ends.
+                    // as the row's real measured size, flush left, fully rounded ends. Same token
+                    // as the selected label, so bar and text stay identical under any future
+                    // accent-colour setting.
                     Modifier.drawBehind {
                         drawRoundRect(
                             color = selectionBarColor,
