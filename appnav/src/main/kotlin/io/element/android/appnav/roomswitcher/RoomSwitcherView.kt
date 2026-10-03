@@ -17,10 +17,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -124,33 +123,56 @@ private fun RoomSwitcherRail(
     onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxHeight(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
-    ) {
-        items(
-            count = state.rooms.size,
-            key = { index -> state.rooms[index].roomId.value },
-        ) { index ->
-            val room = state.rooms[index]
-            RailAvatar(
-                room = room,
-                isSelected = room.roomId == selectedRoomId,
-                onClick = { onRoomClick(room) },
-            )
+    // Single overlay accent bar that snaps to the selected tile: explicit dimensions, positioned
+    // by index times the tile pitch. The bar's height is the tile pitch, so it visually hugs the
+    // selected tile's full height.
+    val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
+    val barOffset = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp
+    Box {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
+        ) {
+            items(
+                count = state.rooms.size,
+                key = { index -> state.rooms[index].roomId.value },
+            ) { index ->
+                val room = state.rooms[index]
+                RailAvatar(
+                    room = room,
+                    isSelected = room.roomId == selectedRoomId,
+                    onClick = { onRoomClick(room) },
+                )
+            }
+            item(key = "all_rooms") {
+                AllRoomsRailButton(onClick = onAllRoomsClick)
+            }
         }
-        item(key = "all_rooms") {
-            AllRoomsRailButton(onClick = onAllRoomsClick)
+        if (selectedIndex >= 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 4.dp)
+                    .offset(y = barOffset)
+                    .width(AccentBarWidth)
+                    .height(RoomRailTileHeight)
+                    .background(
+                        color = ElementTheme.colors.bgActionPrimaryRest,
+                        shape = RoundedCornerShape(percent = 50),
+                    )
+            )
         }
     }
 }
 
 /**
- * Height of one rail tile including its vertical padding (avatar plus up to two label lines);
- * drives the accent bar's glide.
+ * The rail tile's pitch: the measured height of one tile (avatar plus a two-line label) with its
+ * vertical paddings — 6dp top pad + 44dp avatar + 2 x 2dp label pads + 2 x 17dp label line height.
+ * Drives the overlay accent bar's snap offset, so it must track the real tile height.
  */
+private val RoomRailTileHeight = 88.dp
 
 @Composable
 private fun RailAvatar(
@@ -158,79 +180,58 @@ private fun RailAvatar(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isSelected) {
-            // The selected tile's own leading border: flush to the tile's left edge, spanning the
-            // tile's exact full height, rounded ends — part of the tile, not an overlay.
-            // The parent reports a finite height via IntrinsicSize.Min (lazy items measure with
-            // unbounded height, where a plain fill would collapse), so fillMaxHeight is finite.
-            Box(
+        Box {
+            Avatar(
+                avatarData = room.avatarData,
+                avatarType = AvatarType.Room(
+                    heroes = room.heroes,
+                    isTombstoned = room.isTombstoned,
+                ),
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(AccentBarWidth)
-                    .background(
-                        color = ElementTheme.colors.bgActionPrimaryRest,
-                        shape = RoundedCornerShape(percent = 50),
-                    )
-            )
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box {
-                Avatar(
-                    avatarData = room.avatarData,
-                    avatarType = AvatarType.Room(
-                        heroes = room.heroes,
-                        isTombstoned = room.isTombstoned,
-                    ),
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .size(44.dp)
-                        .then(
-                            if (isSelected) {
-                                Modifier.background(
-                                    color = ElementTheme.colors.bgAccentSelected,
-                                    shape = RoundedCornerShape(percent = 50),
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
-                )
-                if (room.hasNewContent) {
-                    UnreadIndicatorAtom(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(14.dp),
-                        count = railUnreadCount(room),
-                        color = if (railIsHighlighted(room)) {
-                            ElementTheme.colors.unreadIndicator
+                    .padding(top = 6.dp)
+                    .size(44.dp)
+                    .then(
+                        if (isSelected) {
+                            Modifier.background(
+                                color = ElementTheme.colors.bgAccentSelected,
+                                shape = RoundedCornerShape(percent = 50),
+                            )
                         } else {
-                            ElementTheme.colors.iconQuaternary
-                        },
-                    )
-                }
-            }
-            Text(
-                text = room.name ?: room.roomId.value,
-                style = ElementTheme.typography.fontBodySmMedium,
-                color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                    .fillMaxWidth(),
+                            Modifier
+                        }
+                    ),
             )
+            if (room.hasNewContent) {
+                UnreadIndicatorAtom(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(14.dp),
+                    count = railUnreadCount(room),
+                    color = if (railIsHighlighted(room)) {
+                        ElementTheme.colors.unreadIndicator
+                    } else {
+                        ElementTheme.colors.iconQuaternary
+                    },
+                )
+            }
         }
+        Text(
+            text = room.name ?: room.roomId.value,
+            style = ElementTheme.typography.fontBodySmMedium,
+            color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .fillMaxWidth(),
+        )
     }
 }
 
@@ -303,6 +304,8 @@ private fun RoomSwitcherSidebar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
+        val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
+        val barOffset = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp
         Box {
             LazyColumn(
                 modifier = Modifier.fillMaxHeight(),
@@ -323,9 +326,26 @@ private fun RoomSwitcherSidebar(
                     AllRoomsSidebarRow(onClick = onAllRoomsClick)
                 }
             }
+            if (selectedIndex >= 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 4.dp)
+                        .offset(y = barOffset)
+                        .width(AccentBarWidth)
+                        .height(RoomSidebarRowHeight)
+                        .background(
+                            color = ElementTheme.colors.bgActionPrimaryRest,
+                            shape = RoundedCornerShape(percent = 50),
+                        )
+                )
+            }
         }
     }
 }
+
+/** Height of one sidebar row; drives the sidebar overlay accent bar's snap offset. */
+private val RoomSidebarRowHeight = 56.dp
 
 @Composable
 private fun SidebarRow(
@@ -333,71 +353,51 @@ private fun SidebarRow(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(56.dp)
+            .combinedClickable(
+                onClick = onClick,
+                indication = ripple(),
+                interactionSource = remember { MutableInteractionSource() }
+            )
+            .padding(horizontal = 16.dp)
+            .then(
+                if (isSelected) {
+                    Modifier.background(ElementTheme.colors.bgAccentSelected)
+                } else {
+                    Modifier
+                }
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (isSelected) {
-            // The selected row's own leading border: flush to the row's left edge, spanning the
-            // row's exact full height, rounded ends — part of the row, not an overlay.
-            // fillMaxHeight is finite here because the row Box has an explicit height.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(AccentBarWidth)
-                    .background(
-                        color = ElementTheme.colors.bgActionPrimaryRest,
-                        shape = RoundedCornerShape(percent = 50),
-                    )
+        Avatar(
+            avatarData = room.avatarData,
+            avatarType = AvatarType.Room(
+                heroes = room.heroes,
+                isTombstoned = room.isTombstoned,
+            ),
+        )
+        Text(
+            text = room.name ?: room.roomId.value,
+            style = ElementTheme.typography.fontBodyMdMedium,
+            color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        if (room.hasNewContent) {
+            UnreadIndicatorAtom(
+                count = railUnreadCount(room),
+                color = if (room.isHighlighted) {
+                    ElementTheme.colors.unreadIndicator
+                } else {
+                    ElementTheme.colors.iconQuaternary
+                },
             )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .combinedClickable(
-                    onClick = onClick,
-                    indication = ripple(),
-                    interactionSource = remember { MutableInteractionSource() }
-                )
-                .padding(horizontal = 16.dp)
-                .then(
-                    if (isSelected) {
-                        Modifier.background(ElementTheme.colors.bgAccentSelected)
-                    } else {
-                        Modifier
-                    }
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Avatar(
-                avatarData = room.avatarData,
-                avatarType = AvatarType.Room(
-                    heroes = room.heroes,
-                    isTombstoned = room.isTombstoned,
-                ),
-            )
-            Text(
-                text = room.name ?: room.roomId.value,
-                style = ElementTheme.typography.fontBodyMdMedium,
-                color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            if (room.hasNewContent) {
-                UnreadIndicatorAtom(
-                    count = railUnreadCount(room),
-                    color = if (room.isHighlighted) {
-                        ElementTheme.colors.unreadIndicator
-                    } else {
-                        ElementTheme.colors.iconQuaternary
-                    },
-                )
-            }
         }
     }
 }
