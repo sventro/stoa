@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.appconfig.ProtectionConfig
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.home.impl.R
-import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight

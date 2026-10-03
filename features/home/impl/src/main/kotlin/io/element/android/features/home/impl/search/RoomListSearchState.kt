@@ -9,7 +9,7 @@
 package io.element.android.features.home.impl.search
 
 import androidx.compose.foundation.text.input.TextFieldState
-import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.api.model.RoomListRoomSummary
 import kotlinx.collections.immutable.ImmutableList
 
 data class RoomListSearchState(

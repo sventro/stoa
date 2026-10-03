@@ -44,6 +44,8 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.appnav.loggedin.LoggedInNode
 import io.element.android.appnav.loggedin.MediaPreviewConfigMigration
 import io.element.android.appnav.loggedin.SendQueues
+import io.element.android.appnav.roomswitcher.RoomSwitcherOverlay
+import io.element.android.appnav.roomswitcher.RoomSwitcherPresenter
 import io.element.android.appnav.room.RoomFlowNode
 import io.element.android.appnav.room.RoomNavigationTarget
 import io.element.android.appnav.room.joined.JoinedRoomLoadedFlowNode
@@ -57,6 +59,8 @@ import io.element.android.features.ftue.api.FtueEntryPoint
 import io.element.android.features.ftue.api.state.FtueService
 import io.element.android.features.ftue.api.state.FtueState
 import io.element.android.features.home.api.HomeEntryPoint
+import io.element.android.features.home.api.RoomSummariesProvider
+import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.features.linknewdevice.api.LinkNewDeviceEntryPoint
 import io.element.android.features.location.api.LocalMapTilerConfig
 import io.element.android.features.location.api.live.ActiveLiveLocationShareManager
@@ -104,8 +108,11 @@ import io.element.android.services.analytics.api.watchers.AnalyticsRoomListState
 import io.element.android.services.appnavstate.api.AppNavigationStateService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.parcelize.Parcelize
@@ -128,6 +135,7 @@ class LoggedInFlowNode(
     private val homeEntryPoint: HomeEntryPoint,
     private val preferencesEntryPoint: PreferencesEntryPoint,
     private val startChatEntryPoint: StartChatEntryPoint,
+    private val roomSummariesProvider: RoomSummariesProvider,
     private val appNavigationStateService: AppNavigationStateService,
     private val secureBackupEntryPoint: SecureBackupEntryPoint,
     private val userProfileEntryPoint: UserProfileEntryPoint,
@@ -693,12 +701,57 @@ class LoggedInFlowNode(
                             if (ftueState is FtueState.Complete) {
                                 PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
                             }
+                            RoomSwitcherHost(
+                                roomSummariesProvider = roomSummariesProvider,
+                                backstack = backstack,
+                                onRoomClick = { room ->
+                                    lifecycleScope.launch {
+                                        attachRoom(
+                                            roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
+                                            clearBackstack = false,
+                                        )
+                                    }
+                                },
+                                onAllRoomsClick = {
+                                    backstack.pop()
+                                },
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RoomSwitcherHost(
+    roomSummariesProvider: RoomSummariesProvider,
+    backstack: BackStack<LoggedInFlowNode.NavTarget>,
+    onRoomClick: (RoomListRoomSummary) -> Unit,
+    onAllRoomsClick: () -> Unit,
+) {
+    // Derive the current room id from the active backstack element; null when not in a room.
+    val currentRoomIdFlow = remember(backstack) {
+        backstack.elements.map { elements ->
+            val activeTarget = elements.lastOrNull { it.targetState == BackStack.State.ACTIVE }?.key?.navTarget
+            ((activeTarget as? LoggedInFlowNode.NavTarget.Room)?.roomIdOrAlias as? RoomIdOrAlias.Id)?.roomId
+        }
+    }
+    val currentRoomId by currentRoomIdFlow.collectAsState(initial = null)
+    if (currentRoomId == null) return
+    val presenter = remember(roomSummariesProvider, currentRoomIdFlow) {
+        RoomSwitcherPresenter(
+            roomSummariesProvider = roomSummariesProvider,
+            currentRoomIdFlow = currentRoomIdFlow,
+        )
+    }
+    val state = presenter.present()
+    RoomSwitcherOverlay(
+        state = state,
+        onRoomClick = onRoomClick,
+        onAllRoomsClick = onAllRoomsClick,
+    )
 }
 
 @Parcelize

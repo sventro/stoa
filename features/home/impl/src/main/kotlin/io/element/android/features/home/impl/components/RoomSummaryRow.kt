@@ -41,10 +41,10 @@ import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
-import io.element.android.features.home.impl.model.LatestEvent
-import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.api.model.LatestEvent
+import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomListRoomSummaryPreviewParam
-import io.element.android.features.home.impl.model.RoomSummaryDisplayType
+import io.element.android.features.home.api.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.libraries.core.extensions.orEmpty
 import io.element.android.libraries.core.extensions.toSafeLength
@@ -99,11 +99,12 @@ internal fun RoomSummaryRow(
                 ) {
                     InviteNameAndIndicatorRow(name = room.name, isInviteSeen = isInviteSeen)
                     InviteSubtitle(isDm = room.isDm, inviteSender = room.inviteSender)
-                    if (!room.isDm && room.inviteSender != null) {
+                    val inviteSender = room.inviteSender
+                    if (!room.isDm && inviteSender != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         InviteSenderView(
                             modifier = Modifier.fillMaxWidth(),
-                            inviteSender = room.inviteSender,
+                            inviteSender = inviteSender,
                             hideAvatarImage = hideInviteAvatars
                         )
                     }
@@ -149,9 +150,10 @@ internal fun RoomSummaryRow(
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = null,
                     )
-                    if (room.canonicalAlias != null) {
+                    val canonicalAlias = room.canonicalAlias
+                    if (canonicalAlias != null) {
                         Text(
-                            text = room.canonicalAlias.value,
+                            text = canonicalAlias.value,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = ElementTheme.typography.fontBodyMdRegular,

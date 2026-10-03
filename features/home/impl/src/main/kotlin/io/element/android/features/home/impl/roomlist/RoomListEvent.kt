@@ -8,7 +8,7 @@
 
 package io.element.android.features.home.impl.roomlist
 
-import io.element.android.features.home.impl.model.RoomListRoomSummary
+import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.libraries.matrix.api.core.RoomId
 
 sealed interface RoomListEvent {

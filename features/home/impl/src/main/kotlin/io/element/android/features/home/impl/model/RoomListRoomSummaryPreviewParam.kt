@@ -9,6 +9,9 @@
 package io.element.android.features.home.impl.model
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.features.home.api.model.LatestEvent
+import io.element.android.features.home.api.model.RoomListRoomSummary
+import io.element.android.features.home.api.model.RoomSummaryDisplayType
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.preview.LAST_MESSAGE
@@ -194,6 +197,7 @@ internal fun aRoomListRoomSummary(
     avatarData: AvatarData = AvatarData(id, name, size = AvatarSize.RoomListItem),
     isDirect: Boolean = false,
     isDm: Boolean = false,
+    joinedMembersCount: Long = 1,
     isFavorite: Boolean = false,
     inviteSender: InviteSender? = null,
     displayType: RoomSummaryDisplayType = RoomSummaryDisplayType.ROOM,
@@ -218,6 +222,7 @@ internal fun aRoomListRoomSummary(
     activeCallIntent = activeCallIntent,
     isDirect = isDirect,
     isDm = isDm,
+    joinedMembersCount = joinedMembersCount,
     isFavorite = isFavorite,
     inviteSender = inviteSender,
     displayType = displayType,

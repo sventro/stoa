@@ -6,7 +6,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-package io.element.android.features.home.impl.model
+package io.element.android.features.home.api.model
 
 import androidx.compose.runtime.Immutable
 import io.element.android.features.invite.api.InviteData
@@ -38,6 +38,7 @@ data class RoomListRoomSummary(
     val activeCallIntent: CallIntent?,
     val isDirect: Boolean,
     val isDm: Boolean,
+    val joinedMembersCount: Long,
     val isFavorite: Boolean,
     val inviteSender: InviteSender?,
     val isTombstoned: Boolean,

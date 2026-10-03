@@ -6,7 +6,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-package io.element.android.features.home.impl.model
+package io.element.android.features.home.api.model
 
 /**
  * Represents the type of display for a room list item.

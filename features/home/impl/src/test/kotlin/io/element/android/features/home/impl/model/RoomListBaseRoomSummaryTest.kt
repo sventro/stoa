@@ -9,6 +9,9 @@
 package io.element.android.features.home.impl.model
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.home.api.model.LatestEvent
+import io.element.android.features.home.api.model.RoomListRoomSummary
+import io.element.android.features.home.api.model.RoomSummaryDisplayType
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
@@ -83,6 +86,8 @@ internal fun createRoomListRoomSummary(
     isMarkedUnread: Boolean = false,
     userDefinedNotificationMode: RoomNotificationMode? = null,
     isFavorite: Boolean = false,
+    isDm: Boolean = false,
+    joinedMembersCount: Long = 1,
     displayType: RoomSummaryDisplayType = RoomSummaryDisplayType.ROOM,
     heroes: List<AvatarData> = emptyList(),
     timestamp: String? = null,
@@ -108,7 +113,8 @@ internal fun createRoomListRoomSummary(
     isFavorite = isFavorite,
     canonicalAlias = null,
     inviteSender = null,
-    isDm = false,
+    isDm = isDm,
+    joinedMembersCount = joinedMembersCount,
     heroes = heroes.toImmutableList(),
     isTombstoned = isTombstoned,
     isSpace = isSpace,
