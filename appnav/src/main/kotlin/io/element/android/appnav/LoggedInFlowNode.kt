@@ -14,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,7 @@ import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.navigation.NavElements
 import com.bumble.appyx.core.navigation.NavKey
 import com.bumble.appyx.core.navigation.model.permanent.PermanentNavModel
+import com.bumble.appyx.core.navigation.transition.JumpToEndTransitionHandler
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import com.bumble.appyx.navmodel.backstack.BackStack
@@ -120,7 +123,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -713,18 +718,32 @@ class LoggedInFlowNode(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
-                            val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack)
+                            // Hard cut on rail switches: bumping this counter swaps the transition
+                            // handler identity to a no-op (jump-to-end) handler, so the room swap
+                            // renders instantly with no slide for the header or the content; the
+                            // animated handler returns once the backstack has settled.
+                            var railSwitchCut by remember { mutableStateOf(0) }
+                            val transitionHandler = if (railSwitchCut % 2 == 0) {
+                                rememberLoggedInFlowTransitionHandler(backstack)
+                            } else {
+                                remember(railSwitchCut) { JumpToEndTransitionHandler<LoggedInFlowNode.NavTarget, BackStack.State>() }
+                            }
                             val railSlot = railState.roomSwitcherSlot(
                                 onRoomClick = { room ->
-                                    // Suppress the slide animation so the rail swap reads as an
-                                    // in-place update, and clear the backstack to Home + this room
-                                    // so system back returns to the room list.
-                                    transitionHandler.suppressTransitions = true
+                                    railSwitchCut++
                                     lifecycleScope.launch {
+                                        // attachRoom suspends until the new room node is attached;
+                                        // once it returns the swap has landed, so the animated
+                                        // handler can return for subsequent navigation.
                                         attachRoom(
                                             roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
                                             clearBackstack = true,
                                         )
+                                        backstack.elements
+                                            .map { elements -> elements.none { it.targetState == BackStack.State.CREATED } }
+                                            .filter { it }
+                                            .first()
+                                        railSwitchCut++
                                     }
                                 },
                                 onAllRoomsClick = {
@@ -750,12 +769,23 @@ private fun rememberRoomSwitcherState(
     roomSummariesProvider: RoomSummariesProvider,
     backstack: BackStack<LoggedInFlowNode.NavTarget>,
 ): RoomSwitcherState {
-    // Derive the current room id from the active backstack element; null when not in a room.
+    // Derive the current room from the last Room element in the backstack — during a rail switch
+    // the old room deactivates before the new one is active, so requiring ACTIVE would transiently
+    // produce null and unmount the rail. The last Room element is stable across the switch, and
+    // the last non-null value is remembered through any remaining transient frames.
     val currentRoomIdFlow = remember(backstack) {
-        backstack.elements.map { elements ->
-            val activeTarget = elements.lastOrNull { it.targetState == BackStack.State.ACTIVE }?.key?.navTarget
-            ((activeTarget as? LoggedInFlowNode.NavTarget.Room)?.roomIdOrAlias as? RoomIdOrAlias.Id)?.roomId
-        }
+        backstack.elements
+            .map { elements ->
+                elements.lastOrNull { it.key.navTarget is LoggedInFlowNode.NavTarget.Room }
+                    ?.key?.navTarget
+                    ?.let { it as? LoggedInFlowNode.NavTarget.Room }
+                    ?.roomIdOrAlias
+                    ?.let { it as? RoomIdOrAlias.Id }
+                    ?.roomId
+            }
+            // Hold the last non-null room id across transient backstack states (a rail switch
+            // briefly has no Room element at all) so the rail never unmounts mid-switch.
+            .scan<RoomId?, RoomId?>(null) { last, current -> current ?: last }
     }
     val currentRoomId by currentRoomIdFlow.collectAsState(initial = null)
     Timber.d("StoaRail: currentRoomId=$currentRoomId")

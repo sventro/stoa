@@ -7,6 +7,7 @@
 
 package io.element.android.appnav.roomswitcher
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.appnav.R
@@ -117,25 +121,49 @@ private fun RoomSwitcherRail(
     onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxHeight(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
-    ) {
-        items(
-            count = state.rooms.size,
-            key = { index -> state.rooms[index].roomId.value },
-        ) { index ->
-            val room = state.rooms[index]
-            RailAvatar(
-                room = room,
-                isSelected = room.roomId == state.currentRoomId,
-                onClick = { onRoomClick(room) },
-            )
+    // One persistent accent bar that glides between tiles: its offset animates with the selected
+    // room's index rather than appearing per-tile.
+    val selectedIndex = state.rooms.indexOfFirst { it.roomId == state.currentRoomId }
+    val barOffset by animateDpAsState(
+        targetValue = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp,
+        label = "roomSwitcherBarOffset",
+    )
+    Box {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
+        ) {
+            items(
+                count = state.rooms.size,
+                key = { index -> state.rooms[index].roomId.value },
+            ) { index ->
+                val room = state.rooms[index]
+                RailAvatar(
+                    room = room,
+                    isSelected = room.roomId == state.currentRoomId,
+                    onClick = { onRoomClick(room) },
+                )
+            }
+            item(key = "all_rooms") {
+                AllRoomsRailButton(onClick = onAllRoomsClick)
+            }
         }
-        item(key = "all_rooms") {
-            AllRoomsRailButton(onClick = onAllRoomsClick)
+        if (selectedIndex >= 0) {
+            // Telegram-style accent bar: full tile height, rounded, gliding on the left edge.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 8.dp)
+                    .offset(y = barOffset)
+                    .width(AccentBarWidth)
+                    .height(RoomRailTileHeight)
+                    .background(
+                        color = ElementTheme.colors.bgActionPrimaryRest,
+                        shape = RoundedCornerShape(percent = 50),
+                    )
+            )
         }
     }
 }
@@ -150,7 +178,7 @@ private fun RailAvatar(
         modifier = Modifier
             .padding(vertical = 6.dp)
             .fillMaxWidth()
-            .height(RailWidth)
+            .height(RoomRailTileHeight)
             .combinedClickable(
                 onClick = onClick,
                 indication = ripple(),
@@ -158,19 +186,6 @@ private fun RailAvatar(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (isSelected) {
-            // Telegram-style accent bar: full tile height, rounded, on the left edge.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(AccentBarWidth)
-                    .background(
-                        color = ElementTheme.colors.bgActionPrimaryRest,
-                        shape = RoundedCornerShape(percent = 50),
-                    )
-            )
-        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
                 Avatar(
@@ -209,6 +224,9 @@ private fun RailAvatar(
         }
     }
 }
+
+/** Height of one rail tile including its vertical padding; drives the accent bar's glide. */
+private val RoomRailTileHeight = RailWidth + 12.dp
 
 /**
  * Computes the unread count shown on a rail avatar, mirroring the room list's badge rule
@@ -266,27 +284,52 @@ private fun RoomSwitcherSidebar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
-        LazyColumn(
-            modifier = Modifier.fillMaxHeight(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
-        ) {
-            items(
-                count = state.rooms.size,
-                key = { index -> state.rooms[index].roomId.value },
-            ) { index ->
-                val room = state.rooms[index]
-                SidebarRow(
-                    room = room,
-                    isSelected = room.roomId == state.currentRoomId,
-                    onClick = { onRoomClick(room) },
-                )
+        val selectedIndex = state.rooms.indexOfFirst { it.roomId == state.currentRoomId }
+        val barOffset by animateDpAsState(
+            targetValue = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp,
+            label = "roomSwitcherSidebarBarOffset",
+        )
+        Box {
+            LazyColumn(
+                modifier = Modifier.fillMaxHeight(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
+            ) {
+                items(
+                    count = state.rooms.size,
+                    key = { index -> state.rooms[index].roomId.value },
+                ) { index ->
+                    val room = state.rooms[index]
+                    SidebarRow(
+                        room = room,
+                        isSelected = room.roomId == state.currentRoomId,
+                        onClick = { onRoomClick(room) },
+                    )
+                }
+                item(key = "all_rooms") {
+                    AllRoomsSidebarRow(onClick = onAllRoomsClick)
+                }
             }
-            item(key = "all_rooms") {
-                AllRoomsSidebarRow(onClick = onAllRoomsClick)
+            if (selectedIndex >= 0) {
+                // Telegram-style accent bar: full row height, rounded, gliding on the left edge.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 4.dp)
+                        .offset(y = barOffset)
+                        .width(AccentBarWidth)
+                        .height(RoomSidebarRowHeight)
+                        .background(
+                            color = ElementTheme.colors.bgActionPrimaryRest,
+                            shape = RoundedCornerShape(percent = 50),
+                        )
+                )
             }
         }
     }
 }
+
+/** Height of one sidebar row; drives the sidebar accent bar's glide. */
+private val RoomSidebarRowHeight = 56.dp
 
 @Composable
 private fun SidebarRow(
@@ -314,18 +357,6 @@ private fun SidebarRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (isSelected) {
-            // Telegram-style accent bar: full row height, rounded, on the left edge.
-            Box(
-                modifier = Modifier
-                    .width(AccentBarWidth)
-                    .fillMaxHeight()
-                    .background(
-                        color = ElementTheme.colors.bgActionPrimaryRest,
-                        shape = RoundedCornerShape(percent = 50),
-                    )
-            )
-        }
         Avatar(
             avatarData = room.avatarData,
             avatarType = AvatarType.Room(
@@ -336,9 +367,10 @@ private fun SidebarRow(
         Text(
             text = room.name ?: room.roomId.value,
             style = ElementTheme.typography.fontBodyMdMedium,
-            color = if (isSelected) ElementTheme.colors.textOnSolidPrimary else ElementTheme.colors.textPrimary,
-            maxLines = 1,
+            color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f),
         )
         if (room.hasNewContent) {

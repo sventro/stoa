@@ -20,6 +20,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.scan
 import timber.log.Timber
 
 class RoomSwitcherPresenter(
@@ -28,6 +29,9 @@ class RoomSwitcherPresenter(
 ) : Presenter<RoomSwitcherState> {
     @Composable
     override fun present(): RoomSwitcherState {
+        // Hold the last good cluster across transient backstack states (a rail switch briefly has
+        // no active Room element) so the rail never unmounts mid-switch: an empty cluster only
+        // replaces the previous one once a settled, non-clustered state is observed.
         val state by remember(roomSummariesProvider, currentRoomIdFlow) {
             combine(roomSummariesProvider.roomSummaries, currentRoomIdFlow) { summaries, currentRoomId ->
                 val currentRoom = summaries.firstOrNull { it.roomId == currentRoomId }
@@ -40,6 +44,14 @@ class RoomSwitcherPresenter(
                     rooms = clusterRooms(currentRoom, summaries),
                 )
             }
+                .scan(RoomSwitcherState(currentRoomId = null, rooms = persistentListOf())) { previous, next ->
+                    if (next.rooms.isEmpty() && previous.rooms.isNotEmpty() && next.currentRoomId == null) {
+                        // Transient: no current room (mid-switch) — keep the rail as it was.
+                        previous
+                    } else {
+                        next
+                    }
+                }
         }.collectAsState(initial = RoomSwitcherState(currentRoomId = null, rooms = persistentListOf()))
         return state
     }
