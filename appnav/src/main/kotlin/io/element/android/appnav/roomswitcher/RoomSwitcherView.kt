@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,9 +73,6 @@ private val PillShape = RoundedCornerShape(20.dp)
  * pill's right edge.
  */
 internal val PillSpacing = 4.dp
-
-/** Width of the accent bar marking the currently selected room's tile. */
-private val AccentBarWidth = 3.dp
 
 /**
  * A persistent room-switcher rendered alongside the room content. It lists the two-member DMs
@@ -123,56 +123,28 @@ private fun RoomSwitcherRail(
     onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    // Single overlay accent bar that snaps to the selected tile: explicit dimensions, positioned
-    // by index times the tile pitch. The bar's height is the tile pitch, so it visually hugs the
-    // selected tile's full height.
-    val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
-    val barOffset = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp
-    Box {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
-        ) {
-            items(
-                count = state.rooms.size,
-                key = { index -> state.rooms[index].roomId.value },
-            ) { index ->
-                val room = state.rooms[index]
-                RailAvatar(
-                    room = room,
-                    isSelected = room.roomId == selectedRoomId,
-                    onClick = { onRoomClick(room) },
-                )
-            }
-            item(key = "all_rooms") {
-                AllRoomsRailButton(onClick = onAllRoomsClick)
-            }
-        }
-        if (selectedIndex >= 0) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 4.dp)
-                    .offset(y = barOffset)
-                    .width(AccentBarWidth)
-                    .height(RoomRailTileHeight)
-                    .background(
-                        color = ElementTheme.colors.bgActionPrimaryRest,
-                        shape = RoundedCornerShape(percent = 50),
-                    )
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
+    ) {
+        items(
+            count = state.rooms.size,
+            key = { index -> state.rooms[index].roomId.value },
+        ) { index ->
+            val room = state.rooms[index]
+            RailAvatar(
+                room = room,
+                isSelected = room.roomId == selectedRoomId,
+                onClick = { onRoomClick(room) },
             )
+        }
+        item(key = "all_rooms") {
+            AllRoomsRailButton(onClick = onAllRoomsClick)
         }
     }
 }
-
-/**
- * The rail tile's pitch: the measured height of one tile (avatar plus a two-line label) with its
- * vertical paddings — 6dp top pad + 44dp avatar + 2 x 2dp label pads + 2 x 17dp label line height.
- * Drives the overlay accent bar's snap offset, so it must track the real tile height.
- */
-private val RoomRailTileHeight = 88.dp
 
 @Composable
 private fun RailAvatar(
@@ -180,9 +152,27 @@ private fun RailAvatar(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val selectionBarColor = ElementTheme.colors.bgActionPrimaryRest
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isSelected) {
+                    // The selection bar drawn in the tile's own coordinate space: exactly as tall
+                    // as the tile's real measured size, flush left, fully rounded ends. No
+                    // separate coordinates (cannot drift), no constrained child (cannot collapse).
+                    Modifier.drawBehind {
+                        drawRoundRect(
+                            color = selectionBarColor,
+                            topLeft = Offset(x = 0f, y = 0f),
+                            size = Size(width = 3.dp.toPx(), height = size.height),
+                            cornerRadius = CornerRadius(x = 1.5.dp.toPx(), y = 1.5.dp.toPx()),
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -304,8 +294,6 @@ private fun RoomSwitcherSidebar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
-        val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
-        val barOffset = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp
         Box {
             LazyColumn(
                 modifier = Modifier.fillMaxHeight(),
@@ -326,26 +314,9 @@ private fun RoomSwitcherSidebar(
                     AllRoomsSidebarRow(onClick = onAllRoomsClick)
                 }
             }
-            if (selectedIndex >= 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 4.dp)
-                        .offset(y = barOffset)
-                        .width(AccentBarWidth)
-                        .height(RoomSidebarRowHeight)
-                        .background(
-                            color = ElementTheme.colors.bgActionPrimaryRest,
-                            shape = RoundedCornerShape(percent = 50),
-                        )
-                )
-            }
         }
     }
 }
-
-/** Height of one sidebar row; drives the sidebar overlay accent bar's snap offset. */
-private val RoomSidebarRowHeight = 56.dp
 
 @Composable
 private fun SidebarRow(
@@ -353,10 +324,27 @@ private fun SidebarRow(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val selectionBarColor = ElementTheme.colors.bgActionPrimaryRest
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
+            .then(
+                if (isSelected) {
+                    // The selection bar drawn in the row's own coordinate space: exactly as tall
+                    // as the row's real measured size, flush left, fully rounded ends.
+                    Modifier.drawBehind {
+                        drawRoundRect(
+                            color = selectionBarColor,
+                            topLeft = Offset(x = 0f, y = 0f),
+                            size = Size(width = 3.dp.toPx(), height = size.height),
+                            cornerRadius = CornerRadius(x = 1.5.dp.toPx(), y = 1.5.dp.toPx()),
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .combinedClickable(
                 onClick = onClick,
                 indication = ripple(),
