@@ -10,7 +10,6 @@ package io.element.android.appnav
 
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -50,7 +49,7 @@ import io.element.android.appnav.loggedin.SendQueues
 import io.element.android.appnav.roomswitcher.RoomSwitcherOverlay
 import io.element.android.appnav.roomswitcher.RoomSwitcherPresenter
 import io.element.android.appnav.roomswitcher.RoomSwitcherState
-import io.element.android.appnav.roomswitcher.PillStartMargin
+import io.element.android.appnav.roomswitcher.PillSpacing
 import io.element.android.appnav.roomswitcher.RailWidth
 import io.element.android.appnav.roomswitcher.SidebarWidth
 import io.element.android.appnav.room.RoomFlowNode
@@ -110,6 +109,8 @@ import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.push.api.notifications.conversations.NotificationConversationService
 import io.element.android.libraries.ui.common.nodes.EmptyState
 import io.element.android.libraries.ui.common.nodes.emptyNode
+import io.element.android.libraries.ui.common.layout.LocalRoomSwitcherSlot
+import io.element.android.libraries.ui.common.layout.RoomSwitcherSlot
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsRoomListStateWatcher
@@ -705,22 +706,14 @@ class LoggedInFlowNode(
                     ) { contentModifier ->
                         Box(modifier = contentModifier) {
                             val ftueState by ftueService.state.collectAsState()
-                            // Rail visible + its inset for the room content, so the timeline isn't
-                            // cut off behind the floating pill.
+                            // The rail state, provided to the room screen via a CompositionLocal:
+                            // the pill renders inside the timeline's container (between the room
+                            // top bar and the composer) and the timeline insets by the slot's value.
                             val railState = rememberRoomSwitcherState(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
-                            val railInset = railState.roomSwitcherInset()
-                            BackstackView(
-                                transitionHandler = rememberLoggedInFlowTransitionHandler(backstack),
-                                modifier = Modifier.padding(start = railInset),
-                            )
-                            if (ftueState is FtueState.Complete) {
-                                PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
-                            }
-                            RoomSwitcherOverlay(
-                                state = railState,
+                            val railSlot = railState.roomSwitcherSlot(
                                 onRoomClick = { room ->
                                     lifecycleScope.launch {
                                         attachRoom(
@@ -733,6 +726,12 @@ class LoggedInFlowNode(
                                     backstack.pop()
                                 },
                             )
+                            CompositionLocalProvider(LocalRoomSwitcherSlot provides railSlot) {
+                                BackstackView(transitionHandler = rememberLoggedInFlowTransitionHandler(backstack))
+                                if (ftueState is FtueState.Complete) {
+                                    PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
+                                }
+                            }
                         }
                     }
                 }
@@ -765,15 +764,28 @@ private fun rememberRoomSwitcherState(
 }
 
 /**
- * The start inset the room content should apply so the timeline is not cut off behind the floating
- * pill: pill width plus its start margin and a small breathing gap. Zero when the rail is hidden.
+ * Builds the CompositionLocal slot consumed by the room screen: the timeline start inset (pill
+ * margin S + pill width + 1.5 x S gap) and the pill content, or null when the rail is hidden.
  */
 @Composable
-internal fun RoomSwitcherState.roomSwitcherInset(): Dp {
-    if (rooms.isEmpty()) return 0.dp
+private fun RoomSwitcherState.roomSwitcherSlot(
+    onRoomClick: (RoomListRoomSummary) -> Unit,
+    onAllRoomsClick: () -> Unit,
+): RoomSwitcherSlot? {
+    if (rooms.isEmpty()) return null
     val isCompact = hasCompactWidthWindowSize()
     val pillWidth = if (isCompact) RailWidth else SidebarWidth
-    return PillStartMargin + pillWidth + 8.dp
+    val timelineStartInset = PillSpacing + pillWidth + PillSpacing * 1.5f
+    return RoomSwitcherSlot(
+        timelineStartInset = timelineStartInset,
+        content = {
+            RoomSwitcherOverlay(
+                state = this,
+                onRoomClick = onRoomClick,
+                onAllRoomsClick = onAllRoomsClick,
+            )
+        },
+    )
 }
 
 @Parcelize

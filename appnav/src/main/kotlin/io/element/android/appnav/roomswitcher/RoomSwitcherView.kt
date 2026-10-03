@@ -15,12 +15,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,21 +60,12 @@ internal val SidebarWidth = 300.dp
 /** Corner radius of the floating rail/sidebar pill. */
 private val PillShape = RoundedCornerShape(20.dp)
 
-/** Inset from the left screen edge, so the pill floats clear of the room content. */
-internal val PillStartMargin = 6.dp
-
 /**
- * Insets clearing the room's top bar above and the message composer below, so the pill floats
- * between them instead of spanning the full height behind them.
+ * Uniform spacing S: the pill keeps S of breathing room on all sides (below the room top bar,
+ * above the composer, from the left screen edge), and the timeline keeps 1.5 x S between itself
+ * and the pill's right edge.
  */
-private val PillTopInset = 88.dp
-private val PillBottomInset = 80.dp
-
-/**
- * When the soft keyboard is open, the pill keeps this much height above the keyboard so it stays
- * reachable without covering the composer. The LazyColumn scrolls within whatever height remains.
- */
-private val PillHeightAboveKeyboard = 96.dp
+internal val PillSpacing = 8.dp
 
 /** Width of the accent bar marking the currently selected room's tile. */
 private val AccentBarWidth = 3.dp
@@ -87,9 +75,11 @@ private val AccentBarWidth = 3.dp
  * sharing the current room's hero set ("topics with this bot"), plus an "All rooms" escape hatch
  * back to the room list.
  *
- * It floats as an elevated pill inset from the left edge, vertically between the room's top bar
- * and the message composer. On compact-width windows it is a slim avatar rail; at medium width and
- * wider it expands to a named sidebar. It renders nothing when the cluster is empty.
+ * It is anchored inside the timeline's container, so it floats between the room's top bar and the
+ * message composer and is sized by the vertical space that container has — it shrinks dynamically
+ * when the soft keyboard opens, with the LazyColumn scrolling within whatever height remains. On
+ * compact-width windows it is a slim avatar rail; at medium width and wider it expands to a named
+ * sidebar. It renders nothing when the cluster is empty.
  */
 @Composable
 internal fun RoomSwitcherOverlay(
@@ -100,18 +90,12 @@ internal fun RoomSwitcherOverlay(
 ) {
     if (state.rooms.isEmpty()) return
     val isCompact = hasCompactWidthWindowSize()
-    // When the soft keyboard is open, contract the pill so it clears the keyboard and stays
-    // reachable: keep a fixed height above the IME instead of filling the space.
-    val imePadding = WindowInsets.ime.asPaddingValues()
-    val isKeyboardOpen = imePadding.calculateBottomPadding() > 0.dp
     Box(
         modifier = modifier
-            .padding(
-                start = PillStartMargin,
-                top = PillTopInset,
-                bottom = PillBottomInset,
-            )
-            .then(if (isKeyboardOpen) Modifier.height(PillHeightAboveKeyboard) else Modifier.fillMaxHeight())
+            // Uniform breathing room on all sides of the pill: below the room top bar, above the
+            // composer, and from the left screen edge.
+            .padding(PillSpacing)
+            .fillMaxHeight()
             .width(if (isCompact) RailWidth else SidebarWidth)
             .shadow(elevation = 6.dp, shape = PillShape)
             .background(ElementTheme.colors.bgSubtlePrimary, PillShape)

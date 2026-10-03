@@ -131,6 +131,7 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
 import io.element.android.libraries.textcomposer.model.TextEditorState
+import io.element.android.libraries.ui.common.layout.LocalRoomSwitcherSlot
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
 import kotlinx.collections.immutable.persistentListOf
@@ -567,6 +568,10 @@ private fun MessagesViewContent(
             // date badge offset so the badge sits below whichever banners are currently showing.
             var topBannersHeightDp by remember { mutableStateOf(0.dp) }
 
+            // The session flow's floating room switcher, if any: the pill renders anchored to
+            // this timeline container, and the timeline insets so text is not cut off behind it.
+            val roomSwitcherSlot = LocalRoomSwitcherSlot.current
+
             TimelineView(
                 state = state.timelineState,
                 timelineProtectionState = state.timelineProtectionState,
@@ -584,7 +589,16 @@ private fun MessagesViewContent(
                 forceJumpToBottomVisibility = forceJumpToBottomVisibility,
                 nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                 floatingDateTopOffset = topBannersHeightDp,
+                modifier = Modifier
+                    .then(
+                        if (roomSwitcherSlot != null) {
+                            Modifier.padding(start = roomSwitcherSlot.timelineStartInset)
+                        } else {
+                            Modifier
+                        }
+                    ),
             )
+            roomSwitcherSlot?.content?.invoke()
 
             if (state.timelineState.timelineMode !is Timeline.Mode.Thread) {
                 Column(
