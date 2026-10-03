@@ -30,7 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,12 +57,26 @@ private val RailWidth = 64.dp
 /** Width of the expanded, named sidebar shown on medium-width windows and wider (tablets). */
 private val SidebarWidth = 300.dp
 
+/** Corner radius of the floating rail/sidebar pill. */
+private val PillShape = RoundedCornerShape(20.dp)
+
+/** Inset from the left screen edge, so the pill floats clear of the room content. */
+private val PillStartMargin = 6.dp
+
+/**
+ * Insets clearing the room's top bar above and the message composer below, so the pill floats
+ * between them instead of spanning the full height behind them.
+ */
+private val PillTopInset = 88.dp
+private val PillBottomInset = 80.dp
+
 /**
  * A persistent room-switcher rendered alongside the room content. It lists the two-member DMs
  * sharing the current room's hero set ("topics with this bot"), plus an "All rooms" escape hatch
  * back to the room list.
  *
- * On compact-width windows it renders as a slim avatar rail on the left edge; at medium width and
+ * It floats as an elevated pill inset from the left edge, vertically between the room's top bar
+ * and the message composer. On compact-width windows it is a slim avatar rail; at medium width and
  * wider it expands to a named sidebar. It renders nothing when the cluster is empty.
  */
 @Composable
@@ -75,10 +90,16 @@ internal fun RoomSwitcherOverlay(
     val isCompact = hasCompactWidthWindowSize()
     Box(
         modifier = modifier
+            .padding(
+                start = PillStartMargin,
+                top = PillTopInset,
+                bottom = PillBottomInset,
+            )
             .fillMaxHeight()
             .width(if (isCompact) RailWidth else SidebarWidth)
-            .background(ElementTheme.colors.bgSubtlePrimary)
-            .clipToBounds()
+            .shadow(elevation = 6.dp, shape = PillShape)
+            .background(ElementTheme.colors.bgSubtlePrimary, PillShape)
+            .clip(PillShape)
             .semantics { contentDescription = "Room switcher" },
     ) {
         if (isCompact) {
