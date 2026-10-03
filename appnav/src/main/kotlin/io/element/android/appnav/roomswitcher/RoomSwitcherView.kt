@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -160,17 +161,18 @@ private fun RailAvatar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .clickable(onClick = onClick),
     ) {
         if (isSelected) {
             // The selected tile's own leading border: flush to the tile's left edge, spanning the
             // tile's exact full height, rounded ends — part of the tile, not an overlay.
-            // matchParentSize, not fillMaxHeight: LazyColumn items measure with unbounded height,
-            // where fillMaxHeight resolves to zero.
+            // The parent reports a finite height via IntrinsicSize.Min (lazy items measure with
+            // unbounded height, where a plain fill would collapse), so fillMaxHeight is finite.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .matchParentSize()
+                    .fillMaxHeight()
                     .width(AccentBarWidth)
                     .background(
                         color = ElementTheme.colors.bgActionPrimaryRest,
@@ -339,10 +341,11 @@ private fun SidebarRow(
         if (isSelected) {
             // The selected row's own leading border: flush to the row's left edge, spanning the
             // row's exact full height, rounded ends — part of the row, not an overlay.
+            // fillMaxHeight is finite here because the row Box has an explicit height.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .matchParentSize()
+                    .fillMaxHeight()
                     .width(AccentBarWidth)
                     .background(
                         color = ElementTheme.colors.bgActionPrimaryRest,
