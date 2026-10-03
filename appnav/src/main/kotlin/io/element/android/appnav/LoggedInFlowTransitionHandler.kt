@@ -15,13 +15,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.bumble.appyx.core.navigation.transition.ModifierTransitionHandler
 import com.bumble.appyx.core.navigation.transition.TransitionDescriptor
+import com.bumble.appyx.core.navigation.Operation
 import com.bumble.appyx.navmodel.backstack.BackStack
 import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackFader
 import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackSlider
 
 /**
  * A TransitionHandler that uses fade transition when Placeholder is being removed,
- * and slide transition for all other cases.
+ * and slide transition for all other cases — except rail-initiated room switches, which render
+ * instantly: their operation is a [RailAttachRoomOperation]-created element, and the handler
+ * returns an empty modifier for it, so no slide runs for the header or the room content. The
+ * handler itself is a single stable instance; its behaviour depends only on the operation type.
  */
 class LoggedInFlowTransitionHandler(
     private val backstack: BackStack<LoggedInFlowNode.NavTarget>,
@@ -33,6 +37,8 @@ class LoggedInFlowTransitionHandler(
         transition: Transition<BackStack.State>,
         descriptor: TransitionDescriptor<LoggedInFlowNode.NavTarget, BackStack.State>
     ): Modifier {
+        // Rail-initiated room switches hard-cut: no transition modifier at all.
+        if (descriptor.operation.isRailInitiatedOperation()) return modifier
         val isPlaceholderBeingRemoved = backstack.elements.value.any { element ->
             element.key.navTarget == LoggedInFlowNode.NavTarget.Placeholder &&
                 element.targetState != BackStack.State.ACTIVE
@@ -40,6 +46,11 @@ class LoggedInFlowTransitionHandler(
         val handler = if (isPlaceholderBeingRemoved) fader else slider
         return handler.createModifier(modifier, transition, descriptor)
     }
+}
+
+/** Whether this operation was created by the room-switcher rail and should render instantly. */
+private fun Operation<LoggedInFlowNode.NavTarget, out BackStack.State>.isRailInitiatedOperation(): Boolean {
+    return this is RailAttachRoomOperation
 }
 
 @Composable

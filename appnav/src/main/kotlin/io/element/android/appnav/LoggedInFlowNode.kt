@@ -11,6 +11,7 @@ package io.element.android.appnav
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -634,6 +635,7 @@ class LoggedInFlowNode(
         roomDescription: RoomDescription? = null,
         initialElement: RoomNavigationTarget = RoomNavigationTarget.Root(),
         clearBackstack: Boolean = false,
+        isRailInitiated: Boolean = false,
     ): RoomFlowNode {
         waitForNavTargetAttached { navTarget ->
             navTarget is NavTarget.Home
@@ -646,7 +648,12 @@ class LoggedInFlowNode(
                 trigger = trigger,
                 initialElement = initialElement,
             )
-            backstack.accept(AttachRoomOperation(roomNavTarget, clearBackstack))
+            val operation = if (isRailInitiated) {
+                RailAttachRoomOperation(roomNavTarget, clearBackstack)
+            } else {
+                AttachRoomOperation(roomNavTarget, clearBackstack)
+            }
+            backstack.accept(operation)
         }
 
         // If we don't do this check, we might be returning while a previous node with the same type is still displayed
@@ -718,38 +725,36 @@ class LoggedInFlowNode(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
-                            // Hard cut on rail switches: bumping this counter swaps the transition
-                            // handler identity to a no-op (jump-to-end) handler, so the room swap
-                            // renders instantly with no slide for the header or the content; the
-                            // animated handler returns once the backstack has settled.
-                            var railSwitchCut by remember { mutableStateOf(0) }
-                            val transitionHandler = if (railSwitchCut % 2 == 0) {
-                                rememberLoggedInFlowTransitionHandler(backstack)
-                            } else {
-                                remember(railSwitchCut) { JumpToEndTransitionHandler<LoggedInFlowNode.NavTarget, BackStack.State>() }
-                            }
+                            // One stable transition handler; rail-initiated switches render
+                            // instantly via their operation type (RailAttachRoomOperation), all
+                            // other navigation keeps its normal animations.
+                            val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack)
+                            var pendingRoomId by remember { mutableStateOf<RoomId?>(null) }
                             val railSlot = railState.roomSwitcherSlot(
                                 onRoomClick = { room ->
-                                    railSwitchCut++
+                                    // Optimistic selection: the bar targets the tapped room from
+                                    // frame one, then the settled backstack confirms (or corrects) it.
+                                    pendingRoomId = room.roomId
                                     lifecycleScope.launch {
-                                        // attachRoom suspends until the new room node is attached;
-                                        // once it returns the swap has landed, so the animated
-                                        // handler can return for subsequent navigation.
                                         attachRoom(
                                             roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
                                             clearBackstack = true,
+                                            isRailInitiated = true,
                                         )
-                                        backstack.elements
-                                            .map { elements -> elements.none { it.targetState == BackStack.State.CREATED } }
-                                            .filter { it }
-                                            .first()
-                                        railSwitchCut++
                                     }
                                 },
                                 onAllRoomsClick = {
                                     backstack.pop()
                                 },
+                                pendingRoomId = pendingRoomId,
                             )
+                            LaunchedEffect(railState.currentRoomId) {
+                                // The switch has settled and the state agrees with the optimistic
+                                // pick (or a new room arrived): release the optimistic override.
+                                if (railState.currentRoomId != null && railState.currentRoomId == pendingRoomId) {
+                                    pendingRoomId = null
+                                }
+                            }
                             CompositionLocalProvider(LocalRoomSwitcherSlot provides railSlot) {
                                 BackstackView(transitionHandler = transitionHandler)
                                 if (ftueState is FtueState.Complete) {
@@ -806,21 +811,43 @@ private fun rememberRoomSwitcherState(
 private fun RoomSwitcherState.roomSwitcherSlot(
     onRoomClick: (RoomListRoomSummary) -> Unit,
     onAllRoomsClick: () -> Unit,
+    pendingRoomId: RoomId?,
 ): RoomSwitcherSlot? {
     if (rooms.isEmpty()) return null
     val isCompact = hasCompactWidthWindowSize()
     val pillWidth = if (isCompact) RailWidth else SidebarWidth
-    val timelineStartInset = PillSpacing + pillWidth + PillSpacing * 1.5f
+    val timelineStartInset = PillSpacing + pillWidth + PillSpacing
+    // Optimistic selection: the tapped room is selected from the moment it is tapped, so the
+    // accent bar glides to it immediately instead of lagging the switch.
+    val selectedRoomId = pendingRoomId ?: currentRoomId
     return RoomSwitcherSlot(
         timelineStartInset = timelineStartInset,
         content = {
             RoomSwitcherOverlay(
                 state = this,
+                selectedRoomId = selectedRoomId,
                 onRoomClick = onRoomClick,
                 onAllRoomsClick = onAllRoomsClick,
             )
         },
     )
+}
+
+@Parcelize
+internal class RailAttachRoomOperation(
+    val roomTarget: LoggedInFlowNode.NavTarget.Room,
+    val clearBackstack: Boolean,
+) : BackStackOperation<LoggedInFlowNode.NavTarget> {
+    /**
+     * Rail-initiated room switch: identical backstack semantics to [LoggedInFlowNode]'s
+     * AttachRoomOperation, but a distinct type so the transition handler can render it instantly
+     * (no slide) while normal navigation keeps its animations.
+     */
+    override fun isApplicable(elements: NavElements<LoggedInFlowNode.NavTarget, BackStack.State>) = true
+
+    override fun invoke(elements: BackStackElements<LoggedInFlowNode.NavTarget>): BackStackElements<LoggedInFlowNode.NavTarget> {
+        return AttachRoomOperation(roomTarget, clearBackstack).invoke(elements)
+    }
 }
 
 @Parcelize

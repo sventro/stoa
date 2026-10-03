@@ -9,6 +9,7 @@ package io.element.android.appnav.roomswitcher
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.unreadIndicator
 import io.element.android.libraries.designsystem.utils.hasCompactWidthWindowSize
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import kotlinx.collections.immutable.ImmutableList
 
@@ -88,6 +90,7 @@ private val AccentBarWidth = 3.dp
 @Composable
 internal fun RoomSwitcherOverlay(
     state: RoomSwitcherState,
+    selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
     onAllRoomsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -107,9 +110,9 @@ internal fun RoomSwitcherOverlay(
             .semantics { contentDescription = "Room switcher" },
     ) {
         if (isCompact) {
-            RoomSwitcherRail(state = state, onRoomClick = onRoomClick, onAllRoomsClick = onAllRoomsClick)
+            RoomSwitcherRail(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onAllRoomsClick = onAllRoomsClick)
         } else {
-            RoomSwitcherSidebar(state = state, onRoomClick = onRoomClick, onAllRoomsClick = onAllRoomsClick)
+            RoomSwitcherSidebar(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onAllRoomsClick = onAllRoomsClick)
         }
     }
 }
@@ -117,13 +120,14 @@ internal fun RoomSwitcherOverlay(
 @Composable
 private fun RoomSwitcherRail(
     state: RoomSwitcherState,
+    selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
     onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     // One persistent accent bar that glides between tiles: its offset animates with the selected
     // room's index rather than appearing per-tile.
-    val selectedIndex = state.rooms.indexOfFirst { it.roomId == state.currentRoomId }
+    val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
     val barOffset by animateDpAsState(
         targetValue = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp,
         label = "roomSwitcherBarOffset",
@@ -133,7 +137,7 @@ private fun RoomSwitcherRail(
             state = listState,
             modifier = Modifier.fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
         ) {
             items(
                 count = state.rooms.size,
@@ -142,7 +146,7 @@ private fun RoomSwitcherRail(
                 val room = state.rooms[index]
                 RailAvatar(
                     room = room,
-                    isSelected = room.roomId == state.currentRoomId,
+                    isSelected = room.roomId == selectedRoomId,
                     onClick = { onRoomClick(room) },
                 )
             }
@@ -155,7 +159,7 @@ private fun RoomSwitcherRail(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = 8.dp)
+                    .padding(top = 4.dp)
                     .offset(y = barOffset)
                     .width(AccentBarWidth)
                     .height(RoomRailTileHeight)
@@ -168,65 +172,80 @@ private fun RoomSwitcherRail(
     }
 }
 
+/**
+ * Height of one rail tile including its vertical padding (avatar plus up to two label lines);
+ * drives the accent bar's glide.
+ */
+private val RoomRailTileHeight = 96.dp
+
 @Composable
 private fun RailAvatar(
     room: RoomListRoomSummary,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    Box(
+    Column(
         modifier = Modifier
-            .padding(vertical = 6.dp)
             .fillMaxWidth()
-            .height(RoomRailTileHeight)
-            .combinedClickable(
+            .clickable(
                 onClick = onClick,
-                indication = ripple(),
-                interactionSource = remember { MutableInteractionSource() }
             ),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box {
-                Avatar(
-                    avatarData = room.avatarData,
-                    avatarType = AvatarType.Room(
-                        heroes = room.heroes,
-                        isTombstoned = room.isTombstoned,
-                    ),
-                    modifier = Modifier
-                        .size(44.dp)
-                        .then(
-                            if (isSelected) {
-                                Modifier.background(
-                                    color = ElementTheme.colors.bgAccentSelected,
-                                    shape = RoundedCornerShape(percent = 50),
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
-                )
-                if (room.hasNewContent) {
-                    UnreadIndicatorAtom(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(14.dp),
-                        count = railUnreadCount(room),
-                        color = if (room.isHighlighted) {
-                            ElementTheme.colors.unreadIndicator
+        Box {
+            Avatar(
+                avatarData = room.avatarData,
+                avatarType = AvatarType.Room(
+                    heroes = room.heroes,
+                    isTombstoned = room.isTombstoned,
+                ),
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .size(44.dp)
+                    .then(
+                        if (isSelected) {
+                            Modifier.background(
+                                color = ElementTheme.colors.bgAccentSelected,
+                                shape = RoundedCornerShape(percent = 50),
+                            )
                         } else {
-                            ElementTheme.colors.iconQuaternary
-                        },
-                    )
-                }
+                            Modifier
+                        }
+                    ),
+            )
+            if (room.hasNewContent) {
+                UnreadIndicatorAtom(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(14.dp),
+                    count = railUnreadCount(room),
+                    color = if (railIsHighlighted(room)) {
+                        ElementTheme.colors.unreadIndicator
+                    } else {
+                        ElementTheme.colors.iconQuaternary
+                    },
+                )
             }
         }
+        Text(
+            text = room.name ?: room.roomId.value,
+            style = ElementTheme.typography.fontBodySmMedium,
+            color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .fillMaxWidth(),
+        )
     }
 }
 
-/** Height of one rail tile including its vertical padding; drives the accent bar's glide. */
-private val RoomRailTileHeight = RailWidth + 12.dp
+/**
+ * Whether the rail tile should show a highlighted unread badge. Mirrors [RoomListRoomSummary.isHighlighted]
+ * semantics without recomputing from the raw fields.
+ */
+private fun railIsHighlighted(room: RoomListRoomSummary): Boolean = room.isHighlighted
 
 /**
  * Computes the unread count shown on a rail avatar, mirroring the room list's badge rule
@@ -247,22 +266,28 @@ internal fun railUnreadCount(room: RoomListRoomSummary): Long? {
 private fun AllRoomsRailButton(
     onClick: () -> Unit,
 ) {
-    Box(
+    Column(
         modifier = Modifier
-            .padding(vertical = 6.dp)
             .fillMaxWidth()
-            .height(RailWidth)
-            .combinedClickable(
-                onClick = onClick,
-                indication = ripple(),
-                interactionSource = remember { MutableInteractionSource() }
-            ),
-        contentAlignment = Alignment.Center,
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             contentDescription = stringResource(R.string.screen_room_switcher_all_rooms),
             imageVector = CompoundIcons.ListBulleted(),
             tint = ElementTheme.colors.iconSecondary,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            text = stringResource(R.string.screen_room_switcher_all_rooms),
+            style = ElementTheme.typography.fontBodySmMedium,
+            color = ElementTheme.colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .fillMaxWidth(),
         )
     }
 }
@@ -270,6 +295,7 @@ private fun AllRoomsRailButton(
 @Composable
 private fun RoomSwitcherSidebar(
     state: RoomSwitcherState,
+    selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
     onAllRoomsClick: () -> Unit,
 ) {
@@ -284,7 +310,7 @@ private fun RoomSwitcherSidebar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
-        val selectedIndex = state.rooms.indexOfFirst { it.roomId == state.currentRoomId }
+        val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
         val barOffset by animateDpAsState(
             targetValue = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp,
             label = "roomSwitcherSidebarBarOffset",
@@ -301,7 +327,7 @@ private fun RoomSwitcherSidebar(
                     val room = state.rooms[index]
                     SidebarRow(
                         room = room,
-                        isSelected = room.roomId == state.currentRoomId,
+                        isSelected = room.roomId == selectedRoomId,
                         onClick = { onRoomClick(room) },
                     )
                 }

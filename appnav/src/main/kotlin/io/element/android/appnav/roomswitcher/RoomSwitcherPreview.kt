@@ -21,6 +21,7 @@ internal fun RoomSwitcherPreview(@PreviewParameter(RoomSwitcherStatePreviewParam
     Row {
         RoomSwitcherOverlay(
             state = state,
+            selectedRoomId = state.currentRoomId,
             onRoomClick = {},
             onAllRoomsClick = {},
             modifier = Modifier,
