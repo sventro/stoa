@@ -7,7 +7,6 @@
 
 package io.element.android.appnav.roomswitcher
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -30,7 +29,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,13 +123,9 @@ private fun RoomSwitcherRail(
     onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
-    // One persistent accent bar that glides between tiles: its offset animates with the selected
-    // room's index rather than appearing per-tile.
+    // One persistent accent bar that snaps to the selected tile — no glide animation.
     val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
-    val barOffset by animateDpAsState(
-        targetValue = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp,
-        label = "roomSwitcherBarOffset",
-    )
+    val barOffset = if (selectedIndex >= 0) RoomRailTileHeight * selectedIndex else 0.dp
     Box {
         LazyColumn(
             state = listState,
@@ -311,10 +305,7 @@ private fun RoomSwitcherSidebar(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
         val selectedIndex = state.rooms.indexOfFirst { it.roomId == selectedRoomId }
-        val barOffset by animateDpAsState(
-            targetValue = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp,
-            label = "roomSwitcherSidebarBarOffset",
-        )
+        val barOffset = if (selectedIndex >= 0) RoomSidebarRowHeight * selectedIndex else 0.dp
         Box {
             LazyColumn(
                 modifier = Modifier.fillMaxHeight(),
