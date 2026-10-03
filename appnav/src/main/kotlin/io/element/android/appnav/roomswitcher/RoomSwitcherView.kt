@@ -62,10 +62,10 @@ private val PillShape = RoundedCornerShape(20.dp)
 
 /**
  * Uniform spacing S: the pill keeps S of breathing room on all sides (below the room top bar,
- * above the composer, from the left screen edge), and the timeline keeps 1.5 x S between itself
- * and the pill's right edge.
+ * above the composer, from the left screen edge), and the timeline keeps S between itself and the
+ * pill's right edge.
  */
-internal val PillSpacing = 8.dp
+internal val PillSpacing = 4.dp
 
 /** Width of the accent bar marking the currently selected room's tile. */
 private val AccentBarWidth = 3.dp
@@ -148,8 +148,9 @@ private fun RailAvatar(
 ) {
     Box(
         modifier = Modifier
-            .padding(horizontal = 4.dp, vertical = 6.dp)
-            .size(RailWidth)
+            .padding(vertical = 6.dp)
+            .fillMaxWidth()
+            .height(RailWidth)
             .combinedClickable(
                 onClick = onClick,
                 indication = ripple(),
@@ -158,13 +159,16 @@ private fun RailAvatar(
         contentAlignment = Alignment.Center,
     ) {
         if (isSelected) {
-            // Telegram-style accent bar on the left edge of the selected room's tile.
+            // Telegram-style accent bar: full tile height, rounded, on the left edge.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
+                    .fillMaxHeight()
                     .width(AccentBarWidth)
-                    .height(24.dp)
-                    .background(ElementTheme.colors.bgActionPrimaryRest)
+                    .background(
+                        color = ElementTheme.colors.bgActionPrimaryRest,
+                        shape = RoundedCornerShape(percent = 50),
+                    )
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -227,8 +231,9 @@ private fun AllRoomsRailButton(
 ) {
     Box(
         modifier = Modifier
-            .padding(horizontal = 4.dp, vertical = 6.dp)
-            .size(RailWidth)
+            .padding(vertical = 6.dp)
+            .fillMaxWidth()
+            .height(RailWidth)
             .combinedClickable(
                 onClick = onClick,
                 indication = ripple(),
@@ -310,12 +315,15 @@ private fun SidebarRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (isSelected) {
-            // Telegram-style accent bar on the left edge of the selected room's row.
+            // Telegram-style accent bar: full row height, rounded, on the left edge.
             Box(
                 modifier = Modifier
                     .width(AccentBarWidth)
-                    .height(24.dp)
-                    .background(ElementTheme.colors.bgActionPrimaryRest)
+                    .fillMaxHeight()
+                    .background(
+                        color = ElementTheme.colors.bgActionPrimaryRest,
+                        shape = RoundedCornerShape(percent = 50),
+                    )
             )
         }
         Avatar(

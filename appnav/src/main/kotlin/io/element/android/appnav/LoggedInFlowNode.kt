@@ -713,12 +713,17 @@ class LoggedInFlowNode(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
+                            val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack)
                             val railSlot = railState.roomSwitcherSlot(
                                 onRoomClick = { room ->
+                                    // Suppress the slide animation so the rail swap reads as an
+                                    // in-place update, and clear the backstack to Home + this room
+                                    // so system back returns to the room list.
+                                    transitionHandler.suppressTransitions = true
                                     lifecycleScope.launch {
                                         attachRoom(
                                             roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
-                                            clearBackstack = false,
+                                            clearBackstack = true,
                                         )
                                     }
                                 },
@@ -727,7 +732,7 @@ class LoggedInFlowNode(
                                 },
                             )
                             CompositionLocalProvider(LocalRoomSwitcherSlot provides railSlot) {
-                                BackstackView(transitionHandler = rememberLoggedInFlowTransitionHandler(backstack))
+                                BackstackView(transitionHandler = transitionHandler)
                                 if (ftueState is FtueState.Complete) {
                                     PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
                                 }
