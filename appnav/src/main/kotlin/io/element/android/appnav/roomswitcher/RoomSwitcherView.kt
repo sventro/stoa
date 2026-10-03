@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,16 +55,16 @@ import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import kotlinx.collections.immutable.ImmutableList
 
 /** Width of the collapsed, avatar-only rail shown on compact-width windows (phones). */
-private val RailWidth = 64.dp
+internal val RailWidth = 64.dp
 
 /** Width of the expanded, named sidebar shown on medium-width windows and wider (tablets). */
-private val SidebarWidth = 300.dp
+internal val SidebarWidth = 300.dp
 
 /** Corner radius of the floating rail/sidebar pill. */
 private val PillShape = RoundedCornerShape(20.dp)
 
 /** Inset from the left screen edge, so the pill floats clear of the room content. */
-private val PillStartMargin = 6.dp
+internal val PillStartMargin = 6.dp
 
 /**
  * Insets clearing the room's top bar above and the message composer below, so the pill floats
@@ -69,6 +72,15 @@ private val PillStartMargin = 6.dp
  */
 private val PillTopInset = 88.dp
 private val PillBottomInset = 80.dp
+
+/**
+ * When the soft keyboard is open, the pill keeps this much height above the keyboard so it stays
+ * reachable without covering the composer. The LazyColumn scrolls within whatever height remains.
+ */
+private val PillHeightAboveKeyboard = 96.dp
+
+/** Width of the accent bar marking the currently selected room's tile. */
+private val AccentBarWidth = 3.dp
 
 /**
  * A persistent room-switcher rendered alongside the room content. It lists the two-member DMs
@@ -88,6 +100,10 @@ internal fun RoomSwitcherOverlay(
 ) {
     if (state.rooms.isEmpty()) return
     val isCompact = hasCompactWidthWindowSize()
+    // When the soft keyboard is open, contract the pill so it clears the keyboard and stays
+    // reachable: keep a fixed height above the IME instead of filling the space.
+    val imePadding = WindowInsets.ime.asPaddingValues()
+    val isKeyboardOpen = imePadding.calculateBottomPadding() > 0.dp
     Box(
         modifier = modifier
             .padding(
@@ -95,7 +111,7 @@ internal fun RoomSwitcherOverlay(
                 top = PillTopInset,
                 bottom = PillBottomInset,
             )
-            .fillMaxHeight()
+            .then(if (isKeyboardOpen) Modifier.height(PillHeightAboveKeyboard) else Modifier.fillMaxHeight())
             .width(if (isCompact) RailWidth else SidebarWidth)
             .shadow(elevation = 6.dp, shape = PillShape)
             .background(ElementTheme.colors.bgSubtlePrimary, PillShape)
@@ -157,6 +173,16 @@ private fun RailAvatar(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        if (isSelected) {
+            // Telegram-style accent bar on the left edge of the selected room's tile.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(AccentBarWidth)
+                    .height(24.dp)
+                    .background(ElementTheme.colors.bgActionPrimaryRest)
+            )
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
                 Avatar(
@@ -299,6 +325,15 @@ private fun SidebarRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (isSelected) {
+            // Telegram-style accent bar on the left edge of the selected room's row.
+            Box(
+                modifier = Modifier
+                    .width(AccentBarWidth)
+                    .height(24.dp)
+                    .background(ElementTheme.colors.bgActionPrimaryRest)
+            )
+        }
         Avatar(
             avatarData = room.avatarData,
             avatarType = AvatarType.Room(

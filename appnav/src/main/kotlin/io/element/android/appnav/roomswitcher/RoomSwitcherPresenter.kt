@@ -67,5 +67,8 @@ internal fun clusterRooms(
                 room.joinedMembersCount == 2L &&
                 (anchorHeroes.isEmpty() || room.heroes.map { it.id }.toSet() == anchorHeroes)
         }
+        // Most recent activity first, matching the room list's ordering; the current room follows
+        // its own activity rather than being pinned. Rooms without a latest event sort last.
+        .sortedByDescending { it.latestEventTimestamp ?: Long.MIN_VALUE }
         .toImmutableList()
 }

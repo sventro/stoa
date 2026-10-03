@@ -66,6 +66,7 @@ internal fun aRailRoom(
     numberOfUnreadNotifications = if (highlighted) unread else 0,
     isMarkedUnread = false,
     timestamp = null,
+    latestEventTimestamp = null,
     latestEvent = LatestEvent.None,
     avatarData = AvatarData(id = roomId, name = name, size = AvatarSize.RoomListItem),
     userDefinedNotificationMode = if (muted) io.element.android.libraries.matrix.api.room.RoomNotificationMode.MUTE else null,

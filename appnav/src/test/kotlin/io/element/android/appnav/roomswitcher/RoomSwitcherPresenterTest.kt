@@ -67,6 +67,26 @@ class RoomSwitcherPresenterTest {
     }
 
     @Test
+    fun `present - rooms are ordered by latest activity, most recent first`() = runTest {
+        val oldest = aRoomSummary(roomId = "!oldest:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 100L)
+        val newest = aRoomSummary(roomId = "!newest:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 900L)
+        val middle = aRoomSummary(roomId = "!middle:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 500L)
+        val noEvent = aRoomSummary(roomId = "!noevent:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = null)
+        // The current room is the oldest; it must not be pinned to the top.
+        val presenter = RoomSwitcherPresenter(
+            roomSummariesProvider = fakeRoomSummariesProvider(oldest, newest, middle, noEvent),
+            currentRoomIdFlow = MutableStateFlow(RoomId("!oldest:home.arpa")),
+        )
+        presenter.test {
+            awaitLastSequentialItem().let { state ->
+                assertThat(state.rooms.map { it.roomId.value })
+                    .containsExactly("!newest:home.arpa", "!middle:home.arpa", "!oldest:home.arpa", "!noevent:home.arpa")
+                    .inOrder()
+            }
+        }
+    }
+
+    @Test
     fun `present - empty cluster when the current room is not a two-member DM`() = runTest {
         val deckard = "@deckard:home.arpa"
         val bigRoom = aRoomSummary(roomId = "!big:home.arpa", heroes = listOf(deckard), isDm = false, joinedMembersCount = 10)
@@ -107,6 +127,7 @@ private fun aRoomSummary(
     heroes: List<String> = emptyList(),
     isDm: Boolean = false,
     joinedMembersCount: Long = 1,
+    latestEventTimestamp: Long? = null,
 ) = RoomListRoomSummary(
     id = roomId,
     displayType = RoomSummaryDisplayType.ROOM,
@@ -118,6 +139,7 @@ private fun aRoomSummary(
     numberOfUnreadNotifications = 0,
     isMarkedUnread = false,
     timestamp = null,
+    latestEventTimestamp = latestEventTimestamp,
     latestEvent = LatestEvent.None,
     avatarData = AvatarData(id = roomId, name = roomId, size = AvatarSize.RoomListItem),
     userDefinedNotificationMode = null,

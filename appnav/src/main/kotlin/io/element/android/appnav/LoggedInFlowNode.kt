@@ -10,6 +10,7 @@ package io.element.android.appnav
 
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -17,6 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.bumble.appyx.core.composable.PermanentChild
 import com.bumble.appyx.core.lifecycle.subscribe
@@ -46,6 +49,10 @@ import io.element.android.appnav.loggedin.MediaPreviewConfigMigration
 import io.element.android.appnav.loggedin.SendQueues
 import io.element.android.appnav.roomswitcher.RoomSwitcherOverlay
 import io.element.android.appnav.roomswitcher.RoomSwitcherPresenter
+import io.element.android.appnav.roomswitcher.RoomSwitcherState
+import io.element.android.appnav.roomswitcher.PillStartMargin
+import io.element.android.appnav.roomswitcher.RailWidth
+import io.element.android.appnav.roomswitcher.SidebarWidth
 import io.element.android.appnav.room.RoomFlowNode
 import io.element.android.appnav.room.RoomNavigationTarget
 import io.element.android.appnav.room.joined.JoinedRoomLoadedFlowNode
@@ -84,6 +91,7 @@ import io.element.android.libraries.architecture.waitForChildAttached
 import io.element.android.libraries.architecture.waitForNavTargetAttached
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
+import io.element.android.libraries.designsystem.utils.hasCompactWidthWindowSize
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
@@ -697,13 +705,22 @@ class LoggedInFlowNode(
                     ) { contentModifier ->
                         Box(modifier = contentModifier) {
                             val ftueState by ftueService.state.collectAsState()
-                            BackstackView(transitionHandler = rememberLoggedInFlowTransitionHandler(backstack))
+                            // Rail visible + its inset for the room content, so the timeline isn't
+                            // cut off behind the floating pill.
+                            val railState = rememberRoomSwitcherState(
+                                roomSummariesProvider = roomSummariesProvider,
+                                backstack = backstack,
+                            )
+                            val railInset = railState.roomSwitcherInset()
+                            BackstackView(
+                                transitionHandler = rememberLoggedInFlowTransitionHandler(backstack),
+                                modifier = Modifier.padding(start = railInset),
+                            )
                             if (ftueState is FtueState.Complete) {
                                 PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
                             }
-                            RoomSwitcherHost(
-                                roomSummariesProvider = roomSummariesProvider,
-                                backstack = backstack,
+                            RoomSwitcherOverlay(
+                                state = railState,
                                 onRoomClick = { room ->
                                     lifecycleScope.launch {
                                         attachRoom(
@@ -725,12 +742,10 @@ class LoggedInFlowNode(
 }
 
 @Composable
-private fun RoomSwitcherHost(
+private fun rememberRoomSwitcherState(
     roomSummariesProvider: RoomSummariesProvider,
     backstack: BackStack<LoggedInFlowNode.NavTarget>,
-    onRoomClick: (RoomListRoomSummary) -> Unit,
-    onAllRoomsClick: () -> Unit,
-) {
+): RoomSwitcherState {
     // Derive the current room id from the active backstack element; null when not in a room.
     val currentRoomIdFlow = remember(backstack) {
         backstack.elements.map { elements ->
@@ -740,19 +755,25 @@ private fun RoomSwitcherHost(
     }
     val currentRoomId by currentRoomIdFlow.collectAsState(initial = null)
     Timber.d("StoaRail: currentRoomId=$currentRoomId")
-    if (currentRoomId == null) return
     val presenter = remember(roomSummariesProvider, currentRoomIdFlow) {
         RoomSwitcherPresenter(
             roomSummariesProvider = roomSummariesProvider,
             currentRoomIdFlow = currentRoomIdFlow,
         )
     }
-    val state = presenter.present()
-    RoomSwitcherOverlay(
-        state = state,
-        onRoomClick = onRoomClick,
-        onAllRoomsClick = onAllRoomsClick,
-    )
+    return presenter.present()
+}
+
+/**
+ * The start inset the room content should apply so the timeline is not cut off behind the floating
+ * pill: pill width plus its start margin and a small breathing gap. Zero when the rail is hidden.
+ */
+@Composable
+internal fun RoomSwitcherState.roomSwitcherInset(): Dp {
+    if (rooms.isEmpty()) return 0.dp
+    val isCompact = hasCompactWidthWindowSize()
+    val pillWidth = if (isCompact) RailWidth else SidebarWidth
+    return PillStartMargin + pillWidth + 8.dp
 }
 
 @Parcelize

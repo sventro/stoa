@@ -83,6 +83,7 @@ private fun aRailRoomSummary(
     numberOfUnreadNotifications = numberOfUnreadNotifications,
     isMarkedUnread = isMarkedUnread,
     timestamp = null,
+    latestEventTimestamp = null,
     latestEvent = LatestEvent.None,
     avatarData = AvatarData(id = "!room:home.arpa", name = "Room", size = AvatarSize.RoomListItem),
     userDefinedNotificationMode = userDefinedNotificationMode,

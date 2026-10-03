@@ -31,6 +31,8 @@ data class RoomListRoomSummary(
     val numberOfUnreadNotifications: Long,
     val isMarkedUnread: Boolean,
     val timestamp: String?,
+    /** Epoch milliseconds of the latest event, used for recency ordering. Null when the room has no latest event. */
+    val latestEventTimestamp: Long?,
     val latestEvent: LatestEvent,
     val avatarData: AvatarData,
     val userDefinedNotificationMode: RoomNotificationMode?,
