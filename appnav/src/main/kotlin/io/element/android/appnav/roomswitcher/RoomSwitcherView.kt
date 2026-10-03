@@ -163,15 +163,14 @@ private fun RailAvatar(
             .clickable(onClick = onClick),
     ) {
         if (isSelected) {
-            // The selected tile's own leading border: flush to the tile's left edge, full tile
-            // height with a small vertical inset, rounded ends — part of the tile, not an overlay.
+            // The selected tile's own leading border: flush to the tile's left edge, spanning the
+            // tile's exact full height, rounded ends — part of the tile, not an overlay.
             // matchParentSize, not fillMaxHeight: LazyColumn items measure with unbounded height,
             // where fillMaxHeight resolves to zero.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .matchParentSize()
-                    .padding(vertical = 6.dp)
                     .width(AccentBarWidth)
                     .background(
                         color = ElementTheme.colors.bgActionPrimaryRest,
@@ -338,14 +337,12 @@ private fun SidebarRow(
             .height(56.dp),
     ) {
         if (isSelected) {
-            // The selected row's own leading border: flush to the row's left edge, full height
-            // with a small vertical inset, rounded ends — part of the row, not an overlay.
-            // matchParentSize for the same reason as the rail tile's border.
+            // The selected row's own leading border: flush to the row's left edge, spanning the
+            // row's exact full height, rounded ends — part of the row, not an overlay.
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .matchParentSize()
-                    .padding(vertical = 6.dp)
                     .width(AccentBarWidth)
                     .background(
                         color = ElementTheme.colors.bgActionPrimaryRest,
