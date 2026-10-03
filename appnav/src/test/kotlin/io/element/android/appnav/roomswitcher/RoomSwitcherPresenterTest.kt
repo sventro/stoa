@@ -46,6 +46,27 @@ class RoomSwitcherPresenterTest {
     }
 
     @Test
+    fun `present - clusters all two-member DMs when heroes are empty`() = runTest {
+        // Named rooms report no heroes from the SDK (heroes are only spec-guaranteed for unnamed
+        // rooms), so the rail falls back to clustering every two-member DM.
+        val topic1 = aRoomSummary(roomId = "!topic1:home.arpa", heroes = emptyList(), isDm = true, joinedMembersCount = 2)
+        val topic2 = aRoomSummary(roomId = "!topic2:home.arpa", heroes = emptyList(), isDm = true, joinedMembersCount = 2)
+        val topic3 = aRoomSummary(roomId = "!otherdm:home.arpa", heroes = emptyList(), isDm = true, joinedMembersCount = 2)
+        val bigRoom = aRoomSummary(roomId = "!big:home.arpa", heroes = emptyList(), isDm = false, joinedMembersCount = 10)
+        val threeMemberDm = aRoomSummary(roomId = "!trio:home.arpa", heroes = emptyList(), isDm = true, joinedMembersCount = 3)
+        val presenter = RoomSwitcherPresenter(
+            roomSummariesProvider = fakeRoomSummariesProvider(topic1, topic2, topic3, bigRoom, threeMemberDm),
+            currentRoomIdFlow = MutableStateFlow(RoomId("!topic1:home.arpa")),
+        )
+        presenter.test {
+            awaitLastSequentialItem().let { state ->
+                assertThat(state.rooms.map { it.roomId.value })
+                    .containsExactly("!topic1:home.arpa", "!topic2:home.arpa", "!otherdm:home.arpa")
+            }
+        }
+    }
+
+    @Test
     fun `present - empty cluster when the current room is not a two-member DM`() = runTest {
         val deckard = "@deckard:home.arpa"
         val bigRoom = aRoomSummary(roomId = "!big:home.arpa", heroes = listOf(deckard), isDm = false, joinedMembersCount = 10)

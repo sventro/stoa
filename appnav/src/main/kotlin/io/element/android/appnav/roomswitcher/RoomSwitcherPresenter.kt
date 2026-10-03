@@ -20,6 +20,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import timber.log.Timber
 
 class RoomSwitcherPresenter(
     private val roomSummariesProvider: RoomSummariesProvider,
@@ -30,6 +31,10 @@ class RoomSwitcherPresenter(
         val state by remember(roomSummariesProvider, currentRoomIdFlow) {
             combine(roomSummariesProvider.roomSummaries, currentRoomIdFlow) { summaries, currentRoomId ->
                 val currentRoom = summaries.firstOrNull { it.roomId == currentRoomId }
+                Timber.d(
+                    "StoaRail: summaries=${summaries.size} current=${currentRoom?.name} isDm=${currentRoom?.isDm} " +
+                        "members=${currentRoom?.joinedMembersCount} heroes=${currentRoom?.heroes?.map { it.id }}"
+                )
                 RoomSwitcherState(
                     currentRoomId = currentRoomId,
                     rooms = clusterRooms(currentRoom, summaries),
@@ -43,8 +48,11 @@ class RoomSwitcherPresenter(
 /**
  * The rail lists the two-member DMs that share the current room's hero set — the owner's "topics
  * with this bot". A room belongs to the cluster when it is a DM, has exactly two joined members,
- * and its heroes match the current room's. If the current room is not itself such a DM there is no
- * cluster to show (the rail collapses to just the "All rooms" escape hatch).
+ * and its heroes match the current room's. Named rooms report no heroes from the SDK (heroes are
+ * only spec-guaranteed for unnamed rooms), so when the current room's hero set is empty the rail
+ * falls back to clustering every two-member DM — on the owner's homeserver those are all rooms
+ * with the same bot. If the current room is not itself a two-member DM there is no cluster to show
+ * (the rail collapses to just the "All rooms" escape hatch).
  */
 internal fun clusterRooms(
     currentRoom: RoomListRoomSummary?,
@@ -53,12 +61,11 @@ internal fun clusterRooms(
     val current = currentRoom ?: return persistentListOf()
     if (!current.isDm || current.joinedMembersCount != 2L) return persistentListOf()
     val anchorHeroes = current.heroes.map { it.id }.toSet()
-    if (anchorHeroes.isEmpty()) return persistentListOf()
     return summaries
         .filter { room ->
             room.isDm &&
                 room.joinedMembersCount == 2L &&
-                room.heroes.map { it.id }.toSet() == anchorHeroes
+                (anchorHeroes.isEmpty() || room.heroes.map { it.id }.toSet() == anchorHeroes)
         }
         .toImmutableList()
 }

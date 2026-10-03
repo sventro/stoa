@@ -739,6 +739,7 @@ private fun RoomSwitcherHost(
         }
     }
     val currentRoomId by currentRoomIdFlow.collectAsState(initial = null)
+    Timber.d("StoaRail: currentRoomId=$currentRoomId")
     if (currentRoomId == null) return
     val presenter = remember(roomSummariesProvider, currentRoomIdFlow) {
         RoomSwitcherPresenter(
