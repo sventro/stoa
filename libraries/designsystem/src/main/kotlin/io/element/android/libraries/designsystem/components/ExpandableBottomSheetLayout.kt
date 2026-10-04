@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -77,9 +78,21 @@ fun ExpandableBottomSheetLayout(
     sheetShape: Shape = RectangleShape,
     backgroundColor: Color = Color.Transparent,
     content: @Composable () -> Unit,
+    initialBottomContentHeightPx: Int? = null,
+    /**
+     * Called whenever the bottom sheet settles at a new height (pixels) — after measurement and
+     * snapping, including the seed pass. Lets a parent (the room switcher's pool) record the
+     * room's composer geometry so a rebuilt room can seed from it.
+     */
+    onBottomContentHeightSettled: ((Int) -> Unit)? = null,
 ) {
     var minBottomContentHeightPx by remember { mutableIntStateOf(0) }
-    var currentBottomContentHeightPx by remember { mutableIntStateOf(minBottomContentHeightPx) }
+    var currentBottomContentHeightPx by remember {
+        mutableIntStateOf(initialBottomContentHeightPx ?: minBottomContentHeightPx)
+    }
+    // The seed applies on the FIRST measure only (when the composer's true minIntrinsic becomes
+    // known); afterwards the sheet tracks its own geometry as before.
+    var seedApplied by remember(initialBottomContentHeightPx) { mutableStateOf(initialBottomContentHeightPx == null) }
     val maxBottomContentHeightPx = with(LocalDensity.current) { maxBottomSheetContentHeight.roundToPx() }
     var calculatedMaxBottomContentHeightPx by remember(maxBottomContentHeightPx) { mutableIntStateOf(maxBottomContentHeightPx) }
     val animatable = remember { Animatable(0f) }
@@ -171,8 +184,20 @@ fun ExpandableBottomSheetLayout(
             minBottomContentHeightPx = min(minIntrinsicHeight, calculatedMaxBottomContentHeightPx)
 
             val isExpanded = state.position == ExpandableBottomSheetLayoutState.Position.EXPANDED
-            if (lastMinBottomContentHeightPx != minBottomContentHeightPx && !isExpanded) {
+            // A seeded initial height (from the outgoing room's settled composer) is clamped to
+            // the real geometry and applied on the first measure only: never above the composer's
+            // maximum, never below its true minimum. The intrinsic-snap below must not fire on
+            // that same pass, or it would overwrite the seed with the raw minimum.
+            if (!seedApplied) {
+                seedApplied = true
+                currentBottomContentHeightPx = currentBottomContentHeightPx.coerceIn(
+                    minBottomContentHeightPx,
+                    calculatedMaxBottomContentHeightPx,
+                )
+                onBottomContentHeightSettled?.invoke(currentBottomContentHeightPx)
+            } else if (lastMinBottomContentHeightPx != minBottomContentHeightPx && !isExpanded) {
                 currentBottomContentHeightPx = minBottomContentHeightPx
+                onBottomContentHeightSettled?.invoke(currentBottomContentHeightPx)
             }
 
             val measuredBottomContent = bottomContentMeasurables.measure(

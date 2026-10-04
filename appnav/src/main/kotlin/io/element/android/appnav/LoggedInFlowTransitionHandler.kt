@@ -18,6 +18,9 @@ import com.bumble.appyx.core.navigation.transition.TransitionDescriptor
 import com.bumble.appyx.navmodel.backstack.BackStack
 import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackFader
 import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackSlider
+import io.element.android.appnav.room.RoomNavigationTarget
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
 
 /**
  * A TransitionHandler that uses fade transition when Placeholder is being removed,
@@ -28,6 +31,7 @@ import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackSl
  */
 class LoggedInFlowTransitionHandler(
     private val backstack: BackStack<LoggedInFlowNode.NavTarget>,
+    private val isRoomWarm: ((RoomId) -> Boolean)? = null,
     private val slider: ModifierTransitionHandler<LoggedInFlowNode.NavTarget, BackStack.State>,
     private val fader: ModifierTransitionHandler<LoggedInFlowNode.NavTarget, BackStack.State>,
 ) : ModifierTransitionHandler<LoggedInFlowNode.NavTarget, BackStack.State>() {
@@ -44,6 +48,24 @@ class LoggedInFlowTransitionHandler(
         ) {
             return modifier
         }
+        // Rail switch into a room whose Rust tier is already warm (pre-warmed at rail
+        // appearance, or warmed by a previous visit whose Kotlin node was evicted by the
+        // budget LRU): the rebuild is cheap and flash-free, so it also renders as an instant
+        // cut. Truly cold rooms (first-ever visit) and non-plain entries (permalinks, deep
+        // links, sub-screens) keep upstream's slide to signal the heavier load. Keyed on
+        // element state + pool warmth, never on operation type (which the descriptor does
+        // not carry).
+        val element = descriptor.element
+        if (descriptor.fromState == BackStack.State.CREATED &&
+            descriptor.toState == BackStack.State.ACTIVE &&
+            element is LoggedInFlowNode.NavTarget.Room &&
+            element.isPlainOpen
+        ) {
+            val roomId = (element.roomIdOrAlias as? RoomIdOrAlias.Id)?.roomId
+            if (roomId != null && isRoomWarm?.invoke(roomId) == true) {
+                return modifier
+            }
+        }
         val isPlaceholderBeingRemoved = backstack.elements.value.any { element ->
             element.key.navTarget == LoggedInFlowNode.NavTarget.Placeholder &&
                 element.targetState != BackStack.State.ACTIVE
@@ -53,9 +75,13 @@ class LoggedInFlowTransitionHandler(
     }
 }
 
+private val LoggedInFlowNode.NavTarget.Room.isPlainOpen: Boolean
+    get() = (initialElement as? RoomNavigationTarget.Root)?.eventId == null
+
 @Composable
 fun rememberLoggedInFlowTransitionHandler(
     backstack: BackStack<LoggedInFlowNode.NavTarget>,
+    isRoomWarm: ((RoomId) -> Boolean)? = null,
 ): ModifierTransitionHandler<LoggedInFlowNode.NavTarget, BackStack.State> {
     val slider = rememberBackstackSlider<LoggedInFlowNode.NavTarget>(
         transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
@@ -63,7 +89,7 @@ fun rememberLoggedInFlowTransitionHandler(
     val fader = rememberBackstackFader<LoggedInFlowNode.NavTarget>(
         transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
     )
-    return remember(backstack, slider, fader) {
-        LoggedInFlowTransitionHandler(backstack, slider, fader)
+    return remember(backstack, isRoomWarm, slider, fader) {
+        LoggedInFlowTransitionHandler(backstack, isRoomWarm, slider, fader)
     }
 }

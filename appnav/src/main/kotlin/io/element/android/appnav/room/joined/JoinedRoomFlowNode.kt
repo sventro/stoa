@@ -58,7 +58,14 @@ class JoinedRoomFlowNode(
 ) :
     BaseFlowNode<JoinedRoomFlowNode.NavTarget>(
         backstack = BackStack(
-            initialElement = NavTarget.Loading,
+            // When a pre-built JoinedRoom is provided (pool-warm entry), the room is already
+            // loaded: starting at Loaded skips the Loading frame entirely, so a rebuilt room
+            // screen renders its timeline on the first frame with no loading choreography.
+            initialElement = if (plugins.filterIsInstance<Inputs>().first().joinedRoom != null) {
+                NavTarget.Loaded
+            } else {
+                NavTarget.Loading
+            },
             savedStateMap = buildContext.savedStateMap,
         ),
         buildContext = buildContext,

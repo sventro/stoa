@@ -8,9 +8,7 @@
 
 package io.element.android.appnav.room.joined
 
-import android.app.Activity
 import android.os.Parcelable
-import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
@@ -52,6 +50,7 @@ import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.finishLongRunningTransaction
 import io.element.android.services.appnavstate.api.ActiveRoomsHolder
 import io.element.android.services.appnavstate.api.AppNavigationStateService
+import io.element.android.services.appnavstate.api.RailRoomsPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -71,6 +70,7 @@ class JoinedRoomLoadedFlowNode(
     private val sessionCoroutineScope: CoroutineScope,
     private val matrixClient: MatrixClient,
     private val activeRoomsHolder: ActiveRoomsHolder,
+    private val railRoomsPool: RailRoomsPool,
     private val analyticsService: AnalyticsService,
     roomGraphFactory: RoomGraphFactory,
 ) : BaseFlowNode<JoinedRoomLoadedFlowNode.NavTarget>(
@@ -100,21 +100,26 @@ class JoinedRoomLoadedFlowNode(
 
     private val sendMessageWatcher = (graph as? TimelineBindings)?.analyticsSendMessageWatcher
 
-    // This is an ugly hack to check activity recreation
-    private var currentActivity: Activity? = null
+    // Side effects that model a VISIT must not run when the node is first built while stashed
+    // (pre-warmed) — a pre-warm is not a visit. They run on the first onResume only.
+    private var hasRunFirstVisit = false
 
     init {
         lifecycle.subscribe(
             onCreate = {
                 Timber.v("OnCreate => ${inputs.room.roomId}")
-                appNavigationStateService.onNavigateToRoom(id, inputs.room.roomId)
-                activeRoomsHolder.addRoom(inputs.room)
-                sendMessageWatcher?.start()
-                fetchRoomMembers()
-                trackVisitedRoom()
+                railRoomsPool.register(inputs.room)
             },
             onResume = {
                 analyticsService.finishLongRunningTransaction(LoadJoinedRoomFlow)
+                if (!hasRunFirstVisit) {
+                    hasRunFirstVisit = true
+                    appNavigationStateService.onNavigateToRoom(id, inputs.room.roomId)
+                    activeRoomsHolder.addRoom(inputs.room)
+                    sendMessageWatcher?.start()
+                    fetchRoomMembers()
+                    trackVisitedRoom()
+                }
                 sessionCoroutineScope.launch {
                     inputs.room.subscribeToSync()
                 }
@@ -122,12 +127,10 @@ class JoinedRoomLoadedFlowNode(
             onDestroy = {
                 Timber.v("OnDestroy")
                 sendMessageWatcher?.stop()
-                // If we're just going through an activity recreation there's no need to destroy the Room object
-                // Destroying it would actually cause an issue where its methods can no longer be called
-                if (currentActivity?.isChangingConfigurations != true) {
-                    activeRoomsHolder.removeRoom(inputs.room.sessionId, inputs.room.roomId)
-                    inputs.room.destroy()
-                }
+                // The rail's warm pool owns this room's Rust lifetime; the Kotlin node is only a
+                // tenant. Dereference here — never destroy — so a Tier 2 (Kotlin LRU) eviction
+                // leaves the warm Rust room, live timeline, and replay cache intact.
+                activeRoomsHolder.removeRoom(inputs.room.sessionId, inputs.room.roomId)
                 appNavigationStateService.onLeavingRoom(id)
             }
         )
@@ -312,8 +315,6 @@ class JoinedRoomLoadedFlowNode(
 
     @Composable
     override fun View(modifier: Modifier) {
-        currentActivity = LocalActivity.current
-
         BackstackView()
     }
 }

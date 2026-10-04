@@ -565,7 +565,17 @@ class JoinedRustRoom(
 
     override fun close() = destroy()
 
+    private var isDestroyed = false
+
     override fun destroy() {
+        // The room instance can be held by more than one owner (the rail's warm pool and
+        // ActiveRoomsHolder); destroying is destructive to every holder, so make it idempotent
+        // instead of failing on the second call.
+        if (isDestroyed) {
+            Timber.d("Room $roomId already destroyed, ignoring duplicate destroy")
+            return
+        }
+        isDestroyed = true
         baseRoom.destroy()
         liveTimeline.close()
         threadsListService.destroy()

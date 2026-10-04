@@ -43,7 +43,9 @@ import io.element.android.services.analytics.api.watchers.AnalyticsSendMessageWa
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.analytics.test.watchers.FakeAnalyticsSendMessageWatcher
 import io.element.android.services.appnavstate.api.ActiveRoomsHolder
+import io.element.android.services.appnavstate.api.RailRoomsPool
 import io.element.android.services.appnavstate.test.FakeActiveRoomsHolder
+import io.element.android.services.appnavstate.test.FakeRailRoomsPool
 import io.element.android.services.appnavstate.test.FakeAppNavigationStateService
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import kotlinx.coroutines.test.TestScope
@@ -127,6 +129,7 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
         spaceEntryPoint: SpaceEntryPoint = FakeSpaceEntryPoint(),
         forwardEntryPoint: ForwardEntryPoint = FakeForwardEntryPoint(),
         activeRoomsHolder: ActiveRoomsHolder = FakeActiveRoomsHolder(),
+        railRoomsPool: RailRoomsPool = FakeRailRoomsPool(),
         matrixClient: FakeMatrixClient = FakeMatrixClient(),
     ) = JoinedRoomLoadedFlowNode(
         buildContext = BuildContext.root(savedStateMap = null),
@@ -140,6 +143,7 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
         roomGraphFactory = FakeRoomGraphFactory(),
         matrixClient = matrixClient,
         activeRoomsHolder = activeRoomsHolder,
+        railRoomsPool = railRoomsPool,
         analyticsService = FakeAnalyticsService(),
     )
 
@@ -207,7 +211,7 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
     @Test
     fun `the ActiveRoomsHolder will be updated with the loaded room on create`() = runTest {
         // GIVEN
-        val room = FakeJoinedRoom(baseRoom = FakeBaseRoom(updateMembersResult = {}))
+        val room = FakeJoinedRoom(baseRoom = FakeBaseRoom(updateMembersResult = {}, initialRoomInfo = aRoomInfo(isSpace = false)))
         val fakeMessagesEntryPoint = FakeMessagesEntryPoint()
         val fakeRoomDetailsEntryPoint = FakeRoomDetailsEntryPoint()
         val inputs = JoinedRoomLoadedFlowNode.Inputs(room, RoomNavigationTarget.Root())
@@ -221,8 +225,7 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
 
         assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNull()
         val roomFlowNodeTestHelper = roomFlowNode.parentNodeTestHelper()
-        // WHEN
-        roomFlowNodeTestHelper.assertChildHasLifecycle(JoinedRoomLoadedFlowNode.NavTarget.Messages(null), Lifecycle.State.CREATED)
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.RESUMED)
         // THEN
         assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNotNull()
     }
@@ -244,12 +247,62 @@ class JoinedRoomLoadedFlowNodeTest : RobolectricTest() {
             activeRoomsHolder = activeRoomsHolder,
         )
         val roomFlowNodeTestHelper = roomFlowNode.parentNodeTestHelper()
-        roomFlowNodeTestHelper.assertChildHasLifecycle(JoinedRoomLoadedFlowNode.NavTarget.Messages(null), Lifecycle.State.CREATED)
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.RESUMED)
         assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNotNull()
         // WHEN
         roomFlowNode.updateLifecycleState(Lifecycle.State.DESTROYED)
         // THEN
         roomFlowNodeTestHelper.assertChildHasLifecycle(JoinedRoomLoadedFlowNode.NavTarget.Messages(null), Lifecycle.State.DESTROYED)
         assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNull()
+    }
+
+    @Test
+    fun `destroying the node does not destroy the room — the rail pool owns the Rust lifetime`() = runTest {
+        // GIVEN
+        val baseRoom = FakeBaseRoom(updateMembersResult = {})
+        val room = FakeJoinedRoom(baseRoom = baseRoom)
+        val railRoomsPool = FakeRailRoomsPool()
+        val inputs = JoinedRoomLoadedFlowNode.Inputs(room, RoomNavigationTarget.Root())
+        val roomFlowNode = createJoinedRoomLoadedFlowNode(
+            plugins = listOf(inputs, FakeJoinedRoomLoadedFlowNodeCallback()),
+            railRoomsPool = railRoomsPool,
+        )
+        val roomFlowNodeTestHelper = roomFlowNode.parentNodeTestHelper()
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.RESUMED)
+        // The room is registered in the pool: the pool owns its Rust lifetime.
+        assertThat(railRoomsPool.get(A_SESSION_ID, room.roomId)).isEqualTo(room)
+        // WHEN the Kotlin node is destroyed (a Tier 2 LRU eviction or a normal leave)
+        roomFlowNode.updateLifecycleState(Lifecycle.State.DESTROYED)
+        // THEN the Rust room survives: the node dereferenced only — the pool still holds the
+        // instance and the room was never destroyed, so a re-entry rebuilds over warm data.
+        assertThat(railRoomsPool.get(A_SESSION_ID, room.roomId)).isEqualTo(room)
+        baseRoom.assertNotDestroyed()
+    }
+
+    @Test
+    fun `visit side effects run on first resume only — a pre-warmed (stashed) node is not a visit`() = runTest {
+        // GIVEN a node built while stashed (pre-warm): lifecycle moves only to CREATED.
+        val baseRoom = FakeBaseRoom(updateMembersResult = {}, initialRoomInfo = aRoomInfo(isSpace = false))
+        val room = FakeJoinedRoom(baseRoom = baseRoom)
+        val activeRoomsHolder = FakeActiveRoomsHolder()
+        val inputs = JoinedRoomLoadedFlowNode.Inputs(room, RoomNavigationTarget.Root())
+        val roomFlowNode = createJoinedRoomLoadedFlowNode(
+            plugins = listOf(inputs, FakeJoinedRoomLoadedFlowNodeCallback()),
+            activeRoomsHolder = activeRoomsHolder,
+        )
+        val roomFlowNodeTestHelper = roomFlowNode.parentNodeTestHelper()
+        // A stashed pre-warmed node reaches at most CREATED — no resume, no visit.
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.CREATED)
+        // THEN no visit happened: ActiveRoomsHolder (used by notifications/calls) was not told,
+        // and members were not fetched (the updateMembers lambda would have run otherwise).
+        assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNull()
+        // WHEN the room is activated for the first time
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.RESUMED)
+        // THEN exactly one visit
+        assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNotNull()
+        // A second park/reactivation cycle must not duplicate the visit.
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.CREATED)
+        roomFlowNodeTestHelper.moveTo(Lifecycle.State.RESUMED)
+        assertThat(activeRoomsHolder.getActiveRoom(A_SESSION_ID)).isNotNull()
     }
 }

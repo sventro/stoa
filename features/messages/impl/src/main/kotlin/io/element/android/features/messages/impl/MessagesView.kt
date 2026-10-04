@@ -220,6 +220,9 @@ fun MessagesView(
     }
 
     val expandableState = rememberExpandableBottomSheetLayoutState()
+    // The session flow's room-switcher slot: the outgoing room's settled composer height seeds
+    // this room's bottom sheet so the timeline container's geometry holds across the switch.
+    val roomSwitcherSlot = LocalRoomSwitcherSlot.current
     ExpandableBottomSheetLayout(
         modifier = modifier
             .fillMaxSize()
@@ -231,6 +234,8 @@ fun MessagesView(
                 // or not.
                 maxComposerHeightPx = (size.height * 0.5f).toInt()
             },
+        initialBottomContentHeightPx = roomSwitcherSlot?.composerHeightHintPx,
+        onBottomContentHeightSettled = roomSwitcherSlot?.onComposerHeightSettled,
         content = {
             Scaffold(
                 contentWindowInsets = scaffoldScrollableContentInsets,

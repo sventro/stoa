@@ -20,6 +20,17 @@ import androidx.compose.ui.unit.Dp
 class RoomSwitcherSlot(
     /** The start inset the timeline content should apply so it is not covered by the overlay. */
     val timelineStartInset: Dp,
+    /**
+     * The last-known settled composer height for the current room, in pixels, or null when no
+     * room has settled yet. The room screen seeds its bottom-sheet geometry from this so a
+     * rebuilt (evicted) room matches the outgoing room's layout on the first frame.
+     */
+    val composerHeightHintPx: Int? = null,
+    /**
+     * Called by the room screen whenever its composer settles at a new height (pixels), so the
+     * pool can record it for the next rebuild. Optional — consumers without a provider ignore it.
+     */
+    val onComposerHeightSettled: ((Int) -> Unit)? = null,
     /** The overlay content to render inside the timeline container, or null for none. */
     val content: (@Composable () -> Unit)?,
 )

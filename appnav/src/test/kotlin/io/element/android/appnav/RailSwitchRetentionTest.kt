@@ -108,8 +108,11 @@ class RailSwitchRetentionTest {
     }
 
     @Test
-    fun `rail switch caps the parked pool at four rooms`() {
-        val parked = (1..4).map { i ->
+    fun `rail switch parks the pool under the memory budget`() {
+        // 12 candidate parked rooms: the budget LRU keeps the floor (3) plus as many as fit in
+        // the 32 MiB budget (at the conservative 256 KiB/room estimate, all 12 fit under the
+        // ceiling — the budget binds before the count does, unlike the old fixed cap).
+        val parked = (1..12).map { i ->
             element(target(RoomId("!parked$i:home.arpa")), BackStack.State.STASHED, BackStack.State.STASHED)
         }
         val incoming = elements(
@@ -124,11 +127,43 @@ class RailSwitchRetentionTest {
 
         val result = AttachRoomOperation(target(roomB), clearBackstack = true).invoke(incoming)
 
-        // 4 parked + Home + active target = 6 elements; the two oldest parked rooms are dropped.
-        assertThat(result).hasSize(6)
+        // All 5 pre-existing parked rooms survive (the budget admits them: 6 × 256 KiB is well
+        // under the 32 MiB budget — the budget binds before any count does), plus the outgoing
+        // roomA parks below Home. Nothing is evicted while the cumulative estimate fits.
         val stashedRooms = result.filter { it.key.navTarget is NavTarget.Room && it.targetState == BackStack.State.STASHED }
-        assertThat(stashedRooms).hasSize(4)
-        assertThat(result.map { it.key.navTarget::class.simpleName }.count { it == "Room" }).isEqualTo(5)
+        assertThat(stashedRooms).hasSize(6)
+        assertThat(result.last().targetState).isEqualTo(BackStack.State.ACTIVE)
+    }
+
+    @Test
+    fun `parkRoomsByBudget keeps the floor when the budget would evict everything`() {
+        // A pathological per-room estimate larger than the whole budget: the floor still keeps
+        // the 3 most recent rooms — rapid A-B-C cycling must never thrash to zero.
+        val candidates = (1..5).map { i ->
+            element(target(RoomId("!cand$i:home.arpa")), BackStack.State.STASHED, BackStack.State.STASHED)
+        }
+        val result = parkRoomsByBudget(candidates, bytesPerRoom = PARKED_ROOMS_MEMORY_BUDGET_BYTES * 2)
+        assertThat(result).hasSize(PARKED_ROOMS_LRU_FLOOR)
+        // The kept rooms are the MOST RECENT (the tail of the list).
+        assertThat(result.map { (it.key.navTarget as NavTarget.Room).roomIdOrAlias })
+            .containsExactly(
+                RoomId("!cand3:home.arpa").toRoomIdOrAlias(),
+                RoomId("!cand4:home.arpa").toRoomIdOrAlias(),
+                RoomId("!cand5:home.arpa").toRoomIdOrAlias(),
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun `parkRoomsByBudget never exceeds the ceiling`() {
+        val candidates = (1..20).map { i ->
+            element(target(RoomId("!many$i:home.arpa")), BackStack.State.STASHED, BackStack.State.STASHED)
+        }
+        val result = parkRoomsByBudget(candidates)
+        assertThat(result).hasSize(PARKED_ROOMS_LRU_CEILING)
+        // The kept rooms are the most recent ones.
+        assertThat(result.last()).isEqualTo(candidates[19])
+        assertThat(result.first()).isEqualTo(candidates[20 - PARKED_ROOMS_LRU_CEILING])
     }
 
     @Test

@@ -11,8 +11,8 @@ package io.element.android.appnav
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +20,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -119,6 +120,7 @@ import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsRoomListStateWatcher
 import io.element.android.services.appnavstate.api.AppNavigationStateService
+import io.element.android.services.appnavstate.api.RailRoomsPool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -130,6 +132,7 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
 import java.util.Optional
@@ -141,6 +144,51 @@ import im.vector.app.features.analytics.plan.JoinedRoom as JoinedRoomAnalyticsEv
 // The maximum number of room nodes that should be kept in the backstack at the same time.
 // Having 5 rooms in the backstack seems reasonable and shouldn't grow the saved state size too much.
 private const val MAX_ROOM_NODE_COUNT = 5
+
+// Tier 2 of the two-tier room pool: a memory-budgeted LRU over the parked Kotlin room nodes.
+// The 32 MiB budget replaces the fixed MAX_ROOM_NODE_COUNT cap for rail switches (the cap guessed
+// at saved-state size; the budget prices the actual cost). The floor stops A-B-C cycling from
+// thrashing; the ceiling is a backstop against pathological per-room measurements.
+internal const val PARKED_ROOMS_MEMORY_BUDGET_BYTES = 32L * 1024 * 1024
+internal const val PARKED_ROOMS_LRU_FLOOR = 3
+internal const val PARKED_ROOMS_LRU_CEILING = 12
+
+// Rough, deliberately conservative per-room Kotlin footprint (Metro graph + presenters + node
+// fields + saveable state). Calibration: logged at eviction; measure with a 10-room warm pool
+// and adjust this constant and the budget before the owner reaches 30 rooms.
+internal const val ESTIMATED_ROOM_NODE_BYTES = 256L * 1024
+
+/**
+ * Picks which parked room elements survive a rail switch, LRU-first, under the memory budget:
+ * keep the [PARKED_ROOMS_LRU_FLOOR] most recent rooms unconditionally, then keep more while the
+ * cumulative estimate stays under [PARKED_ROOMS_MEMORY_BUDGET_BYTES], never exceeding
+ * [PARKED_ROOMS_LRU_CEILING]. Evicted rooms lose only their Kotlin node — the Rust tier (room,
+ * timeline, replay cache) stays warm in the rail pool, so re-entry is a cheap rebuild.
+ */
+internal fun parkRoomsByBudget(
+    candidates: List<BackStackElement<LoggedInFlowNode.NavTarget>>,
+    bytesPerRoom: Long = ESTIMATED_ROOM_NODE_BYTES,
+): List<BackStackElement<LoggedInFlowNode.NavTarget>> {
+    val capped = candidates.takeLast(PARKED_ROOMS_LRU_CEILING)
+    if (capped.size <= PARKED_ROOMS_LRU_FLOOR) return capped
+    // Walk most recent first, keeping the floor unconditionally then budgeting the rest.
+    val keptMostRecentFirst = ArrayList<BackStackElement<LoggedInFlowNode.NavTarget>>(capped.size)
+    var cumulative = 0L
+    for (element in capped.asReversed()) {
+        val wouldTotal = cumulative + bytesPerRoom
+        if (keptMostRecentFirst.size < PARKED_ROOMS_LRU_FLOOR || wouldTotal <= PARKED_ROOMS_MEMORY_BUDGET_BYTES) {
+            cumulative = wouldTotal
+            keptMostRecentFirst.add(element)
+        }
+    }
+    // Restore backstack order (oldest parked first).
+    val result = keptMostRecentFirst.asReversed()
+    val evicted = candidates.size - result.size
+    if (evicted > 0) {
+        Timber.d("Rail LRU: parked ${result.size} room(s), evicted $evicted (budget $PARKED_ROOMS_MEMORY_BUDGET_BYTES bytes, ~$bytesPerRoom/room)")
+    }
+    return result
+}
 
 @ContributesNode(SessionScope::class)
 @AssistedInject
@@ -180,6 +228,7 @@ class LoggedInFlowNode(
     private val createRoomEntryPoint: CreateRoomEntryPoint,
     private val activeLiveLocationShareManager: ActiveLiveLocationShareManager,
     private val customMapTilerConfigProvider: CustomMapTilerConfigProvider,
+    private val railRoomsPool: RailRoomsPool,
 ) : BaseFlowNode<LoggedInFlowNode.NavTarget>(
     backstack = BackStack(
         initialElement = NavTarget.Placeholder,
@@ -639,13 +688,34 @@ class LoggedInFlowNode(
         waitForNavTargetAttached { navTarget ->
             navTarget is NavTarget.Home
         }
+        // Pooled entry: a plain open of a room with no resident element (a rail tap into an
+        // LRU-evicted room, or any first visit after pre-warm) attaches the pool's warm
+        // JoinedRoom through the initial element, so the room screen is built over the existing
+        // Rust room and its primed replay cache — no second FFI construction, no Loading frame.
+        // A room with a resident element keeps the plain Root() (reactivation must match the
+        // resident element's initial element or waitForChildAttached would never settle), and
+        // non-plain opens (permalinks, deep links) keep upstream semantics untouched.
+        val isPlainRootOpen = (initialElement as? RoomNavigationTarget.Root)?.eventId == null
+        val hasResidentElement = backstack.elements.value.any { element ->
+            (element.key.navTarget as? NavTarget.Room)?.roomIdOrAlias == roomIdOrAlias
+        }
+        val effectiveInitialElement = if (isPlainRootOpen && !hasResidentElement && roomIdOrAlias is RoomIdOrAlias.Id) {
+            val pooledRoom = railRoomsPool.get(matrixClient.sessionId, roomIdOrAlias.roomId)
+            if (pooledRoom != null && initialElement is RoomNavigationTarget.Root) {
+                initialElement.copy(joinedRoom = pooledRoom)
+            } else {
+                initialElement
+            }
+        } else {
+            initialElement
+        }
         attachChild<RoomFlowNode> {
             val roomNavTarget = NavTarget.Room(
                 roomIdOrAlias = roomIdOrAlias,
                 serverNames = serverNames,
                 roomDescription = roomDescription,
                 trigger = trigger,
-                initialElement = initialElement,
+                initialElement = effectiveInitialElement,
             )
             backstack.accept(AttachRoomOperation(roomNavTarget, clearBackstack))
         }
@@ -655,7 +725,7 @@ class LoggedInFlowNode(
         return waitForChildAttached<RoomFlowNode, NavTarget> {
             it is NavTarget.Room &&
                 it.roomIdOrAlias == roomIdOrAlias &&
-                it.initialElement == initialElement
+                it.initialElement == effectiveInitialElement
         }
     }
 
@@ -719,12 +789,53 @@ class LoggedInFlowNode(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
+                            // Pre-warm the rail cluster's Rust tier (Tier 1) at rail appearance:
+                            // for each cluster room not already warm, build the JoinedRoom (the
+                            // expensive FFI construction) and prime the timeline's replay cache
+                            // with one collect. No Kotlin nodes are created — Appyx resolves a
+                            // stashed element's child lazily on first activation — and the pool
+                            // never subscribes the room to sync (that stays ACTIVE-room-only).
+                            LaunchedEffect(railState.rooms) {
+                                val warmRoomIds = mutableSetOf<RoomId>()
+                                for (room in railState.rooms) {
+                                    if (warmRoomIds.add(room.roomId) && !railRoomsPool.isWarm(matrixClient.sessionId, room.roomId)) {
+                                        // getJoinedRoom returns the room or null (not a Result) and constructs a
+                                        // fresh JoinedRoom each call — register into the pool, never call blind.
+                                        val joinedRoom = matrixClient.getJoinedRoom(room.roomId) ?: continue
+                                        railRoomsPool.register(joinedRoom)
+                                        // One-shot collect primes the replay=1 cache so a first
+                                        // activation renders timeline items on frame one.
+                                        withTimeoutOrNull(10.seconds) {
+                                            joinedRoom.liveTimeline.timelineItems.first()
+                                        }
+                                    }
+                                }
+                            }
                             // The transition handler renders rail switches into retained rooms as
                             // instant cuts; everything else keeps upstream's slide/fade behaviour.
-                            val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack)
+                            // The warm-room lookup lets a CREATED→ACTIVE rebuild over a warm Rust
+                            // tier (pre-warmed, or evicted-then-re-entered) render as an instant
+                            // cut too — a map hit, synchronous.
+                            val isRoomWarm = remember(railRoomsPool) {
+                                { roomId: RoomId -> railRoomsPool.isWarm(matrixClient.sessionId, roomId) }
+                            }
+                            val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack, isRoomWarm)
                             var pendingRoomId by remember { mutableStateOf<RoomId?>(null) }
+                            // Captured outside the tap callback: reading a CompositionLocal inside
+                            // a non-composable lambda is not allowed.
+                            val keyboardController = LocalSoftwareKeyboardController.current
+                            // The last-known settled composer height for the current room, so a
+                            // rebuilt (LRU-evicted) room screen seeds its composer geometry and
+                            // the timeline container does not pop on the switch.
+                            val composerHeightHintPx = railState.currentRoomId?.let { roomId ->
+                                railRoomsPool.composerHeightHintPx(matrixClient.sessionId, roomId)
+                            }
                             val railSlot = railState.roomSwitcherSlot(
                                 onRoomClick = { room ->
+                                    // Hide the keyboard at tap time, not at dispose: the outgoing
+                                    // room's HideKeyboardWhenDisposed would otherwise fire at the
+                                    // cut and animate the ime inset across the incoming room.
+                                    keyboardController?.hide()
                                     // Optimistic selection: the bar targets the tapped room from
                                     // frame one, then the settled backstack confirms (or corrects) it.
                                     pendingRoomId = room.roomId
@@ -736,6 +847,12 @@ class LoggedInFlowNode(
                                     }
                                 },
                                 pendingRoomId = pendingRoomId,
+                                composerHeightHintPx = composerHeightHintPx,
+                                onComposerHeightSettled = { heightPx ->
+                                    railState.currentRoomId?.let { roomId ->
+                                        railRoomsPool.setComposerHeightHintPx(matrixClient.sessionId, roomId, heightPx)
+                                    }
+                                },
                             )
                             LaunchedEffect(railState.currentRoomId) {
                                 // The switch has settled and the state agrees with the optimistic
@@ -747,7 +864,9 @@ class LoggedInFlowNode(
                             // Release the rail's parked room pool once Home is on screen: back at
                             // Home must exit the flow, never resurrect a parked room. The pool only
                             // exists below Home (the rail switch's invariant), so upstream's
-                            // room chain above Home is untouched.
+                            // room chain above Home is untouched. The Rust warm tier follows: rooms
+                            // whose Kotlin elements are gone are released; rooms still referenced
+                            // (upstream chain) stay warm.
                             LaunchedEffect(backstack) {
                                 backstack.elements.collect { elements ->
                                     val homeIndex = elements.indexOfFirst { it.key.navTarget is NavTarget.Home }
@@ -755,6 +874,17 @@ class LoggedInFlowNode(
                                     val hasParkedRooms = elements.take(homeIndex.coerceAtLeast(0)).any { it.key.navTarget is NavTarget.Room }
                                     if (homeIsActive && hasParkedRooms) {
                                         backstack.accept(ClearParkedRoomsOperation())
+                                        // Rooms still in the backstack (upstream's chain above Home)
+                                        // keep their warm Rust tier; the parked pool's rooms do not.
+                                        val stillReferencedRoomIds = elements
+                                            .mapNotNull { (it.key.navTarget as? NavTarget.Room)?.roomIdOrAlias }
+                                            .filterIsInstance<RoomIdOrAlias.Id>()
+                                            .map { it.roomId }
+                                            .toSet()
+                                        railRoomsPool.releaseUnreferenced(
+                                            sessionId = matrixClient.sessionId,
+                                            referencedRoomIds = stillReferencedRoomIds,
+                                        )
                                     }
                                 }
                             }
@@ -814,6 +944,8 @@ private fun rememberRoomSwitcherState(
 private fun RoomSwitcherState.roomSwitcherSlot(
     onRoomClick: (RoomListRoomSummary) -> Unit,
     pendingRoomId: RoomId?,
+    composerHeightHintPx: Int? = null,
+    onComposerHeightSettled: ((Int) -> Unit)? = null,
 ): RoomSwitcherSlot? {
     if (rooms.isEmpty()) return null
     val isCompact = hasCompactWidthWindowSize()
@@ -824,6 +956,8 @@ private fun RoomSwitcherState.roomSwitcherSlot(
     val selectedRoomId = pendingRoomId ?: currentRoomId
     return RoomSwitcherSlot(
         timelineStartInset = timelineStartInset,
+        composerHeightHintPx = composerHeightHintPx,
+        onComposerHeightSettled = onComposerHeightSettled,
         content = {
             RoomSwitcherOverlay(
                 state = this,
@@ -946,13 +1080,13 @@ internal class AttachRoomOperation(
         val outgoingRoomElement = elements.lastOrNull { element ->
             element.key.navTarget is LoggedInFlowNode.NavTarget.Room && element.targetState == ACTIVE
         }
-        val parkedRooms = (
+        val parkedRooms = parkRoomsByBudget(
             elements.filter { element ->
                 element.key.navTarget is LoggedInFlowNode.NavTarget.Room &&
                     element !== existingRoomElement &&
                     element.targetState == STASHED
             } + listOfNotNull(outgoingRoomElement?.transitionTo(STASHED, this))
-            ).keepingLast(MAX_ROOM_NODE_COUNT - 1) { true }
+        )
         Timber.d("Rail switch to ${roomTarget.roomIdOrAlias}: parking ${parkedRooms.size} room(s) below Home")
 
         val targetElement = if (existingRoomElement != null) {
