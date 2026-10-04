@@ -26,7 +26,7 @@ internal fun IconPreview() {
     Box {
         Image(
             modifier = Modifier.matchParentSize(),
-            painter = painterResource(id = R.drawable.ic_launcher_background),
+            painter = painterResource(id = R.mipmap.ic_launcher_background),
             contentDescription = null,
         )
         Image(
@@ -42,7 +42,7 @@ internal fun RoundIconPreview() {
     Box(modifier = Modifier.clip(shape = CircleShape)) {
         Image(
             modifier = Modifier.matchParentSize(),
-            painter = painterResource(id = R.drawable.ic_launcher_background),
+            painter = painterResource(id = R.mipmap.ic_launcher_background),
             contentDescription = null,
         )
         Image(
