@@ -719,8 +719,8 @@ class LoggedInFlowNode(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
-                            // The transition handler is upstream's: rail switches animate like any
-                            // other room navigation.
+                            // The transition handler renders rail switches into retained rooms as
+                            // instant cuts; everything else keeps upstream's slide/fade behaviour.
                             val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack)
                             var pendingRoomId by remember { mutableStateOf<RoomId?>(null) }
                             val railSlot = railState.roomSwitcherSlot(
@@ -735,9 +735,6 @@ class LoggedInFlowNode(
                                         )
                                     }
                                 },
-                                onAllRoomsClick = {
-                                    backstack.pop()
-                                },
                                 pendingRoomId = pendingRoomId,
                             )
                             LaunchedEffect(railState.currentRoomId) {
@@ -745,6 +742,20 @@ class LoggedInFlowNode(
                                 // pick (or a new room arrived): release the optimistic override.
                                 if (railState.currentRoomId != null && railState.currentRoomId == pendingRoomId) {
                                     pendingRoomId = null
+                                }
+                            }
+                            // Release the rail's parked room pool once Home is on screen: back at
+                            // Home must exit the flow, never resurrect a parked room. The pool only
+                            // exists below Home (the rail switch's invariant), so upstream's
+                            // room chain above Home is untouched.
+                            LaunchedEffect(backstack) {
+                                backstack.elements.collect { elements ->
+                                    val homeIndex = elements.indexOfFirst { it.key.navTarget is NavTarget.Home }
+                                    val homeIsActive = homeIndex != -1 && elements[homeIndex].targetState == ACTIVE
+                                    val hasParkedRooms = elements.take(homeIndex.coerceAtLeast(0)).any { it.key.navTarget is NavTarget.Room }
+                                    if (homeIsActive && hasParkedRooms) {
+                                        backstack.accept(ClearParkedRoomsOperation())
+                                    }
                                 }
                             }
                             CompositionLocalProvider(LocalRoomSwitcherSlot provides railSlot) {
@@ -802,7 +813,6 @@ private fun rememberRoomSwitcherState(
 @Composable
 private fun RoomSwitcherState.roomSwitcherSlot(
     onRoomClick: (RoomListRoomSummary) -> Unit,
-    onAllRoomsClick: () -> Unit,
     pendingRoomId: RoomId?,
 ): RoomSwitcherSlot? {
     if (rooms.isEmpty()) return null
@@ -819,14 +829,13 @@ private fun RoomSwitcherState.roomSwitcherSlot(
                 state = this,
                 selectedRoomId = selectedRoomId,
                 onRoomClick = onRoomClick,
-                onAllRoomsClick = onAllRoomsClick,
             )
         },
     )
 }
 
 @Parcelize
-private class AttachRoomOperation(
+internal class AttachRoomOperation(
     val roomTarget: LoggedInFlowNode.NavTarget.Room,
     val clearBackstack: Boolean,
 ) : BackStackOperation<LoggedInFlowNode.NavTarget> {
@@ -839,23 +848,35 @@ private class AttachRoomOperation(
         return filterIndexed { index, _ -> index !in indicesToRemove }
     }
 
+    /**
+     * Whether this operation is a plain open of the room's root screen — no focused event and no
+     * sub-screen. Plain opens retain their room's element; everything else (permalinks, deep
+     * links to an event, settings sub-screens) keeps upstream's create-new-element behaviour.
+     */
+    private val isPlainOpen: Boolean
+        get() = (roomTarget.initialElement as? RoomNavigationTarget.Root)?.eventId == null
+
     override fun isApplicable(elements: NavElements<LoggedInFlowNode.NavTarget, BackStack.State>) = true
 
     override fun invoke(elements: BackStackElements<LoggedInFlowNode.NavTarget>): BackStackElements<LoggedInFlowNode.NavTarget> {
         return if (clearBackstack) {
-            // Makes sure the room list target is alone in the backstack and stashed
-            elements.mapNotNull { element ->
-                if (element.key.navTarget == LoggedInFlowNode.NavTarget.Home) {
-                    element.transitionTo(STASHED, this)
-                } else {
-                    null
-                }
-            } + BackStackElement(
-                key = NavKey(roomTarget),
-                fromState = CREATED,
-                targetState = ACTIVE,
-                operation = this
-            )
+            if (isPlainOpen) {
+                invokeRailSwitch(elements)
+            } else {
+                // Upstream behaviour: makes sure the room list target is alone in the backstack and stashed
+                elements.mapNotNull { element ->
+                    if (element.key.navTarget == LoggedInFlowNode.NavTarget.Home) {
+                        element.transitionTo(STASHED, this)
+                    } else {
+                        null
+                    }
+                } + BackStackElement(
+                    key = NavKey(roomTarget),
+                    fromState = CREATED,
+                    targetState = ACTIVE,
+                    operation = this,
+                )
+            }
         } else {
             val existingRoomElement = elements.find {
                 val roomNavTarget = it.key.navTarget as? LoggedInFlowNode.NavTarget.Room
@@ -873,23 +894,110 @@ private class AttachRoomOperation(
 
             // If the room already existed, remove it from the stack and add a new node at the end
             if (existingRoomElement != null) {
-                currentElements.mapNotNull { element ->
-                    if (element == existingRoomElement) {
-                        null
-                    } else {
-                        element.transitionTo(STASHED, this)
-                    }
-                } + // Always create a new element, otherwise we wouldn't be navigating to the target event id or child node
-                    BackStackElement(
-                        key = NavKey(roomTarget),
-                        fromState = CREATED,
-                        targetState = ACTIVE,
-                        operation = this
-                    )
+                if (isPlainOpen) {
+                    // Plain re-open of a room already in the chain: reactivate its element (keeping its
+                    // NavKey, so its child node and saveable state survive) instead of recreating it.
+                    currentElements.mapNotNull { element ->
+                        if (element === existingRoomElement) {
+                            null
+                        } else {
+                            element.transitionTo(STASHED, this)
+                        }
+                    } + reactivatedElement(existingRoomElement)
+                } else {
+                    currentElements.mapNotNull { element ->
+                        if (element === existingRoomElement) {
+                            null
+                        } else {
+                            element.transitionTo(STASHED, this)
+                        }
+                    } + // Always create a new element, otherwise we wouldn't be navigating to the target event id or child node
+                        BackStackElement(
+                            key = NavKey(roomTarget),
+                            fromState = CREATED,
+                            targetState = ACTIVE,
+                            operation = this,
+                        )
+                }
             } else {
                 // Otherwise, just push the new node to the end of the backstack
                 Push<LoggedInFlowNode.NavTarget>(roomTarget).invoke(currentElements)
             }
+        }
+    }
+
+    /**
+     * A rail switch (a plain open with clearBackstack): the resulting backstack is the parked pool
+     * of recently visited rooms, Home, and the target room — nothing else. The outgoing room is
+     * parked below Home so back always promotes Home (the rail is one agent's rooms; back is back
+     * home), the pool is capped so at most [MAX_ROOM_NODE_COUNT] room nodes stay alive, and the
+     * target reuses its parked element when one exists so its child node and saveable state
+     * survive the switch.
+     */
+    private fun invokeRailSwitch(elements: BackStackElements<LoggedInFlowNode.NavTarget>): BackStackElements<LoggedInFlowNode.NavTarget> {
+        val homeElement = elements.firstOrNull { it.key.navTarget == LoggedInFlowNode.NavTarget.Home }
+        val existingRoomElement = elements.find { element ->
+            (element.key.navTarget as? LoggedInFlowNode.NavTarget.Room)?.roomIdOrAlias == roomTarget.roomIdOrAlias
+        }
+        // Switching to the room that is already on screen: nothing to do.
+        if (existingRoomElement?.targetState == ACTIVE) return elements
+
+        // Park the outgoing room together with the rest of the pool, below Home.
+        val outgoingRoomElement = elements.lastOrNull { element ->
+            element.key.navTarget is LoggedInFlowNode.NavTarget.Room && element.targetState == ACTIVE
+        }
+        val parkedRooms = (
+            elements.filter { element ->
+                element.key.navTarget is LoggedInFlowNode.NavTarget.Room &&
+                    element !== existingRoomElement &&
+                    element.targetState == STASHED
+            } + listOfNotNull(outgoingRoomElement?.transitionTo(STASHED, this))
+            ).keepingLast(MAX_ROOM_NODE_COUNT - 1) { true }
+        Timber.d("Rail switch to ${roomTarget.roomIdOrAlias}: parking ${parkedRooms.size} room(s) below Home")
+
+        val targetElement = if (existingRoomElement != null) {
+            reactivatedElement(existingRoomElement)
+        } else {
+            BackStackElement(
+                key = NavKey(roomTarget),
+                fromState = CREATED,
+                targetState = ACTIVE,
+                operation = this,
+            )
+        }
+        return parkedRooms + listOfNotNull(homeElement?.transitionTo(STASHED, this)) + targetElement
+    }
+
+    /**
+     * The reactivated element keeps the existing element's [NavKey] — which is what preserves the
+     * child node and its saveable state — and reports STASHED as its origin state, which the
+     * logged-in transition handler keys on to render the switch as an instant cut.
+     */
+    private fun reactivatedElement(
+        existingRoomElement: BackStackElement<LoggedInFlowNode.NavTarget>,
+    ): BackStackElement<LoggedInFlowNode.NavTarget> = BackStackElement(
+        key = existingRoomElement.key,
+        fromState = STASHED,
+        targetState = ACTIVE,
+        operation = this,
+    )
+}
+
+/**
+ * Releases the rail's parked room pool once Home is on screen: back at Home must leave the flow
+ * (or hand control up to the session flow), never resurrect a parked room. Only rooms parked
+ * BELOW Home — the pool's invariant location, set by AttachRoomOperation's rail switch — are
+ * released; any rooms above Home are upstream's chain and stay untouched.
+ */
+@Parcelize
+internal class ClearParkedRoomsOperation : BackStackOperation<LoggedInFlowNode.NavTarget> {
+    override fun isApplicable(elements: NavElements<LoggedInFlowNode.NavTarget, BackStack.State>) = true
+
+    override fun invoke(elements: BackStackElements<LoggedInFlowNode.NavTarget>): BackStackElements<LoggedInFlowNode.NavTarget> {
+        val homeIndex = elements.indexOfFirst { it.key.navTarget == LoggedInFlowNode.NavTarget.Home && it.targetState == ACTIVE }
+        if (homeIndex == -1) return elements
+        return elements.filterIndexed { index, element ->
+            !(index < homeIndex && element.key.navTarget is LoggedInFlowNode.NavTarget.Room)
         }
     }
 }

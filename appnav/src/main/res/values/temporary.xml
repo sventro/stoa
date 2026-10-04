@@ -7,5 +7,5 @@
   -->
 
 <resources>
-    <string name="screen_room_switcher_all_rooms">All rooms</string>
+    <string name="screen_room_switcher_title">Rooms</string>
 </resources>

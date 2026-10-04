@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.appnav.R
 import io.element.android.compound.theme.ElementTheme
-import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.Avatar
@@ -76,8 +75,7 @@ internal val PillSpacing = 4.dp
 
 /**
  * A persistent room-switcher rendered alongside the room content. It lists the two-member DMs
- * sharing the current room's hero set ("topics with this bot"), plus an "All rooms" escape hatch
- * back to the room list.
+ * sharing the current room's hero set ("topics with this bot").
  *
  * It is anchored inside the timeline's container, so it floats between the room's top bar and the
  * message composer and is sized by the vertical space that container has — it shrinks dynamically
@@ -90,7 +88,6 @@ internal fun RoomSwitcherOverlay(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
-    onAllRoomsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (state.rooms.isEmpty()) return
@@ -108,9 +105,9 @@ internal fun RoomSwitcherOverlay(
             .semantics { contentDescription = "Room switcher" },
     ) {
         if (isCompact) {
-            RoomSwitcherRail(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onAllRoomsClick = onAllRoomsClick)
+            RoomSwitcherRail(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick)
         } else {
-            RoomSwitcherSidebar(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onAllRoomsClick = onAllRoomsClick)
+            RoomSwitcherSidebar(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick)
         }
     }
 }
@@ -120,7 +117,6 @@ private fun RoomSwitcherRail(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
-    onAllRoomsClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     LazyColumn(
@@ -139,9 +135,6 @@ private fun RoomSwitcherRail(
                 isSelected = room.roomId == selectedRoomId,
                 onClick = { onRoomClick(room) },
             )
-        }
-        item(key = "all_rooms") {
-            AllRoomsRailButton(onClick = onAllRoomsClick)
         }
     }
 }
@@ -249,47 +242,16 @@ internal fun railUnreadCount(room: RoomListRoomSummary): Long? {
 }
 
 @Composable
-private fun AllRoomsRailButton(
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            contentDescription = stringResource(R.string.screen_room_switcher_all_rooms),
-            imageVector = CompoundIcons.ListBulleted(),
-            tint = ElementTheme.colors.iconSecondary,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-        Text(
-            text = stringResource(R.string.screen_room_switcher_all_rooms),
-            style = ElementTheme.typography.fontBodySmMedium,
-            color = ElementTheme.colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-                .fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
 private fun RoomSwitcherSidebar(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
-    onAllRoomsClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxHeight(),
     ) {
         Text(
-            text = stringResource(R.string.screen_room_switcher_all_rooms),
+            text = stringResource(R.string.screen_room_switcher_title),
             style = ElementTheme.typography.fontHeadingMdBold,
             color = ElementTheme.colors.textPrimary,
             maxLines = 1,
@@ -311,9 +273,6 @@ private fun RoomSwitcherSidebar(
                         isSelected = room.roomId == selectedRoomId,
                         onClick = { onRoomClick(room) },
                     )
-                }
-                item(key = "all_rooms") {
-                    AllRoomsSidebarRow(onClick = onAllRoomsClick)
                 }
             }
         }
@@ -391,38 +350,5 @@ private fun SidebarRow(
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun AllRoomsSidebarRow(
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .combinedClickable(
-                onClick = onClick,
-                indication = ripple(),
-                interactionSource = remember { MutableInteractionSource() }
-            )
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            contentDescription = null,
-            imageVector = CompoundIcons.ListBulleted(),
-            tint = ElementTheme.colors.iconSecondary,
-        )
-        Text(
-            text = stringResource(R.string.screen_room_switcher_all_rooms),
-            style = ElementTheme.typography.fontBodyMdMedium,
-            color = ElementTheme.colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
     }
 }

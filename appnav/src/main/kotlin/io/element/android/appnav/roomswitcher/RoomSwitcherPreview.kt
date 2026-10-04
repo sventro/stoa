@@ -23,7 +23,6 @@ internal fun RoomSwitcherPreview(@PreviewParameter(RoomSwitcherStatePreviewParam
             state = state,
             selectedRoomId = state.currentRoomId,
             onRoomClick = {},
-            onAllRoomsClick = {},
             modifier = Modifier,
         )
     }

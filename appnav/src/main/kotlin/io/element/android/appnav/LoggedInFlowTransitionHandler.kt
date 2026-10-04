@@ -21,7 +21,10 @@ import com.bumble.appyx.navmodel.backstack.transitionhandler.rememberBackstackSl
 
 /**
  * A TransitionHandler that uses fade transition when Placeholder is being removed,
- * and slide transition for all other cases.
+ * and slide transition for all other cases. Rail switches (a room element reactivated
+ * from STASHED) render as an instant cut: the reactivated element is keyed by its
+ * fromState/toState — element state IS visible to the handler, unlike operation types
+ * (the proven-dead approach) — and returns an empty modifier for that transition only.
  */
 class LoggedInFlowTransitionHandler(
     private val backstack: BackStack<LoggedInFlowNode.NavTarget>,
@@ -33,6 +36,14 @@ class LoggedInFlowTransitionHandler(
         transition: Transition<BackStack.State>,
         descriptor: TransitionDescriptor<LoggedInFlowNode.NavTarget, BackStack.State>
     ): Modifier {
+        // Rail switch into a retained room: the element was parked (STASHED) and is now
+        // becoming active. Render it as an instant cut — no slide, no fade.
+        if (descriptor.fromState == BackStack.State.STASHED &&
+            descriptor.toState == BackStack.State.ACTIVE &&
+            descriptor.element is LoggedInFlowNode.NavTarget.Room
+        ) {
+            return modifier
+        }
         val isPlaceholderBeingRemoved = backstack.elements.value.any { element ->
             element.key.navTarget == LoggedInFlowNode.NavTarget.Placeholder &&
                 element.targetState != BackStack.State.ACTIVE
