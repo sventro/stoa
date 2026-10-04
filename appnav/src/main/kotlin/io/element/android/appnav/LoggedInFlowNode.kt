@@ -635,7 +635,6 @@ class LoggedInFlowNode(
         roomDescription: RoomDescription? = null,
         initialElement: RoomNavigationTarget = RoomNavigationTarget.Root(),
         clearBackstack: Boolean = false,
-        isRailInitiated: Boolean = false,
     ): RoomFlowNode {
         waitForNavTargetAttached { navTarget ->
             navTarget is NavTarget.Home
@@ -648,12 +647,7 @@ class LoggedInFlowNode(
                 trigger = trigger,
                 initialElement = initialElement,
             )
-            val operation = if (isRailInitiated) {
-                RailAttachRoomOperation(roomNavTarget, clearBackstack)
-            } else {
-                AttachRoomOperation(roomNavTarget, clearBackstack)
-            }
-            backstack.accept(operation)
+            backstack.accept(AttachRoomOperation(roomNavTarget, clearBackstack))
         }
 
         // If we don't do this check, we might be returning while a previous node with the same type is still displayed
@@ -725,9 +719,8 @@ class LoggedInFlowNode(
                                 roomSummariesProvider = roomSummariesProvider,
                                 backstack = backstack,
                             )
-                            // One stable transition handler; rail-initiated switches render
-                            // instantly via their operation type (RailAttachRoomOperation), all
-                            // other navigation keeps its normal animations.
+                            // The transition handler is upstream's: rail switches animate like any
+                            // other room navigation.
                             val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack)
                             var pendingRoomId by remember { mutableStateOf<RoomId?>(null) }
                             val railSlot = railState.roomSwitcherSlot(
@@ -739,7 +732,6 @@ class LoggedInFlowNode(
                                         attachRoom(
                                             roomIdOrAlias = room.roomId.toRoomIdOrAlias(),
                                             clearBackstack = true,
-                                            isRailInitiated = true,
                                         )
                                     }
                                 },
@@ -831,23 +823,6 @@ private fun RoomSwitcherState.roomSwitcherSlot(
             )
         },
     )
-}
-
-@Parcelize
-internal class RailAttachRoomOperation(
-    val roomTarget: LoggedInFlowNode.NavTarget.Room,
-    val clearBackstack: Boolean,
-) : BackStackOperation<LoggedInFlowNode.NavTarget> {
-    /**
-     * Rail-initiated room switch: identical backstack semantics to [LoggedInFlowNode]'s
-     * AttachRoomOperation, but a distinct type so the transition handler can render it instantly
-     * (no slide) while normal navigation keeps its animations.
-     */
-    override fun isApplicable(elements: NavElements<LoggedInFlowNode.NavTarget, BackStack.State>) = true
-
-    override fun invoke(elements: BackStackElements<LoggedInFlowNode.NavTarget>): BackStackElements<LoggedInFlowNode.NavTarget> {
-        return AttachRoomOperation(roomTarget, clearBackstack).invoke(elements)
-    }
 }
 
 @Parcelize
