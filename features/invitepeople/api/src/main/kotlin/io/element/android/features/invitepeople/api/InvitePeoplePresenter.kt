@@ -20,10 +20,13 @@ interface InvitePeoplePresenter : Presenter<InvitePeopleState> {
         /**
          * @param joinedRoom the room to invite into, or `null` when the room does not exist yet, as when inviting from a direct message.
          * @param roomId the id of the room to invite into.
+         * @param sourceRoomId when the flow was started from an existing room (the rail "+" entry), its id, so the presenter
+         * can pre-select that room's active members minus self. `null` from the Home entry pre-selects nothing.
          */
         fun create(
             joinedRoom: JoinedRoom?,
             roomId: RoomId,
+            sourceRoomId: RoomId? = null,
         ): InvitePeoplePresenter
     }
 }

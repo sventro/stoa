@@ -38,6 +38,7 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.createroom.CreateRoomParameters
 import io.element.android.libraries.matrix.api.createroom.RoomPreset
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
@@ -45,6 +46,7 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.filterMembers
+import io.element.android.libraries.matrix.api.room.toMatrixUser
 import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibility
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.room.recent.getRecentDirectRooms
@@ -65,13 +67,21 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 
 private const val MAX_SUGGESTIONS_COUNT = 5
+private const val M_DIRECT_EVENT_TYPE = "m.direct"
 
 @AssistedInject
 class DefaultInvitePeoplePresenter(
     @Assisted private val joinedRoom: JoinedRoom?,
     @Assisted private val roomId: RoomId,
+    @Assisted private val sourceRoomId: RoomId?,
     private val userRepository: UserRepository,
     private val coroutineDispatchers: CoroutineDispatchers,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -81,7 +91,11 @@ class DefaultInvitePeoplePresenter(
     @AssistedFactory
     @ContributesBinding(SessionScope::class)
     interface Factory : InvitePeoplePresenter.Factory {
-        override fun create(joinedRoom: JoinedRoom?, roomId: RoomId): DefaultInvitePeoplePresenter
+        override fun create(
+            joinedRoom: JoinedRoom?,
+            roomId: RoomId,
+            sourceRoomId: RoomId?,
+        ): DefaultInvitePeoplePresenter
     }
 
     @Composable
@@ -131,6 +145,26 @@ class DefaultInvitePeoplePresenter(
                 } else {
                     AsyncData.Success(result)
                 }
+            }
+        }
+
+        // Seed pre-selection from the source room's active members minus self. The Stoa rail "+"
+        // entry passes the room the flow was started from; the Home entry passes null and seeds
+        // nothing. One-shot: it only runs when the selection is still empty, so the user's later
+        // toggles are never overwritten.
+        LaunchedEffect(sourceRoomId) {
+            val source = sourceRoomId ?: return@LaunchedEffect
+            if (selectedUsers.value.isNotEmpty()) return@LaunchedEffect
+            val members = matrixClient.getJoinedRoom(source)
+                ?.getMembers(limit = 100)
+                ?.getOrNull()
+                .orEmpty()
+            val seed = members
+                .filter { it.membership.isActive() }
+                .filterNot { it.userId == matrixClient.sessionId }
+                .map { it.toMatrixUser() }
+            if (seed.isNotEmpty()) {
+                selectedUsers.value = seed.toImmutableList()
             }
         }
 
@@ -267,8 +301,52 @@ class DefaultInvitePeoplePresenter(
                 )
             }
 
+            // Stoa rooms are created is_direct, but the spike proved that does not mark the
+            // creator's `m.direct` account data — that key is written by the creator only, and
+            // keyed by the invitee. Do the read-modify-write merge after inviting so the rail's
+            // isDm cluster predicate picks the room up once the invitee joins.
+            if (room.info().isDirect) {
+                selectedUsers.forEach { user ->
+                    mergeMDirectAccountData(room.roomId, user.userId)
+                }
+            }
+
             Result.success(Unit)
         }
+    }
+
+    /**
+     * Merges [roomId] into the `m.direct` account-data map under [invitee], preserving any existing
+     * entries. The event is keyed by the other user, matching the server evidence
+     * (`{"@deckard:home.arpa": ["!roomId"]}`), and must be a global account-data read-modify-write.
+     * Failures are ignored — the room is already created; a failed marker only delays clustering.
+     */
+    private suspend fun mergeMDirectAccountData(roomId: RoomId, invitee: UserId) {
+        val existingJson = matrixClient.getAccountData(M_DIRECT_EVENT_TYPE).getOrNull()
+        val current = existingJson
+            ?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() as? JsonObject }
+            ?: JsonObject(emptyMap())
+        val roomIds = current[invitee.value]
+            ?.let { runCatching { it as JsonArray }.getOrNull() }
+            ?.mapNotNull { element -> (element as? JsonPrimitive)?.contentOrNull }
+            ?.toMutableList()
+            ?: mutableListOf()
+        if (roomIds.none { it == roomId.value }) {
+            roomIds.add(roomId.value)
+        }
+        val merged = buildJsonObject {
+            current.forEach { (key, value) ->
+                if (key == invitee.value) {
+                    put(key, JsonArray(roomIds.map { JsonPrimitive(it) }))
+                } else {
+                    put(key, value)
+                }
+            }
+            if (!current.containsKey(invitee.value)) {
+                put(invitee.value, JsonArray(roomIds.map { JsonPrimitive(it) }))
+            }
+        }
+        matrixClient.setAccountData(M_DIRECT_EVENT_TYPE, merged.toString())
     }
 
     private fun CoroutineScope.createRoomFromDm(

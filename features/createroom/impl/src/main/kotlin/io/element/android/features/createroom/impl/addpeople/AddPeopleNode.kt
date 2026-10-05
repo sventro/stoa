@@ -34,6 +34,7 @@ class AddPeopleNode(
 ) : Node(buildContext, plugins = plugins) {
     data class Inputs(
         val roomId: RoomId,
+        val sourceRoomId: RoomId? = null,
     ) : NodeInputs
 
     interface Callback : Plugin {
@@ -42,9 +43,11 @@ class AddPeopleNode(
 
     private val callback: Callback = callback()
     private val roomId = inputs<Inputs>().roomId
+    private val sourceRoomId = inputs<Inputs>().sourceRoomId
     private val invitePeoplePresenter = invitePeoplePresenterFactory.create(
         joinedRoom = null,
         roomId = roomId,
+        sourceRoomId = sourceRoomId,
     )
 
     @Composable

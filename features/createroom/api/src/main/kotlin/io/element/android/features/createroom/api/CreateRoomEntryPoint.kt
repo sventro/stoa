@@ -33,8 +33,11 @@ interface CreateRoomEntryPoint : FeatureEntryPoint {
          * Switches the flow to Stoa mode: the Configure step renders the Stoa configure screen
          * (name, description, emoji/custom avatar) and creates a fixed-template topic room, then
          * advances to AddPeople. The room is not a space.
+         *
+         * @param sourceRoomId when launched from the rail "+" tile, the room the flow was started
+         * from, so AddPeople can pre-select its active members minus self. `null` from the Home FAB.
          */
-        fun setStoaRoom(): Builder
+        fun setStoaRoom(sourceRoomId: RoomId?): Builder
 
         /** Builds the node with the options configured so far. */
         fun build(): Node

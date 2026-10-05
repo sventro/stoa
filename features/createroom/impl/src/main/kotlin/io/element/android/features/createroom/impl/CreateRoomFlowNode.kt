@@ -50,6 +50,7 @@ class CreateRoomFlowNode(
         val isSpace: Boolean,
         val parentSpaceId: RoomId?,
         val isStoa: Boolean = false,
+        val sourceRoomId: RoomId? = null,
     ) : NodeInputs, Parcelable
 
     private val inputs: Inputs = plugins.filterIsInstance<Inputs>().first()
@@ -62,7 +63,7 @@ class CreateRoomFlowNode(
                 if (inputs.isStoa) {
                     val callback = object : StoaConfigureRoomNode.Callback {
                         override fun onCreateRoomSuccess(roomId: RoomId) {
-                            backstack.replace(NavTarget.AddPeople(roomId))
+                            backstack.replace(NavTarget.AddPeople(roomId, sourceRoomId = inputs.sourceRoomId))
                         }
                     }
                     createNode<StoaConfigureRoomNode>(buildContext, plugins = listOf(callback))
@@ -77,7 +78,7 @@ class CreateRoomFlowNode(
                 }
             }
             is NavTarget.AddPeople -> {
-                val addPeopleInputs = AddPeopleNode.Inputs(navTarget.roomId)
+                val addPeopleInputs = AddPeopleNode.Inputs(navTarget.roomId, sourceRoomId = navTarget.sourceRoomId)
                 val callback: AddPeopleNode.Callback = object : AddPeopleNode.Callback {
                     override fun onFinish() {
                         callback.onRoomCreated(navTarget.roomId)
@@ -98,7 +99,7 @@ class CreateRoomFlowNode(
         data class ConfigureRoom(val isSpace: Boolean, val parentSpaceId: RoomId?) : NavTarget
 
         @Parcelize
-        data class AddPeople(val roomId: RoomId) : NavTarget
+        data class AddPeople(val roomId: RoomId, val sourceRoomId: RoomId? = null) : NavTarget
     }
 }
 

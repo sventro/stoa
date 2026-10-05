@@ -616,7 +616,7 @@ class LoggedInFlowNode(
                 }
                 createRoomEntryPoint
                     .builder(parentNode = this, buildContext = buildContext, callback = callback)
-                    .setStoaRoom()
+                    .setStoaRoom(sourceRoomId = navTarget.sourceRoomId)
                     .build()
             }
             is NavTarget.SecureBackup -> {

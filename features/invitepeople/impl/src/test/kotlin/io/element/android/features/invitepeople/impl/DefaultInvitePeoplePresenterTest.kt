@@ -897,6 +897,134 @@ internal class DefaultInvitePeoplePresenterTest {
 
     private fun SearchBarResultState<ImmutableList<InvitableUser>>.users() =
         (this as? SearchBarResultState.Results<ImmutableList<InvitableUser>>)?.results.orEmpty()
+
+    @Test
+    fun `present - seeds selected users from the source room active members minus self`() = runTest {
+        val self = A_USER_ID
+        val bob = UserId("@bob:server.org")
+        val carol = UserId("@carol:server.org")
+        val left = UserId("@walter:server.org")
+        val sourceRoomId = RoomId("!source:server.org")
+
+        val sourceRoom = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomId = sourceRoomId,
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = self, membership = RoomMembershipState.JOIN),
+                            aRoomMember(userId = bob, displayName = "Bob", membership = RoomMembershipState.JOIN),
+                            aRoomMember(userId = carol, displayName = "Carol", membership = RoomMembershipState.JOIN),
+                            aRoomMember(userId = left, displayName = "Walter", membership = RoomMembershipState.LEAVE),
+                        )
+                    )
+                },
+            ),
+        )
+        val matrixClient = FakeMatrixClient(
+            sessionId = self,
+            encryptionService = FakeEncryptionService(
+                getUserIdentityResult = { _ -> Result.success(IdentityState.Pinned) },
+            ),
+        ).apply {
+            givenGetRoomResult(sourceRoomId, sourceRoom)
+            givenGetRoomResult(A_ROOM_ID, FakeJoinedRoom())
+        }
+
+        val presenter = createDefaultInvitePeoplePresenter(
+            joinedRoom = null,
+            roomId = A_ROOM_ID,
+            sourceRoomId = sourceRoomId,
+            matrixClient = matrixClient,
+            coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        )
+        presenter.test {
+            delay(100)
+            val state = awaitLastSequentialItem() as DefaultInvitePeopleState
+            // Active members minus self are preselected, in member order.
+            assertThat(state.selectedUsers.map { it.userId }).containsExactly(bob, carol)
+
+            // Deselecting is honoured by the existing toggle semantics.
+            state.eventSink(DefaultInvitePeopleEvent.ToggleUser(state.selectedUsers.first { it.userId == bob }))
+            delay(100)
+            val afterToggle = awaitLastSequentialItem() as DefaultInvitePeopleState
+            assertThat(afterToggle.selectedUsers.map { it.userId }).containsExactly(carol)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - home entry selects nothing`() = runTest {
+        val matrixClient = FakeMatrixClient(
+            encryptionService = FakeEncryptionService(
+                getUserIdentityResult = { _ -> Result.success(IdentityState.Pinned) },
+            ),
+        ).apply {
+            givenGetRoomResult(A_ROOM_ID, FakeJoinedRoom())
+        }
+        val presenter = createDefaultInvitePeoplePresenter(
+            joinedRoom = null,
+            roomId = A_ROOM_ID,
+            sourceRoomId = null,
+            matrixClient = matrixClient,
+            coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        )
+        presenter.test {
+            delay(100)
+            val state = awaitLastSequentialItem() as DefaultInvitePeopleState
+            assertThat(state.selectedUsers).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - sending invites to a Stoa room merges the room into m direct`() = runTest {
+        val bob = aMatrixUser("@bob:server.org", displayName = "Bob")
+        var writtenContent: String? = null
+        val matrixClient = FakeMatrixClient(
+            encryptionService = FakeEncryptionService(
+                getUserIdentityResult = { _ -> Result.success(IdentityState.Pinned) },
+            ),
+            getAccountDataLambda = { Result.success("{\"@carol:server.org\":[\"!existing:server.org\"]}") },
+            setAccountDataLambda = { eventType, content ->
+                assertThat(eventType).isEqualTo("m.direct")
+                writtenContent = content
+                Result.success(Unit)
+            },
+        ).apply {
+            givenGetRoomResult(
+                A_ROOM_ID,
+                FakeJoinedRoom(
+                    baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(isDirect = true)),
+                    inviteUserResult = { Result.success(Unit) },
+                ),
+            )
+        }
+        val presenter = createDefaultInvitePeoplePresenter(
+            joinedRoom = null,
+            roomId = A_ROOM_ID,
+            sourceRoomId = null,
+            matrixClient = matrixClient,
+            coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            skipItems(1)
+            initialState.eventSink(DefaultInvitePeopleEvent.ToggleUser(bob))
+            delay(100)
+            awaitItemAsDefault().eventSink(InvitePeopleEvent.SendInvites)
+            delay(1_000)
+
+            // The creator's m.direct is a read-modify-write keyed by the invitee: existing entries
+            // survive, the new room id is appended under @bob.
+            assertThat(writtenContent).isNotNull()
+            assertThat(writtenContent).contains("\"@carol:server.org\"")
+            assertThat(writtenContent).contains("!existing:server.org")
+            assertThat(writtenContent).contains("\"@bob:server.org\"")
+            assertThat(writtenContent).contains(A_ROOM_ID.value)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }
 
 private suspend fun <T> ReceiveTurbine<T>.awaitItemAsDefault(): DefaultInvitePeopleState {
@@ -912,6 +1040,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
         givenRoomMembersState(roomMembersState)
     },
     roomId: RoomId = A_ROOM_ID,
+    sourceRoomId: RoomId? = null,
     userRepository: UserRepository = FakeUserRepository(),
     coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
     appErrorStateService: AppErrorStateService = FakeAppErrorStateService(),
@@ -920,6 +1049,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
     return DefaultInvitePeoplePresenter(
         joinedRoom = joinedRoom,
         roomId = roomId,
+        sourceRoomId = sourceRoomId,
         userRepository = userRepository,
         coroutineDispatchers = coroutineDispatchers,
         sessionCoroutineScope = backgroundScope,
