@@ -432,7 +432,22 @@ class RustMatrixClient(
     override suspend fun createRoom(createRoomParams: CreateRoomParameters): Result<RoomId> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             val hasPublicAccess = createRoomParams.preset == RoomPreset.PUBLIC_CHAT || createRoomParams.joinRuleOverride == JoinRule.Public
-            val powerLevels = defaultRoomCreationPowerLevels(isSpace = createRoomParams.isSpace, isPublic = hasPublicAccess)
+            // Stoa passes a fixed override (invite=0, empty maps); everything else keeps the
+            // existing default-power-level path so upstream behaviour is unchanged at null.
+            val powerLevels = createRoomParams.powerLevelContentOverride?.let { override ->
+                PowerLevels(
+                    usersDefault = override.usersDefault,
+                    eventsDefault = override.eventsDefault,
+                    stateDefault = override.stateDefault,
+                    ban = override.ban,
+                    kick = override.kick,
+                    redact = override.redact,
+                    invite = override.invite,
+                    notifications = null,
+                    users = override.users,
+                    events = override.events,
+                )
+            } ?: defaultRoomCreationPowerLevels(isSpace = createRoomParams.isSpace, isPublic = hasPublicAccess)
 
             val rustParams = RustCreateRoomParameters(
                 name = createRoomParams.name,

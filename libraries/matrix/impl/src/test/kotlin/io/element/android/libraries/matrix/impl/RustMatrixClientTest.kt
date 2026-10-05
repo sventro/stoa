@@ -14,6 +14,10 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.core.data.bytes
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.paths.SessionPaths
+import io.element.android.libraries.matrix.api.createroom.CreateRoomPowerLevels
+import io.element.android.libraries.matrix.api.createroom.CreateRoomParameters as ApiCreateRoomParameters
+import io.element.android.libraries.matrix.api.createroom.RoomPreset
+import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.impl.fixtures.factories.aRustUserProfile
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiClient
 import io.element.android.libraries.matrix.impl.fixtures.fakes.FakeFfiSyncService
@@ -279,6 +283,61 @@ class RustMatrixClientTest {
 
         createRoomLambda.assertions().isCalledOnce()
         assertThat(createParameters?.historyVisibilityOverride).isEqualTo(RoomHistoryVisibility.Invited)
+    }
+
+    @Test
+    fun `createRoom honours the power level content override when present`() = runTest {
+        var createParameters: CreateRoomParameters? = null
+        val createRoomLambda = lambdaRecorder<CreateRoomParameters, String> {
+            createParameters = it
+            A_ROOM_ID.value
+        }
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(createRoomResult = createRoomLambda)
+        )
+
+        client.createRoom(
+            ApiCreateRoomParameters(
+                name = "ToE",
+                isEncrypted = false,
+                visibility = RoomVisibility.Private,
+                preset = RoomPreset.PRIVATE_CHAT,
+                powerLevelContentOverride = CreateRoomPowerLevels(invite = 0),
+            )
+        )
+
+        createRoomLambda.assertions().isCalledOnce()
+        val rustOverride = createParameters?.powerLevelContentOverride
+        assertThat(rustOverride).isNotNull()
+        assertThat(rustOverride?.invite).isEqualTo(0)
+        assertThat(rustOverride?.users).isEmpty()
+        assertThat(rustOverride?.events).isEmpty()
+    }
+
+    @Test
+    fun `createRoom keeps the default power levels when no override is provided`() = runTest {
+        var createParameters: CreateRoomParameters? = null
+        val createRoomLambda = lambdaRecorder<CreateRoomParameters, String> {
+            createParameters = it
+            A_ROOM_ID.value
+        }
+        val client = createRustMatrixClient(
+            client = FakeFfiClient(createRoomResult = createRoomLambda)
+        )
+
+        client.createRoom(
+            ApiCreateRoomParameters(
+                name = "ToE",
+                isEncrypted = false,
+                visibility = RoomVisibility.Private,
+                preset = RoomPreset.PRIVATE_CHAT,
+            )
+        )
+
+        createRoomLambda.assertions().isCalledOnce()
+        // The existing default path: a private non-space room defaults invite to 50 with call-member keys.
+        assertThat(createParameters?.powerLevelContentOverride?.invite).isEqualTo(50)
+        assertThat(createParameters?.powerLevelContentOverride?.events).containsKey("m.call.member")
     }
 
     @Test
