@@ -25,6 +25,7 @@ class DefaultCreateRoomEntryPoint : CreateRoomEntryPoint {
     ) : CreateRoomEntryPoint.Builder {
         private var isSpace = false
         private var parentSpaceId: RoomId? = null
+        private var isStoa = false
 
         override fun setIsSpace(isSpace: Boolean): Builder {
             this.isSpace = isSpace
@@ -36,8 +37,13 @@ class DefaultCreateRoomEntryPoint : CreateRoomEntryPoint {
             return this
         }
 
+        override fun setStoaRoom(): Builder {
+            this.isStoa = true
+            return this
+        }
+
         override fun build(): Node {
-            val inputs = CreateRoomFlowNode.Inputs(isSpace = isSpace, parentSpaceId = parentSpaceId)
+            val inputs = CreateRoomFlowNode.Inputs(isSpace = isSpace, parentSpaceId = parentSpaceId, isStoa = isStoa)
             return parentNode.createNode<CreateRoomFlowNode>(buildContext, listOf(inputs, callback))
         }
     }

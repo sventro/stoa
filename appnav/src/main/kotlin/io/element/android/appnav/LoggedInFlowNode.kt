@@ -604,10 +604,20 @@ class LoggedInFlowNode(
                     .build()
             }
             is NavTarget.CreateStoaRoom -> {
-                // Phase 2 wires only the nav target and its two entry points; the Configure and
-                // AddPeople screens land in Phases 3-4. Until then the pushed target renders a
-                // placeholder (same pattern as NavTarget.Placeholder), and back pops it.
-                emptyNode(buildContext, state = EmptyState(delayBeforeShowingContent = 500.milliseconds))
+                val callback = object : CreateRoomEntryPoint.Callback {
+                    override fun onRoomCreated(roomId: RoomId) {
+                        lifecycleScope.launch {
+                            attachRoom(
+                                roomIdOrAlias = roomId.toRoomIdOrAlias(),
+                                clearBackstack = true,
+                            )
+                        }
+                    }
+                }
+                createRoomEntryPoint
+                    .builder(parentNode = this, buildContext = buildContext, callback = callback)
+                    .setStoaRoom()
+                    .build()
             }
             is NavTarget.SecureBackup -> {
                 secureBackupEntryPoint.createNode(

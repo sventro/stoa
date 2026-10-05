@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 Element Creations Ltd.
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+
+<resources>
+    <string name="screen_createroom_title">"New room"</string>
+    <string name="screen_createroom_name_placeholder">"Add name…"</string>
+    <string name="screen_createroom_description_label">"Description"</string>
+    <string name="screen_createroom_description_placeholder">"Add description…"</string>
+    <string name="screen_createroom_avatar_section_title">"Avatar"</string>
+    <string name="screen_createroom_flat">"Flat"</string>
+    <string name="screen_createroom_3d">"3D"</string>
+    <string name="screen_createroom_choose_photo">"Choose photo"</string>
+    <string name="screen_createroom_error">"An error occurred when creating the room"</string>
+</resources>

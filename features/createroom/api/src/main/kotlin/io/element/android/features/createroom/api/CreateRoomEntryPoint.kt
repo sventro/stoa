@@ -29,6 +29,13 @@ interface CreateRoomEntryPoint : FeatureEntryPoint {
          */
         fun setParentSpace(parentSpaceId: RoomId): Builder
 
+        /**
+         * Switches the flow to Stoa mode: the Configure step renders the Stoa configure screen
+         * (name, description, emoji/custom avatar) and creates a fixed-template topic room, then
+         * advances to AddPeople. The room is not a space.
+         */
+        fun setStoaRoom(): Builder
+
         /** Builds the node with the options configured so far. */
         fun build(): Node
     }

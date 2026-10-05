@@ -22,6 +22,7 @@ import io.element.android.annotations.ContributesNode
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
 import io.element.android.features.createroom.impl.addpeople.AddPeopleNode
 import io.element.android.features.createroom.impl.configureroom.ConfigureRoomNode
+import io.element.android.features.createroom.impl.stoaconfigure.StoaConfigureRoomNode
 import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
 import io.element.android.libraries.architecture.NodeInputs
@@ -48,29 +49,41 @@ class CreateRoomFlowNode(
     data class Inputs(
         val isSpace: Boolean,
         val parentSpaceId: RoomId?,
+        val isStoa: Boolean = false,
     ) : NodeInputs, Parcelable
+
+    private val inputs: Inputs = plugins.filterIsInstance<Inputs>().first()
 
     private val callback: CreateRoomEntryPoint.Callback = callback()
 
     override fun resolve(navTarget: NavTarget, buildContext: BuildContext): Node {
         return when (navTarget) {
             is NavTarget.ConfigureRoom -> {
-                val inputs = ConfigureRoomNode.Inputs(isSpace = navTarget.isSpace, parentSpaceId = navTarget.parentSpaceId)
-                val callback = object : ConfigureRoomNode.Callback {
-                    override fun onCreateRoomSuccess(roomId: RoomId) {
-                        backstack.replace(NavTarget.AddPeople(roomId))
+                if (inputs.isStoa) {
+                    val callback = object : StoaConfigureRoomNode.Callback {
+                        override fun onCreateRoomSuccess(roomId: RoomId) {
+                            backstack.replace(NavTarget.AddPeople(roomId))
+                        }
                     }
+                    createNode<StoaConfigureRoomNode>(buildContext, plugins = listOf(callback))
+                } else {
+                    val configureInputs = ConfigureRoomNode.Inputs(isSpace = navTarget.isSpace, parentSpaceId = navTarget.parentSpaceId)
+                    val callback = object : ConfigureRoomNode.Callback {
+                        override fun onCreateRoomSuccess(roomId: RoomId) {
+                            backstack.replace(NavTarget.AddPeople(roomId))
+                        }
+                    }
+                    createNode<ConfigureRoomNode>(buildContext, plugins = listOf(configureInputs, callback))
                 }
-                createNode<ConfigureRoomNode>(buildContext, plugins = listOf(inputs, callback))
             }
             is NavTarget.AddPeople -> {
-                val inputs = AddPeopleNode.Inputs(navTarget.roomId)
+                val addPeopleInputs = AddPeopleNode.Inputs(navTarget.roomId)
                 val callback: AddPeopleNode.Callback = object : AddPeopleNode.Callback {
                     override fun onFinish() {
                         callback.onRoomCreated(navTarget.roomId)
                     }
                 }
-                createNode<AddPeopleNode>(buildContext, plugins = listOf(inputs, callback))
+                createNode<AddPeopleNode>(buildContext, plugins = listOf(addPeopleInputs, callback))
             }
         }
     }
