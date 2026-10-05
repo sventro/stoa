@@ -1,0 +1,68 @@
+{
+ "create_DeckardDM": {
+  "content": {
+   "room_version": "11"
+  },
+  "status": 200
+ },
+ "create_ToE": {
+  "content": {
+   "room_version": "11"
+  },
+  "status": 200
+ },
+ "hermes_m_direct": {
+  "content": {
+   "errcode": "M_NOT_FOUND",
+   "error": "M_NOT_FOUND: Data not found."
+  },
+  "status": 404
+ },
+ "hermes_whoami": {
+  "device_id": "vKstsmK1KE",
+  "user_id": "@hermes:home.arpa"
+ },
+ "sven_m_direct": {
+  "content": {
+   "@deckard:home.arpa": [
+    "!q71huEktkew7S1B864:home.arpa",
+    "!T1qOGYtqGCfe5NWIWq:home.arpa",
+    "!wqReUnQoOw92FuVjC5:home.arpa",
+    "!vAMU09HEihAGhATN8W:home.arpa",
+    "!bsrq7VfpRMq23DKpeX:home.arpa",
+    "!6UdZ0eFyDWh8OE1hIN:home.arpa"
+   ]
+  },
+  "status": 200
+ },
+ "sven_member_DeckardDM": {
+  "content": {
+   "displayname": "sven",
+   "is_direct": true,
+   "membership": "join"
+  },
+  "status": 200
+ },
+ "sven_member_ToE": {
+  "content": {
+   "displayname": "sven",
+   "membership": "join"
+  },
+  "status": 200
+ },
+ "toe_deckard_member": {
+  "content": {
+   "avatar_url": "mxc://home.arpa/Ohwn5O7YTPYifo7plMYw4EIwLtNY5PmI",
+   "displayname": "Deckard",
+   "membership": "join"
+  },
+  "status": 200
+ },
+ "toe_sven_member": {
+  "content": {
+   "displayname": "sven",
+   "membership": "join"
+  },
+  "status": 200
+ }
+}
