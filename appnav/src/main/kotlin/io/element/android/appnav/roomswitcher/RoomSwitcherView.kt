@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.appnav.R
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.Avatar
@@ -88,6 +89,7 @@ internal fun RoomSwitcherOverlay(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onNewRoomClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (state.rooms.isEmpty()) return
@@ -105,9 +107,9 @@ internal fun RoomSwitcherOverlay(
             .semantics { contentDescription = "Room switcher" },
     ) {
         if (isCompact) {
-            RoomSwitcherRail(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick)
+            RoomSwitcherRail(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onNewRoomClick = onNewRoomClick)
         } else {
-            RoomSwitcherSidebar(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick)
+            RoomSwitcherSidebar(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onNewRoomClick = onNewRoomClick)
         }
     }
 }
@@ -117,6 +119,7 @@ private fun RoomSwitcherRail(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onNewRoomClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     LazyColumn(
@@ -125,6 +128,9 @@ private fun RoomSwitcherRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
     ) {
+        item(key = "new-room") {
+            RailNewRoomTile(onClick = onNewRoomClick)
+        }
         items(
             count = state.rooms.size,
             key = { index -> state.rooms[index].roomId.value },
@@ -136,6 +142,42 @@ private fun RoomSwitcherRail(
                 onClick = { onRoomClick(room) },
             )
         }
+    }
+}
+
+/** The pinned "+" tile at the top of the compact rail: opens the new-room flow. */
+@Composable
+private fun RailNewRoomTile(onClick: () -> Unit) {
+    val label = stringResource(R.string.a11y_new_room)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .size(44.dp)
+                .background(color = ElementTheme.colors.bgSubtleSecondary, shape = RoundedCornerShape(percent = 50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = CompoundIcons.Plus(),
+                contentDescription = label,
+            )
+        }
+        Text(
+            text = label,
+            style = ElementTheme.typography.fontBodySmMedium,
+            color = ElementTheme.colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .fillMaxWidth(),
+        )
     }
 }
 
@@ -246,6 +288,7 @@ private fun RoomSwitcherSidebar(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onNewRoomClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxHeight(),
@@ -263,6 +306,9 @@ private fun RoomSwitcherSidebar(
                 modifier = Modifier.fillMaxHeight(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
             ) {
+                item(key = "new-room") {
+                    SidebarNewRoomRow(onClick = onNewRoomClick)
+                }
                 items(
                     count = state.rooms.size,
                     key = { index -> state.rooms[index].roomId.value },
@@ -276,6 +322,41 @@ private fun RoomSwitcherSidebar(
                 }
             }
         }
+    }
+}
+
+/** The pinned "+" row at the top of the expanded sidebar: opens the new-room flow. */
+@Composable
+private fun SidebarNewRoomRow(onClick: () -> Unit) {
+    val label = stringResource(R.string.a11y_new_room)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .background(color = ElementTheme.colors.bgSubtleSecondary, shape = RoundedCornerShape(percent = 50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = CompoundIcons.Plus(),
+                contentDescription = label,
+            )
+        }
+        Text(
+            text = label,
+            style = ElementTheme.typography.fontBodyMdMedium,
+            color = ElementTheme.colors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

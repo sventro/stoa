@@ -355,6 +355,11 @@ class LoggedInFlowNode(
         data object CreateSpace : NavTarget
 
         @Parcelize
+        data class CreateStoaRoom(
+            val sourceRoomId: RoomId?,
+        ) : NavTarget
+
+        @Parcelize
         data class SecureBackup(
             val initialElement: SecureBackupEntryPoint.InitialTarget = SecureBackupEntryPoint.InitialTarget.Root
         ) : NavTarget
@@ -405,7 +410,7 @@ class LoggedInFlowNode(
                     }
 
                     override fun navigateToCreateRoom() {
-                        backstack.push(NavTarget.CreateRoom)
+                        backstack.push(NavTarget.CreateStoaRoom(sourceRoomId = null))
                     }
 
                     override fun navigateToCreateSpace() {
@@ -597,6 +602,12 @@ class LoggedInFlowNode(
                     .builder(parentNode = this, buildContext = buildContext, callback = callback)
                     .setIsSpace(true)
                     .build()
+            }
+            is NavTarget.CreateStoaRoom -> {
+                // Phase 2 wires only the nav target and its two entry points; the Configure and
+                // AddPeople screens land in Phases 3-4. Until then the pushed target renders a
+                // placeholder (same pattern as NavTarget.Placeholder), and back pops it.
+                emptyNode(buildContext, state = EmptyState(delayBeforeShowingContent = 500.milliseconds))
             }
             is NavTarget.SecureBackup -> {
                 secureBackupEntryPoint.createNode(
@@ -846,6 +857,9 @@ class LoggedInFlowNode(
                                         )
                                     }
                                 },
+                                onNewRoomClick = {
+                                    backstack.push(NavTarget.CreateStoaRoom(sourceRoomId = railState.currentRoomId))
+                                },
                                 pendingRoomId = pendingRoomId,
                                 composerHeightHintPx = composerHeightHintPx,
                                 onComposerHeightSettled = { heightPx ->
@@ -943,6 +957,7 @@ private fun rememberRoomSwitcherState(
 @Composable
 private fun RoomSwitcherState.roomSwitcherSlot(
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onNewRoomClick: () -> Unit,
     pendingRoomId: RoomId?,
     composerHeightHintPx: Int? = null,
     onComposerHeightSettled: ((Int) -> Unit)? = null,
@@ -963,6 +978,7 @@ private fun RoomSwitcherState.roomSwitcherSlot(
                 state = this,
                 selectedRoomId = selectedRoomId,
                 onRoomClick = onRoomClick,
+                onNewRoomClick = onNewRoomClick,
             )
         },
     )
