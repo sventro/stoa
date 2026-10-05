@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import com.bumble.appyx.core.navigation.transition.ModifierTransitionHandler
 import com.bumble.appyx.core.navigation.transition.TransitionDescriptor
 import com.bumble.appyx.navmodel.backstack.BackStack
@@ -68,12 +69,14 @@ class LoggedInFlowTransitionHandler(
         }
         // Rail switch's OUTGOING room (the ACTIVE room parked below Home by the same
         // AttachRoomOperation that reactivates the target). The incoming room covers it
-        // opaquely within one frame — its historical slide-left (spring StiffnessMediumLow,
-        // ~150-300ms) is visible only as the warm-switch "settle" flash through the composer
-        // strip's transparent gaps, and it keeps the old room composing for the whole spring.
-        // Render it as an instant exit.
+        // opaquely within one frame, but its finish pipeline (flip -> onTransitionFinished ->
+        // element rewrite -> off-screen -> leaves composition) stalls behind the switch's own
+        // composition burst for ~250-400ms, and through that window its static presence bleeds
+        // through the composer strip's transparent gaps (the "settle" flash). Hide it at the cut:
+        // the element stays composed (lifecycle and the retention pool's memory model intact) but
+        // renders nothing while the normal pipeline retires it.
         if (descriptor.isOutgoingRailSwitch()) {
-            return modifier
+            return modifier.graphicsLayer { alpha = 0f }
         }
         val isPlaceholderBeingRemoved = backstack.elements.value.any { element ->
             element.key.navTarget == LoggedInFlowNode.NavTarget.Placeholder &&

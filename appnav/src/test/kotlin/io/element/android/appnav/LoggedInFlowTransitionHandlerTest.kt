@@ -77,9 +77,14 @@ class LoggedInFlowTransitionHandlerTest {
     }
 
     @Test
-    fun `rail switch outgoing room renders as an instant cut`() {
-        // The outgoing ACTIVE room parked below Home by the rail-switch operation. Its slide-left
-        // is the warm-switch "settle" flash; it must be an instant exit (input modifier returned).
+    fun `rail switch outgoing room is hidden at the cut`() {
+        // The outgoing ACTIVE room parked below Home by the rail-switch operation. Its finish
+        // pipeline (flip -> onTransitionFinished -> element rewrite -> off-screen -> leaves
+        // composition) stalls behind the switch's own composition burst for ~250-400ms, and through
+        // that window its static presence bleeds through the incoming composer strip's transparent
+        // gaps (the "settle" flash). The cut must therefore return a modifier that hides the element
+        // (alpha 0) immediately while the normal lifecycle retires it — the returned modifier differs
+        // from the input, unlike the incoming cuts which still return the input unchanged.
         val operation = AttachRoomOperation(target(roomB), clearBackstack = true)
         val input = Modifier
         val result = handler().createModifier(
@@ -87,7 +92,7 @@ class LoggedInFlowTransitionHandlerTest {
             transition,
             descriptor(operation, element = target(roomA), from = BackStack.State.ACTIVE, to = BackStack.State.STASHED),
         )
-        assertThat(result).isSameInstanceAs(input)
+        assertThat(result).isNotSameInstanceAs(input)
     }
 
     @Test
