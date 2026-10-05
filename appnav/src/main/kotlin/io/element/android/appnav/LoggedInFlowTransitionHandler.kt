@@ -66,6 +66,15 @@ class LoggedInFlowTransitionHandler(
                 return modifier
             }
         }
+        // Rail switch's OUTGOING room (the ACTIVE room parked below Home by the same
+        // AttachRoomOperation that reactivates the target). The incoming room covers it
+        // opaquely within one frame — its historical slide-left (spring StiffnessMediumLow,
+        // ~150-300ms) is visible only as the warm-switch "settle" flash through the composer
+        // strip's transparent gaps, and it keeps the old room composing for the whole spring.
+        // Render it as an instant exit.
+        if (descriptor.isOutgoingRailSwitch()) {
+            return modifier
+        }
         val isPlaceholderBeingRemoved = backstack.elements.value.any { element ->
             element.key.navTarget == LoggedInFlowNode.NavTarget.Placeholder &&
                 element.targetState != BackStack.State.ACTIVE
@@ -77,6 +86,20 @@ class LoggedInFlowTransitionHandler(
 
 private val LoggedInFlowNode.NavTarget.Room.isPlainOpen: Boolean
     get() = (initialElement as? RoomNavigationTarget.Root)?.eventId == null
+
+/**
+ * A rail switch's OUTGOING room: an ACTIVE room being parked to STASHED by an
+ * [AttachRoomOperation] (clearBackstack, plain target). Keyed on the operation, never element
+ * state alone — back-pop is also ACTIVE→STASHED but carries a Pop operation and must keep its
+ * slide.
+ */
+private fun TransitionDescriptor<LoggedInFlowNode.NavTarget, BackStack.State>.isOutgoingRailSwitch(): Boolean {
+    val attachOperation = operation as? AttachRoomOperation ?: return false
+    if (!attachOperation.clearBackstack || !attachOperation.roomTarget.isPlainOpen) return false
+    return fromState == BackStack.State.ACTIVE &&
+        toState == BackStack.State.STASHED &&
+        element is LoggedInFlowNode.NavTarget.Room
+}
 
 @Composable
 fun rememberLoggedInFlowTransitionHandler(
