@@ -87,6 +87,11 @@ object StoaEmojiCatalog {
 
     val EMOJIS: List<StoaEmoji> = CATEGORIES.flatMap { it.emojis }
 
+    /** The zero-based index of the category containing [codepoint], or null when it is not in the catalog. */
+    fun categoryIndexOf(codepoint: String): Int? =
+        CATEGORIES.indexOfFirst { category -> category.emojis.any { it.codepoint == codepoint } }
+            .takeIf { it >= 0 }
+
     /** Asset path of the flat (2D) PNG for [codepoint]. */
     fun flatPath(codepoint: String): String = assetPath(codepoint, useThreeD = false)
 

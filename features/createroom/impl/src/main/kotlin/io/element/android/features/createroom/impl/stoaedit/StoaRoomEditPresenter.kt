@@ -8,6 +8,7 @@
 package io.element.android.features.createroom.impl.stoaedit
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,12 +19,16 @@ import androidx.core.net.toUri
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.features.createroom.impl.stoaconfigure.StoaAvatarOrigin
 import io.element.android.features.createroom.impl.stoaconfigure.StoaEmojiCatalog
 import io.element.android.features.createroom.impl.stoaconfigure.StoaEmojiRepository
+import io.element.android.features.createroom.impl.stoaconfigure.readStoaAvatarOrigin
+import io.element.android.features.createroom.impl.stoaconfigure.writeStoaAvatarOrigin
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runCatchingUpdatingState
 import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
@@ -34,13 +39,19 @@ import kotlinx.coroutines.launch
 /**
  * Presenter for the Stoa room-edit screen. It reuses the create flow's bundled-emoji picker and the
  * raw-PNG / JPEG upload paths, but points them at the room's own state updates ([JoinedRoom.setName],
- * [JoinedRoom.setTopic], [JoinedRoom.updateAvatar]) instead of [io.element.android.libraries.matrix.api.MatrixClient.createRoom].
+ * [JoinedRoom.setTopic], [JoinedRoom.updateAvatar]) instead of [MatrixClient.createRoom].
  *
  * Preloaded with the room's current name, topic and avatar (represented as [StoaRoomEditAvatar.Keep]).
+ *
+ * A room avatar is a raw-uploaded PNG, so its bundled-emoji origin (codepoint + flat/3D) is not
+ * recoverable from the mxc URL. It is remembered per-room in global account data
+ * (see [readStoaAvatarOrigin] / [writeStoaAvatarOrigin]); reopening the editor seeds the style
+ * toggle and the picker's initial category from that origin, and a save rewrites it.
  */
 @AssistedInject
 class StoaRoomEditPresenter(
     @Assisted private val room: JoinedRoom,
+    private val matrixClient: MatrixClient,
     private val mediaPickerProvider: PickerProvider,
     private val mediaPreProcessor: MediaPreProcessor,
     private val mediaOptimizationConfigProvider: MediaOptimizationConfigProvider,
@@ -62,7 +73,18 @@ class StoaRoomEditPresenter(
         var description by remember { mutableStateOf(initialDescription) }
         var avatar by remember { mutableStateOf<StoaRoomEditAvatar>(StoaRoomEditAvatar.Keep) }
         var useThreeD by remember { mutableStateOf(false) }
+        // The codepoint the picker scrolls to on first open: the room's remembered emoji origin, so
+        // re-entering the editor lands on the category the icon came from. Null when none.
+        var initialEmojiCodepoint by remember { mutableStateOf<String?>(null) }
         val saveAction = remember { mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized) }
+
+        LaunchedEffect(Unit) {
+            val origin = readStoaAvatarOrigin(matrixClient, room.roomId)
+            if (origin != null) {
+                useThreeD = origin.useThreeD
+                initialEmojiCodepoint = origin.codepoint
+            }
+        }
 
         val galleryImagePicker = mediaPickerProvider.registerGalleryImagePicker(
             onResult = { uri -> if (uri != null) avatar = StoaRoomEditAvatar.Custom(uri.toString()) },
@@ -103,6 +125,7 @@ class StoaRoomEditPresenter(
             saveAction = saveAction.value,
             roomId = room.roomId,
             currentAvatarUrl = initialAvatarUrl,
+            initialEmojiCodepoint = initialEmojiCodepoint,
             eventSink = ::handleEvent,
         )
     }
@@ -129,8 +152,22 @@ class StoaRoomEditPresenter(
                 is StoaRoomEditAvatar.Custom -> results.add(updateAvatar(avatar))
                 StoaRoomEditAvatar.Keep -> Unit
             }
-            if (results.all { it.isSuccess }) Unit else results.first { it.isFailure }.getOrThrow()
+            if (results.all { it.isSuccess }) {
+                persistAvatarOrigin(avatar)
+                Unit
+            } else {
+                results.first { it.isFailure }.getOrThrow()
+            }
         }.runCatchingUpdatingState(saveAction)
+    }
+
+    /** Best-effort: remember or clear the bundled-emoji origin so the next edit opens on the right style + category. */
+    private suspend fun persistAvatarOrigin(avatar: StoaRoomEditAvatar) {
+        val origin = when (avatar) {
+            is StoaRoomEditAvatar.Emoji -> StoaAvatarOrigin(avatar.codepoint, avatar.useThreeD)
+            else -> null
+        }
+        writeStoaAvatarOrigin(matrixClient, room.roomId, origin)
     }
 
     private suspend fun updateAvatar(emoji: StoaRoomEditAvatar.Emoji): Result<Unit> {

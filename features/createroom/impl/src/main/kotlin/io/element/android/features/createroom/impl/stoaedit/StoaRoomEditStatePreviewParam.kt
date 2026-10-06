@@ -54,6 +54,7 @@ fun aStoaRoomEditState(
     saveAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
     roomId: RoomId = RoomId("!council:home.arpa"),
     currentAvatarUrl: String? = null,
+    initialEmojiCodepoint: String? = null,
     eventSink: (StoaRoomEditEvent) -> Unit = {},
 ) = StoaRoomEditState(
     name = name,
@@ -64,5 +65,6 @@ fun aStoaRoomEditState(
     saveAction = saveAction,
     roomId = roomId,
     currentAvatarUrl = currentAvatarUrl,
+    initialEmojiCodepoint = initialEmojiCodepoint,
     eventSink = eventSink,
 )

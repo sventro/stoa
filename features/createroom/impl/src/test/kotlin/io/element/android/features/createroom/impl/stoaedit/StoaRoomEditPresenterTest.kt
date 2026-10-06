@@ -9,10 +9,15 @@ package io.element.android.features.createroom.impl.stoaedit
 
 import androidx.core.net.toUri
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.createroom.impl.stoaconfigure.StoaAvatarOrigin
 import io.element.android.features.createroom.impl.stoaconfigure.StoaEmojiCatalog
 import io.element.android.features.createroom.impl.stoaconfigure.StoaEmojiRepository
+import io.element.android.features.createroom.impl.stoaconfigure.STOA_AVATAR_ORIGIN_EVENT_TYPE
+import io.element.android.features.createroom.impl.stoaconfigure.readStoaAvatarOrigin
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
@@ -23,6 +28,7 @@ import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaupload.test.FakeMediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.test.FakeMediaPreProcessor
 import io.element.android.tests.testutils.WarmUpRule
+import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.test
 import io.mockk.mockk
@@ -227,13 +233,111 @@ class StoaRoomEditPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - a remembered 3D emoji origin seeds the style toggle on open`() = runTest {
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                initialRoomInfo = aRoomInfo(rawName = "Council"),
+            ),
+        )
+        val accountData = InMemoryAccountData().apply {
+            set(
+                STOA_AVATAR_ORIGIN_EVENT_TYPE,
+                """{"${room.roomId.value}":{"codepoint":"1f600","three_d":true}}""",
+            )
+        }
+        val matrixClient = FakeMatrixClient().apply {
+            getAccountDataLambda = { accountData.get(it) }
+            setAccountDataLambda = { type, content -> accountData.set(type, content); Result.success(Unit) }
+        }
+        val presenter = createPresenter(room, matrixClient = matrixClient)
+        presenter.test {
+            val seeded = consumeItemsUntilPredicate { it.useThreeD }.last()
+            assertThat(seeded.avatar).isEqualTo(StoaRoomEditAvatar.Keep)
+            assertThat(seeded.useThreeD).isTrue()
+            assertThat(seeded.initialEmojiCodepoint).isEqualTo("1f600")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - without an origin the edit screen starts flat with no initial category`() = runTest {
+        val matrixClient = FakeMatrixClient().apply {
+            getAccountDataLambda = { Result.success(null) }
+        }
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(rawName = "Council")),
+        )
+        val presenter = createPresenter(room, matrixClient = matrixClient)
+        presenter.test {
+            val state = awaitItem()
+            assertThat(state.useThreeD).isFalse()
+            assertThat(state.initialEmojiCodepoint).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - saving an emoji avatar persists its codepoint and style as the room origin`() = runTest {
+        val accountData = InMemoryAccountData()
+        val matrixClient = FakeMatrixClient().apply {
+            getAccountDataLambda = { accountData.get(it) }
+            setAccountDataLambda = { type, content -> accountData.set(type, content); Result.success(Unit) }
+        }
+        val updateAvatarCalls = mutableListOf<Pair<String, ByteArray>>()
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(rawName = "Old")),
+            updateAvatarResult = { mime, data -> updateAvatarCalls.add(mime to data); Result.success(Unit) },
+        )
+        val presenter = createPresenter(room, matrixClient = matrixClient, emojiRepository = FakeStoaEmojiRepository())
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaRoomEditEvent.EmojiSelected(EMOJI_CODEPOINT))
+            awaitItem().eventSink(StoaRoomEditEvent.Save)
+            consumeItemsUntilPredicate { it.saveAction.isSuccess() }.last()
+
+            assertThat(readStoaAvatarOrigin(matrixClient, room.roomId)).isEqualTo(StoaAvatarOrigin(EMOJI_CODEPOINT, useThreeD = false))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - saving the letter bubble clears a remembered emoji origin`() = runTest {
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(rawName = "Old")),
+            updateAvatarResult = { _, _ -> Result.success(Unit) },
+        )
+        val accountData = InMemoryAccountData().apply {
+            set(
+                STOA_AVATAR_ORIGIN_EVENT_TYPE,
+                """{"${room.roomId.value}":{"codepoint":"1f600","three_d":false}}""",
+            )
+        }
+        val matrixClient = FakeMatrixClient().apply {
+            getAccountDataLambda = { accountData.get(it) }
+            setAccountDataLambda = { type, content -> accountData.set(type, content); Result.success(Unit) }
+        }
+        val presenter = createPresenter(room, matrixClient = matrixClient, emojiRepository = FakeStoaEmojiRepository())
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaRoomEditEvent.LetterBubbleSelected)
+            awaitItem().eventSink(StoaRoomEditEvent.Save)
+            consumeItemsUntilPredicate { it.saveAction.isSuccess() }.last()
+
+            assertThat(readStoaAvatarOrigin(matrixClient, room.roomId)).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPresenter(
         room: FakeJoinedRoom,
+        matrixClient: MatrixClient = FakeMatrixClient(),
         pickerProvider: PickerProvider = FakePickerProvider(),
         mediaPreProcessor: MediaPreProcessor = FakeMediaPreProcessor(),
         emojiRepository: StoaEmojiRepository = FakeStoaEmojiRepository(),
     ): StoaRoomEditPresenter = StoaRoomEditPresenter(
         room = room,
+        matrixClient = matrixClient,
         mediaPickerProvider = pickerProvider,
         mediaPreProcessor = mediaPreProcessor,
         mediaOptimizationConfigProvider = FakeMediaOptimizationConfigProvider(),
@@ -249,6 +353,14 @@ class StoaRoomEditPresenterTest : RobolectricTest() {
         override suspend fun open(path: String): ByteArray {
             openedPath = path
             return openResult(path)
+        }
+    }
+
+    private class InMemoryAccountData {
+        private val data = mutableMapOf<String, String>()
+        fun get(type: String): Result<String?> = Result.success(data[type])
+        fun set(type: String, content: String) {
+            data[type] = content
         }
     }
 

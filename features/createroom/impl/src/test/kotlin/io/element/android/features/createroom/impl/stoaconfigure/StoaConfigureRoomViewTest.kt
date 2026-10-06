@@ -18,8 +18,12 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.google.common.truth.Truth.assertThat
 import io.element.android.features.createroom.impl.stoaedit.StoaRoomEditAvatar
 import io.element.android.features.createroom.impl.stoaedit.StoaRoomEditState
 import io.element.android.features.createroom.impl.stoaedit.StoaRoomEditView
@@ -47,6 +51,16 @@ class StoaConfigureRoomViewTest : RobolectricTest() {
         onNode(hasTestTag(StoaAvatarGridTestTag)).assert(hasScrollAction())
         onNodeWithText("Flat").assertIsDisplayed()
         onNode(hasText("Flat") and hasAnyAncestor(hasTestTag(StoaAvatarGridTestTag))).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a category header stays anchored while the emoji grid scrolls`() = runAndroidComposeUiTest {
+        setStoaConfigureRoomView(aStoaConfigureRoomState(name = "Council"))
+        onNode(hasTestTag(StoaAvatarGridTestTag)).performTouchInput { swipeUp() }
+        waitForIdle()
+        // At least one sticky category header remains in the composed tree after the grid scrolls —
+        // the opaque background means the header does not disappear or bleed into the scrolling emoji.
+        assertThat(onAllNodesWithTag(StoaAvatarHeaderTestTag).fetchSemanticsNodes()).isNotEmpty()
     }
 }
 

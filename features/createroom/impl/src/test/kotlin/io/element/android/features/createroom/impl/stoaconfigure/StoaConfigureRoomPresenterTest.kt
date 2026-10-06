@@ -324,6 +324,33 @@ class StoaConfigureRoomPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - create remembers the emoji origin so a later edit reopens on the same style and category`() = runTest {
+        val accountData = InMemoryAccountData()
+        val matrixClient = FakeMatrixClient().apply {
+            createRoomResult = { Result.success(A_ROOM_ID) }
+            getAccountDataLambda = { accountData.get(it) }
+            setAccountDataLambda = { type, content -> accountData.set(type, content); Result.success(Unit) }
+            givenUploadMediaResult(Result.success(AN_AVATAR_MXC))
+        }
+        val presenter = createPresenter(matrixClient = matrixClient, emojiRepository = FakeStoaEmojiRepository())
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaConfigureRoomEvent.NameChanged("Room"))
+            val named = awaitItem()
+            named.eventSink(StoaConfigureRoomEvent.ToggleThreeD)
+            val toggled = awaitItem()
+            toggled.eventSink(StoaConfigureRoomEvent.EmojiSelected(EMOJI_CODEPOINT))
+            val avatarChosen = awaitItem()
+            avatarChosen.eventSink(StoaConfigureRoomEvent.CreateRoom)
+            assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
+            assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
+
+            assertThat(readStoaAvatarOrigin(matrixClient, A_ROOM_ID)).isEqualTo(StoaAvatarOrigin(EMOJI_CODEPOINT, useThreeD = true))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPresenter(
         matrixClient: MatrixClient = FakeMatrixClient(),
         pickerProvider: PickerProvider = FakePickerProvider(),
@@ -346,6 +373,14 @@ class StoaConfigureRoomPresenterTest : RobolectricTest() {
         override suspend fun open(path: String): ByteArray {
             openedPath = path
             return openResult(path)
+        }
+    }
+
+    private class InMemoryAccountData {
+        private val data = mutableMapOf<String, String>()
+        fun get(type: String): Result<String?> = Result.success(data[type])
+        fun set(type: String, content: String) {
+            data[type] = content
         }
     }
 

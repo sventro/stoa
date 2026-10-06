@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
@@ -120,6 +123,24 @@ data class StoaAvatarPreviewSelection(
  * independently of the pinned name / selector row above it.
  */
 const val StoaAvatarGridTestTag = "stoa-avatar-grid"
+
+/** Test tag on the picker's sticky category headers, so a layout test can assert they stay pinned (anchored) while the grid scrolls. */
+const val StoaAvatarHeaderTestTag = "stoa-avatar-header"
+
+/**
+ * The index, within the picker's [LazyListScope], of the sticky header section for the category at
+ * [categoryIndex]. The list starts with two leading sections — the `default-header` sticky header
+ * and the `default-cell` letter bubble — and each category adds a `header-N` sticky header followed
+ * by a `grid-N` item, so category `i`'s header sits at `2 + 2*i`.
+ */
+fun stoaSectionIndexOf(categoryIndex: Int): Int = 2 + 2 * categoryIndex
+
+/**
+ * The section index to scroll the picker to so the category containing [codepoint] (or, with no
+ * selection, the default letter bubble) is first-visible. Unknown codepoints fall back to the top.
+ */
+fun stoaSectionScrollIndexFor(codepoint: String?): Int =
+    codepoint?.let { StoaEmojiCatalog.categoryIndexOf(it) }?.let(::stoaSectionIndexOf) ?: 0
 
 /**
  * The exaggerated fade-out + bounce-in timing for [StoaAvatarPreview] selection changes, tuned per
@@ -246,8 +267,14 @@ fun LazyListScope.stoaAvatarSections(
     onLetterBubbleSelected: () -> Unit,
     onEmojiSelected: (String) -> Unit,
 ) {
+    // The sticky headers need an opaque canvas so emoji scrolling underneath cannot bleed through
+    // the translucent header and read as "labels overlapping the emoji" (the owner's scroll bug).
+    // bgCanvasDefault is a @Composable getter, so the modifier is built inside each header lambda.
     stickyHeader(key = "default-header") {
         ListSectionHeader(
+            modifier = Modifier
+                .background(ElementTheme.colors.bgCanvasDefault)
+                .semantics { testTag = StoaAvatarHeaderTestTag },
             title = stringResource(R.string.screen_createroom_category_default),
             hasDivider = false,
         )
@@ -263,6 +290,9 @@ fun LazyListScope.stoaAvatarSections(
     StoaEmojiCatalog.CATEGORIES.forEach { category ->
         stickyHeader(key = "header-${category.name}") {
             ListSectionHeader(
+                modifier = Modifier
+                    .background(ElementTheme.colors.bgCanvasDefault)
+                    .semantics { testTag = StoaAvatarHeaderTestTag },
                 title = stringResource(stoaCategoryTitle(category.name)),
                 hasDivider = false,
             )

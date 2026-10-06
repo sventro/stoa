@@ -56,5 +56,10 @@ data class StoaRoomEditState(
     val saveAction: AsyncAction<Unit>,
     val roomId: RoomId,
     val currentAvatarUrl: String?,
+    /**
+     * The codepoint the picker scrolls to on first open — the room's remembered emoji origin, so
+     * re-entering the editor lands on the category the icon came from. Null when none.
+     */
+    val initialEmojiCodepoint: String?,
     val eventSink: (StoaRoomEditEvent) -> Unit,
 )

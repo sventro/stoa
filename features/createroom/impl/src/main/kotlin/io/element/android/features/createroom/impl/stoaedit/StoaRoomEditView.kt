@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +34,7 @@ import io.element.android.features.createroom.impl.stoaconfigure.StoaAvatarGridT
 import io.element.android.features.createroom.impl.stoaconfigure.StoaAvatarPreview
 import io.element.android.features.createroom.impl.stoaconfigure.StoaStyleSelector
 import io.element.android.features.createroom.impl.stoaconfigure.stoaAvatarSections
+import io.element.android.features.createroom.impl.stoaconfigure.stoaSectionScrollIndexFor
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
 import io.element.android.libraries.designsystem.components.async.AsyncActionViewDefaults
 import io.element.android.libraries.designsystem.components.avatar.Avatar
@@ -146,7 +149,16 @@ fun StoaRoomEditView(
                 onCustom = { state.eventSink(StoaRoomEditEvent.ChoosePhoto) },
             )
             // Only the emoji grid scrolls, inside its own bounded area.
+            val gridState = rememberLazyListState()
+            // Scroll to the category the room's icon came from, so re-entering the picker starts on
+            // the remembered flat/3D origin's category instead of the top. Runs once on first open.
+            LaunchedEffect(state.initialEmojiCodepoint) {
+                if (state.initialEmojiCodepoint != null) {
+                    gridState.scrollToItem(stoaSectionScrollIndexFor(state.initialEmojiCodepoint))
+                }
+            }
             LazyColumn(
+                state = gridState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

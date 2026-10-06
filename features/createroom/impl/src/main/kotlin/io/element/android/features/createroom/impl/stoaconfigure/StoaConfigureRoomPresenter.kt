@@ -116,8 +116,20 @@ class StoaConfigureRoomPresenter(
                 topic = description.ifEmpty { null },
                 avatarMxc = avatarMxc,
             )
-            matrixClient.createRoom(params).getOrThrow()
+            val roomId = matrixClient.createRoom(params).getOrThrow()
+            // Best-effort: remember the bundled-emoji origin so a later edit reopens on the right
+            // style + category. A lost origin only means the next edit opens flat at the top.
+            persistAvatarOrigin(roomId, avatar)
+            roomId
         }.runCatchingUpdatingState(createRoomAction)
+    }
+
+    private suspend fun persistAvatarOrigin(roomId: RoomId, avatar: StoaAvatarSelection) {
+        val origin = when (avatar) {
+            is StoaAvatarSelection.Emoji -> StoaAvatarOrigin(avatar.codepoint, avatar.useThreeD)
+            else -> null
+        }
+        writeStoaAvatarOrigin(matrixClient, roomId, origin)
     }
 
     private suspend fun uploadEmoji(emoji: StoaAvatarSelection.Emoji): String {
