@@ -52,7 +52,7 @@ class FakeBaseRoom(
     private val setIsFavoriteResult: (Boolean) -> Result<Unit> = { lambdaError() },
     private val markAsReadResult: (ReceiptType) -> Result<Unit> = { Result.success(Unit) },
     private val powerLevelsResult: () -> Result<RoomPowerLevelsValues> = { lambdaError() },
-    private val leaveRoomLambda: () -> Result<Unit> = { lambdaError() },
+    private var leaveRoomLambda: () -> Result<Unit> = { lambdaError() },
     private var updateMembersResult: () -> Unit = { lambdaError() },
     private val getMembersResult: (Int) -> Result<List<RoomMember>> = { lambdaError() },
     private val getDirectRoomMemberResult: () -> RoomMember? = { null },
@@ -205,6 +205,10 @@ class FakeBaseRoom(
 
     fun givenUpdateMembersResult(result: () -> Unit) {
         updateMembersResult = result
+    }
+
+    fun givenLeaveRoomResult(result: () -> Result<Unit>) {
+        leaveRoomLambda = result
     }
 
     override suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?> {

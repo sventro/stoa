@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -48,6 +49,7 @@ import com.bumble.appyx.navmodel.backstack.operation.singleTop
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
+import io.element.android.appnav.R
 import io.element.android.appnav.loggedin.LoggedInNode
 import io.element.android.appnav.loggedin.MediaPreviewConfigMigration
 import io.element.android.appnav.loggedin.SendQueues
@@ -55,6 +57,12 @@ import io.element.android.appnav.roomswitcher.RoomSwitcherOverlay
 import io.element.android.appnav.roomswitcher.RoomSwitcherPresenter
 import io.element.android.appnav.roomswitcher.RoomSwitcherState
 import io.element.android.appnav.roomswitcher.canEditStoaRoom
+import io.element.android.appnav.roomswitcher.canDeleteStoaRoom
+import io.element.android.appnav.roomswitcher.deleteOrLeaveStoaRoom
+import io.element.android.appnav.roomswitcher.toggleStoaRoomFavorite
+import io.element.android.appnav.roomswitcher.toggleStoaRoomMute
+import io.element.android.appnav.roomswitcher.RoomSwitcherContextMenu
+import io.element.android.appnav.roomswitcher.RoomSwitcherContextMenuState
 import io.element.android.appnav.roomswitcher.PillSpacing
 import io.element.android.appnav.roomswitcher.RailWidth
 import io.element.android.appnav.roomswitcher.SidebarWidth
@@ -96,9 +104,11 @@ import io.element.android.libraries.architecture.createNode
 import io.element.android.libraries.architecture.waitForChildAttached
 import io.element.android.libraries.architecture.waitForNavTargetAttached
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.designsystem.utils.hasCompactWidthWindowSize
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -867,6 +877,12 @@ class LoggedInFlowNode(
                             }
                             val transitionHandler = rememberLoggedInFlowTransitionHandler(backstack, isRoomWarm)
                             var pendingRoomId by remember { mutableStateOf<RoomId?>(null) }
+                            // The long-press hold-menu target (rail/sidebar tile), resolved from the
+                            // pooled room's power levels before the sheet is shown.
+                            var contextMenu by remember { mutableStateOf<RoomSwitcherContextMenuState?>(null) }
+                            // The Delete confirmation target — separate from the menu so the sheet
+                            // can close while the confirm dialog takes over.
+                            var deleteConfirm by remember { mutableStateOf<RoomSwitcherContextMenuState?>(null) }
                             // Captured outside the tap callback: reading a CompositionLocal inside
                             // a non-composable lambda is not allowed.
                             val keyboardController = LocalSoftwareKeyboardController.current
@@ -896,13 +912,15 @@ class LoggedInFlowNode(
                                     backstack.push(NavTarget.CreateStoaRoom(sourceRoomId = railState.currentRoomId))
                                 },
                                 onRoomLongClick = { room ->
-                                    // Hold-select: open the edit screen only when the user's power
-                                    // level allows name/topic/avatar changes; otherwise do nothing.
+                                    // Hold-select: resolve the room's edit/kick permissions from the
+                                    // pooled JoinedRoom, then show the four-item hold-menu.
                                     lifecycleScope.launch {
                                         val joinedRoom = railRoomsPool.get(matrixClient.sessionId, room.roomId)
-                                        if (joinedRoom != null && joinedRoom.canEditStoaRoom()) {
-                                            backstack.push(NavTarget.StoaRoomEdit(room.roomId))
-                                        }
+                                        contextMenu = RoomSwitcherContextMenuState(
+                                            room = room,
+                                            canEdit = joinedRoom?.canEditStoaRoom() == true,
+                                            canDelete = joinedRoom?.canDeleteStoaRoom() == true,
+                                        )
                                     }
                                 },
                                 pendingRoomId = pendingRoomId,
@@ -952,6 +970,61 @@ class LoggedInFlowNode(
                                 if (ftueState is FtueState.Complete) {
                                     PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
                                 }
+                            }
+                            // The long-press hold-menu: Pin / Edit / Mute / Delete (or Leave).
+                            contextMenu?.let { menu ->
+                                RoomSwitcherContextMenu(
+                                    state = menu,
+                                    onDismiss = { contextMenu = null },
+                                    onPinClick = {
+                                        lifecycleScope.launch {
+                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, menu.room.roomId)
+                                            joinedRoom?.let {
+                                                toggleStoaRoomFavorite(room = it, currentlyFavorite = menu.isPinned)
+                                            }
+                                        }
+                                    },
+                                    onEditClick = {
+                                        contextMenu = null
+                                        backstack.push(NavTarget.StoaRoomEdit(menu.room.roomId))
+                                    },
+                                    onMuteClick = {
+                                        lifecycleScope.launch {
+                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, menu.room.roomId)
+                                            joinedRoom?.let {
+                                                toggleStoaRoomMute(
+                                                    room = it,
+                                                    currentlyMuted = menu.isMuted,
+                                                    notificationSettingsService = matrixClient.notificationSettingsService,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onDeleteClick = {
+                                        contextMenu = null
+                                        deleteConfirm = menu
+                                    },
+                                )
+                            }
+                            // The Delete confirmation: kick+leave (or plain leave without kick rights).
+                            deleteConfirm?.let { target ->
+                                ConfirmationDialog(
+                                    title = stringResource(R.string.screen_room_switcher_delete_room_title),
+                                    content = stringResource(R.string.screen_room_switcher_delete_room_content),
+                                    submitText = stringResource(
+                                        if (target.canDelete) CommonStrings.action_delete
+                                        else CommonStrings.action_leave
+                                    ),
+                                    destructiveSubmit = true,
+                                    onSubmitClick = {
+                                        deleteConfirm = null
+                                        lifecycleScope.launch {
+                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, target.room.roomId)
+                                            joinedRoom?.deleteOrLeaveStoaRoom()
+                                        }
+                                    },
+                                    onDismiss = { deleteConfirm = null },
+                                )
                             }
                         }
                     }

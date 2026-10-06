@@ -9,4 +9,7 @@
 <resources>
     <string name="screen_room_switcher_title">Rooms</string>
     <string name="a11y_new_room">New room</string>
+    <string name="screen_room_switcher_menu_edit">Edit room</string>
+    <string name="screen_room_switcher_delete_room_title">Delete room?</string>
+    <string name="screen_room_switcher_delete_room_content">This removes it for everyone in it.</string>
 </resources>
