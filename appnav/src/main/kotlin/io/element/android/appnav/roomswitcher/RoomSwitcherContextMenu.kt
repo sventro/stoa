@@ -111,7 +111,10 @@ fun RoomSwitcherContextMenu(
                 },
                 onClick = onMuteClick,
                 leadingContent = ListItemContent.Icon(
-                    iconSource = IconSource.Vector(CompoundIcons.NotificationsOff())
+                    iconSource = IconSource.Vector(
+                        vector = if (state.isMuted) CompoundIcons.NotificationsOff() else CompoundIcons.Notifications(),
+                        contentDescription = if (state.isMuted) stringResource(CommonStrings.a11y_notifications_muted) else null,
+                    )
                 ),
             )
             ListItem(
