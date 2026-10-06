@@ -9,6 +9,14 @@ package io.element.android.features.createroom.impl.stoaconfigure
 
 import android.graphics.BitmapFactory
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,10 +104,26 @@ fun stoaAvatarPreviewAssetPath(
 }
 
 /**
+ * The avatar selection a preview renders, used as the [AnimatedContent] key so that the icon
+ * animates (fade-out + bounce-in) whenever the selection changes. The room name is deliberately
+ * NOT part of this key: it drives the letter-bubble asset in place, so typing a name updates the
+ * default bubble without re-triggering the transition.
+ */
+data class StoaAvatarPreviewSelection(
+    val emojiCodepoint: String?,
+    val useThreeD: Boolean,
+    val customUri: String?,
+)
+
+/**
  * The Telegram-like icon preview shown left of the name field at the top of the configure and
  * edit screens: the selected emoji (flat/3D), the custom gallery image, or the room name's
  * letter-bubble default when nothing is picked. Display-only — the picker is always visible
  * inline below, so this is not an entry point.
+ *
+ * Selection changes animate: the outgoing icon fades out (~150ms) and the incoming icon springs
+ * in with a slight overshoot (~250ms). The animation keys on [StoaAvatarPreviewSelection], so a
+ * live name edit updates the letter-bubble in place without re-animating.
  */
 @Composable
 fun StoaAvatarPreview(
@@ -109,35 +133,58 @@ fun StoaAvatarPreview(
     roomName: String,
     modifier: Modifier = Modifier,
 ) {
-    val assetPath = stoaAvatarPreviewAssetPath(
+    val selection = StoaAvatarPreviewSelection(
         emojiCodepoint = emojiCodepoint,
-        emojiUseThreeD = emojiUseThreeD,
+        useThreeD = emojiUseThreeD,
         customUri = customUri,
-        roomName = roomName,
     )
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (assetPath != null) {
-            val bitmap = rememberAssetBitmap(assetPath)
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
+    AnimatedContent(
+        targetState = selection,
+        contentKey = { it },
+        transitionSpec = {
+            // Fade the old icon out, then spring the new one in with a visible overshoot.
+            (scaleIn(
+                initialScale = 0.6f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) + fadeIn(animationSpec = tween(durationMillis = 250)))
+                .togetherWith(fadeOut(animationSpec = tween(durationMillis = 150)))
+        },
+        modifier = modifier.size(48.dp),
+        label = "avatar preview",
+    ) { current ->
+        val assetPath = stoaAvatarPreviewAssetPath(
+            emojiCodepoint = current.emojiCodepoint,
+            emojiUseThreeD = current.useThreeD,
+            customUri = current.customUri,
+            roomName = roomName,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (assetPath != null) {
+                val bitmap = rememberAssetBitmap(assetPath)
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            } else if (current.customUri != null) {
+                AsyncImage(
+                    model = current.customUri,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
+                    contentScale = ContentScale.Crop,
                 )
             }
-        } else if (customUri != null) {
-            AsyncImage(
-                model = customUri,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
         }
     }
 }

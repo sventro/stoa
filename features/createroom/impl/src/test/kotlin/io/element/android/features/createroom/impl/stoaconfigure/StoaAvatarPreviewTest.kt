@@ -83,4 +83,37 @@ class StoaAvatarPreviewTest {
             ),
         ).isEqualTo(StoaEmojiCatalog.letterBubblePath(null, useThreeD = false))
     }
+
+    @Test
+    fun `the animation key is stable when only the room name changes so typing does not re-bounce`() {
+        // The key is the selection only — the room name drives the letter-bubble asset but is not
+        // part of the selection, so the default bubble updates in place while the name is typed.
+        val before = StoaAvatarPreviewSelection(null, useThreeD = false, customUri = null)
+        val after = StoaAvatarPreviewSelection(null, useThreeD = false, customUri = null)
+        assertThat(before).isEqualTo(after)
+    }
+
+    @Test
+    fun `the animation key changes when a different emoji is selected`() {
+        val flatSmile = StoaAvatarPreviewSelection("1f600", useThreeD = false, customUri = null)
+        val flatDino = StoaAvatarPreviewSelection("1f984", useThreeD = false, customUri = null)
+        assertThat(flatSmile).isNotEqualTo(flatDino)
+    }
+
+    @Test
+    fun `the animation key changes when the 3D style toggles`() {
+        val flat = StoaAvatarPreviewSelection("1f600", useThreeD = false, customUri = null)
+        val threeD = StoaAvatarPreviewSelection("1f600", useThreeD = true, customUri = null)
+        assertThat(flat).isNotEqualTo(threeD)
+    }
+
+    @Test
+    fun `the animation key changes between the letter bubble, an emoji and a custom image`() {
+        val letter = StoaAvatarPreviewSelection(null, useThreeD = false, customUri = null)
+        val emoji = StoaAvatarPreviewSelection("1f600", useThreeD = false, customUri = null)
+        val custom = StoaAvatarPreviewSelection(null, useThreeD = false, customUri = "content://gallery/photo")
+        assertThat(letter).isNotEqualTo(emoji)
+        assertThat(emoji).isNotEqualTo(custom)
+        assertThat(custom).isNotEqualTo(letter)
+    }
 }
