@@ -21,8 +21,8 @@ import org.robolectric.RuntimeEnvironment
 class StoaEmojiCatalogTest : RobolectricTest() {
 
     @Test
-    fun `catalog ships 108 emoji, each with a flat and 3d asset on disk`() {
-        assertThat(StoaEmojiCatalog.EMOJIS).hasSize(108)
+    fun `catalog ships 112 emoji, each with a flat and 3d asset on disk`() {
+        assertThat(StoaEmojiCatalog.EMOJIS).hasSize(112)
 
         val assets = RuntimeEnvironment.getApplication().assets
         val flatFiles = assets.list("emoji/flat")!!.toSet()
@@ -54,6 +54,35 @@ class StoaEmojiCatalogTest : RobolectricTest() {
         // And the union is exactly the flat list.
         assertThat(codepoints.toSet()).isEqualTo(StoaEmojiCatalog.EMOJIS.map { it.codepoint }.toSet())
     }
+
+    @Test
+    fun `animals total ten and live together in the nature category`() {
+        val nature = codepoints("NatureFood")
+        val animals = listOf("1f984", "1f438", "1f41f", "1f986", "1f415", "1f408", "1f419", "1f989", "1f427", "1f98b")
+        assertThat(nature).containsAtLeastElementsIn(animals)
+        assertThat(animals).hasSize(10)
+    }
+
+    @Test
+    fun `the three miscategorized icons are rehomed`() {
+        // couch -> Home (HomeTravel), christmas tree and jack-o'-lantern -> seasonal (Fun).
+        assertThat(codepoints("HomeTravel")).contains("1f6cb")
+        assertThat(codepoints("Fun")).containsAtLeast("1f384", "1f383")
+        assertThat(codepoints("NatureFood")).containsNoneOf("1f6cb", "1f384", "1f383")
+    }
+
+    @Test
+    fun `other miscategorizations are fixed`() {
+        // credit card -> Money, video game -> Fun, boxing glove -> Sports, classical building -> HomeTravel.
+        assertThat(codepoints("Money")).contains("1f4b3")
+        assertThat(codepoints("Fun")).contains("1f3ae")
+        assertThat(codepoints("Sports")).contains("1f94a")
+        assertThat(codepoints("HomeTravel")).contains("1f3db")
+        assertThat(codepoints("People")).doesNotContain("1f3db")
+    }
+
+    private fun codepoints(categoryName: String): List<String> =
+        StoaEmojiCatalog.CATEGORIES.first { it.name == categoryName }.emojis.map { it.codepoint }
 
     @Test
     fun `letter bubble resolves to an asset for A-Z and falls back to the empty bubble`() {

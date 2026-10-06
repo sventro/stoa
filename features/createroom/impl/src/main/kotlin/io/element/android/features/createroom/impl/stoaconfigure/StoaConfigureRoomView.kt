@@ -23,17 +23,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,40 +81,92 @@ fun StoaConfigureRoomView(
             )
         },
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .padding(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
                 .fillMaxWidth(),
         ) {
-            TextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                label = stringResource(CommonStrings.common_name),
-                value = state.name,
-                placeholder = stringResource(R.string.screen_createroom_name_placeholder),
-                singleLine = true,
-                onValueChange = { state.eventSink(StoaConfigureRoomEvent.NameChanged(it)) },
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            TextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                label = stringResource(R.string.screen_createroom_description_label),
-                value = state.description,
-                placeholder = stringResource(R.string.screen_createroom_description_placeholder),
-                maxLines = 3,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                onValueChange = { state.eventSink(StoaConfigureRoomEvent.DescriptionChanged(it)) },
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            AvatarPicker(
-                state = state,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            item(key = "name") {
+                TextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    label = stringResource(CommonStrings.common_name),
+                    value = state.name,
+                    placeholder = stringResource(R.string.screen_createroom_name_placeholder),
+                    singleLine = true,
+                    onValueChange = { state.eventSink(StoaConfigureRoomEvent.NameChanged(it)) },
+                )
+            }
+            item(key = "description") {
+                Spacer(modifier = Modifier.height(16.dp))
+                TextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    label = stringResource(R.string.screen_createroom_description_label),
+                    value = state.description,
+                    placeholder = stringResource(R.string.screen_createroom_description_placeholder),
+                    maxLines = 3,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    onValueChange = { state.eventSink(StoaConfigureRoomEvent.DescriptionChanged(it)) },
+                )
+            }
+            item(key = "avatar-header") {
+                Spacer(modifier = Modifier.height(16.dp))
+                ListSectionHeader(title = stringResource(R.string.screen_createroom_avatar_section_title))
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    VariantToggle(
+                        label = stringResource(R.string.screen_createroom_flat),
+                        selected = !state.useThreeD,
+                        onClick = { state.eventSink(StoaConfigureRoomEvent.ToggleThreeD) },
+                    )
+                    VariantToggle(
+                        label = stringResource(R.string.screen_createroom_3d),
+                        selected = state.useThreeD,
+                        onClick = { state.eventSink(StoaConfigureRoomEvent.ToggleThreeD) },
+                    )
+                    VariantToggle(
+                        label = stringResource(R.string.screen_createroom_custom_image),
+                        selected = state.avatar is StoaAvatarSelection.Custom,
+                        onClick = { state.eventSink(StoaConfigureRoomEvent.ChoosePhoto) },
+                    )
+                }
+            }
+            stickyHeader(key = "default-header") {
+                ListSectionHeader(
+                    title = stringResource(R.string.screen_createroom_category_default),
+                    hasDivider = false,
+                )
+            }
+            item(key = "default-cell") {
+                LetterBubbleCell(
+                    useThreeD = state.useThreeD,
+                    roomName = state.name,
+                    isSelected = state.avatar is StoaAvatarSelection.None,
+                    onClick = { state.eventSink(StoaConfigureRoomEvent.LetterBubbleSelected) },
+                )
+            }
+            StoaEmojiCatalog.CATEGORIES.forEach { category ->
+                stickyHeader(key = "header-${category.name}") {
+                    ListSectionHeader(
+                        title = stringResource(categoryTitle(category.name)),
+                        hasDivider = false,
+                    )
+                }
+                item(key = "grid-${category.name}") {
+                    StoaEmojiGrid(
+                        useThreeD = state.useThreeD,
+                        emojis = category.emojis,
+                        selectedCodepoint = (state.avatar as? StoaAvatarSelection.Emoji)?.codepoint,
+                        onEmojiSelected = { state.eventSink(StoaConfigureRoomEvent.EmojiSelected(it)) },
+                    )
+                }
+            }
         }
     }
 
@@ -135,55 +182,6 @@ fun StoaConfigureRoomView(
         onRetry = { state.eventSink(StoaConfigureRoomEvent.CreateRoom) },
         onErrorDismiss = { state.eventSink(StoaConfigureRoomEvent.CancelCreateRoom) },
     )
-}
-
-@Composable
-private fun AvatarPicker(
-    state: StoaConfigureRoomState,
-    modifier: Modifier = Modifier,
-) {
-    var selectedCategory by rememberSaveable { mutableStateOf(StoaEmojiCatalog.CATEGORIES.first().name) }
-    Column(modifier = modifier) {
-        ListSectionHeader(title = stringResource(R.string.screen_createroom_avatar_section_title))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VariantToggle(
-                label = stringResource(R.string.screen_createroom_flat),
-                selected = !state.useThreeD,
-                onClick = { state.eventSink(StoaConfigureRoomEvent.ToggleThreeD) },
-            )
-            VariantToggle(
-                label = stringResource(R.string.screen_createroom_3d),
-                selected = state.useThreeD,
-                onClick = { state.eventSink(StoaConfigureRoomEvent.ToggleThreeD) },
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(StoaEmojiCatalog.CATEGORIES.size) { index ->
-                val category = StoaEmojiCatalog.CATEGORIES[index]
-                VariantToggle(
-                    label = stringResource(categoryTitle(category.name)),
-                    selected = category.name == selectedCategory,
-                    onClick = { selectedCategory = category.name },
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        StoaEmojiGrid(
-            useThreeD = state.useThreeD,
-            roomName = state.name,
-            emojis = StoaEmojiCatalog.CATEGORIES.first { it.name == selectedCategory }.emojis,
-            selectedCodepoint = (state.avatar as? StoaAvatarSelection.Emoji)?.codepoint,
-            isLetterBubbleSelected = state.avatar is StoaAvatarSelection.None,
-            onEmojiSelected = { state.eventSink(StoaConfigureRoomEvent.EmojiSelected(it)) },
-            onLetterBubbleSelected = { state.eventSink(StoaConfigureRoomEvent.LetterBubbleSelected) },
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        TextButton(
-            text = stringResource(R.string.screen_createroom_choose_photo),
-            onClick = { state.eventSink(StoaConfigureRoomEvent.ChoosePhoto) },
-        )
-    }
 }
 
 @StringRes
@@ -223,38 +221,47 @@ private fun VariantToggle(
 }
 
 @Composable
-private fun StoaEmojiGrid(
+private fun LetterBubbleCell(
     useThreeD: Boolean,
     roomName: String,
-    emojis: List<StoaEmoji>,
-    selectedCodepoint: String?,
-    isLetterBubbleSelected: Boolean,
-    onEmojiSelected: (String) -> Unit,
-    onLetterBubbleSelected: () -> Unit,
+    isSelected: Boolean,
+    onClick: () -> Unit,
 ) {
     val letter = StoaEmojiCatalog.defaultLetter(roomName)
-    // The letter bubble is the first grid item, before all emojis (matches Telegram). `null`
-    // is the sentinel for it, so it shares the row-chunking layout with the emoji.
-    val items: List<String?> = listOf(null) + emojis.map { it.codepoint }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(8).forEach { row ->
+    Row(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        StoaAssetCell(
+            assetPath = StoaEmojiCatalog.letterBubblePath(letter, useThreeD),
+            selected = isSelected,
+            onClick = onClick,
+            modifier = Modifier.weight(1f),
+        )
+        repeat(7) { Spacer(modifier = Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun StoaEmojiGrid(
+    useThreeD: Boolean,
+    emojis: List<StoaEmoji>,
+    selectedCodepoint: String?,
+    onEmojiSelected: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        emojis.map { it.codepoint }.chunked(8).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { codepoint ->
-                    if (codepoint == null) {
-                        StoaAssetCell(
-                            assetPath = StoaEmojiCatalog.letterBubblePath(letter, useThreeD),
-                            selected = isLetterBubbleSelected,
-                            onClick = onLetterBubbleSelected,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        StoaAssetCell(
-                            assetPath = StoaEmojiCatalog.assetPath(codepoint, useThreeD),
-                            selected = codepoint == selectedCodepoint,
-                            onClick = { onEmojiSelected(codepoint) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    StoaAssetCell(
+                        assetPath = StoaEmojiCatalog.assetPath(codepoint, useThreeD),
+                        selected = codepoint == selectedCodepoint,
+                        onClick = { onEmojiSelected(codepoint) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 // Pad the last row so cells keep a consistent size.
                 repeat(8 - row.size) {

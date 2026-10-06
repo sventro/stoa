@@ -14,7 +14,8 @@
     <string name="screen_createroom_avatar_section_title">"Avatar"</string>
     <string name="screen_createroom_flat">"Flat"</string>
     <string name="screen_createroom_3d">"3D"</string>
-    <string name="screen_createroom_choose_photo">"Choose photo"</string>
+    <string name="screen_createroom_custom_image">"Custom image"</string>
+    <string name="screen_createroom_category_default">"Default"</string>
     <string name="screen_createroom_category_symbols">"Symbols"</string>
     <string name="screen_createroom_category_work">"Work"</string>
     <string name="screen_createroom_category_money">"Money"</string>

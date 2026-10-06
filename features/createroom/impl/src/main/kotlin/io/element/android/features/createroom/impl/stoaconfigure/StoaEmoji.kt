@@ -46,39 +46,39 @@ object StoaEmojiCatalog {
             "Work",
             emoji(
                 "1f4dc", "1f4dd", "1f4da", "1f4c5", "1f4c1", "1f50d", "1f4e3", "1f5a8",
-                "1f4bb", "1f4f1", "1f4bc", "1f4b3", "1f9ee", "1f3ae",
+                "1f4bb", "1f4f1", "1f4bc", "1f9ee",
             ),
         ),
-        StoaEmojiCategory("Money", emoji("1f48e", "1f4b0", "1f4b8", "1fa99", "1f4b5", "1f4b4")),
+        StoaEmojiCategory("Money", emoji("1f48e", "1f4b0", "1f4b8", "1fa99", "1f4b5", "1f4b4", "1f4b3")),
         StoaEmojiCategory(
             "HomeTravel",
             emoji(
                 "1f3e0", "1f697", "2708", "1f68b", "1f6f3", "1f3d4", "1f3dd", "1f3d6",
-                "26c5", "1f6cd", "1f45b", "1f6d2",
+                "26c5", "1f6cd", "1f45b", "1f6d2", "1f6cb", "1f3db",
             ),
         ),
         StoaEmojiCategory(
             "Fun",
             emoji(
                 "1f389", "1f3c6", "1f3c1", "1f3ac", "1f3b5", "1f3b6", "1f399", "1f483",
-                "1f451", "1f94a", "1f39f", "1f3f4", "1f381", "1f393", "1f3a8", "1f3ad",
-                "1f3a9", "1f52e", "1f378", "1f382", "1f4fa", "1f916",
+                "1f451", "1f39f", "1f3f4", "1f381", "1f393", "1f3a8", "1f3ad",
+                "1f3a9", "1f52e", "1f378", "1f382", "1f4fa", "1f916", "1f3ae",
+                "1f384", "1f383",
             ),
         ),
-        StoaEmojiCategory("Sports", emoji("26bd", "1f3c0", "1fa96", "1f3c5")),
+        StoaEmojiCategory("Sports", emoji("26bd", "1f3c0", "1fa96", "1f3c5", "1f94a")),
         StoaEmojiCategory(
             "People",
             emoji(
                 "1f600", "1f444", "1f484", "1f460", "1f485", "1f9d8", "1f465", "1f46e",
                 "1fa7a", "1f48a", "1f489", "1f9a0", "1f9e0", "1f921", "1f52d", "1f52c",
-                "1f3db",
             ),
         ),
         StoaEmojiCategory(
             "NatureFood",
             emoji(
-                "1f984", "1f438", "1f41f", "1f986", "1f415", "1f408", "1f353", "1f354",
-                "1f355", "1f37d", "2615", "1f375", "1f9cb", "1f6cb", "1f384", "1f383",
+                "1f984", "1f438", "1f41f", "1f986", "1f415", "1f408", "1f419", "1f989",
+                "1f427", "1f98b", "1f353", "1f354", "1f355", "1f37d", "2615", "1f375", "1f9cb",
             ),
         ),
     )
