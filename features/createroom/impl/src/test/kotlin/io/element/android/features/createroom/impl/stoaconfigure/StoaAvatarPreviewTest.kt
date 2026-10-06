@@ -7,6 +7,7 @@
 
 package io.element.android.features.createroom.impl.stoaconfigure
 
+import androidx.compose.animation.core.Spring
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -115,5 +116,21 @@ class StoaAvatarPreviewTest {
         assertThat(letter).isNotEqualTo(emoji)
         assertThat(emoji).isNotEqualTo(custom)
         assertThat(custom).isNotEqualTo(letter)
+    }
+
+    @Test
+    fun `the preview animation is the exaggerated fade-out and bounce-in the owner asked for`() {
+        // Fade-out slower: 300-400ms (up from the original ~150ms).
+        assertThat(StoaAvatarPreviewAnimation.FadeOutMillis).isAtLeast(300)
+        assertThat(StoaAvatarPreviewAnimation.FadeOutMillis).isAtMost(400)
+        // Incoming icon travels further: it starts below half scale before springing past 1.0.
+        assertThat(StoaAvatarPreviewAnimation.InitialScale).isAtLeast(0.4f)
+        assertThat(StoaAvatarPreviewAnimation.InitialScale).isAtMost(0.5f)
+        // Total entrance 350-450ms.
+        assertThat(StoaAvatarPreviewAnimation.FadeInMillis).isAtLeast(350)
+        assertThat(StoaAvatarPreviewAnimation.FadeInMillis).isAtMost(450)
+        // Bigger overshoot: damping ratio below MediumBouncy and a lower stiffness than before.
+        assertThat(StoaAvatarPreviewAnimation.SpringDampingRatio).isLessThan(Spring.DampingRatioMediumBouncy)
+        assertThat(StoaAvatarPreviewAnimation.SpringStiffness).isLessThan(Spring.StiffnessMediumLow)
     }
 }

@@ -116,14 +116,43 @@ data class StoaAvatarPreviewSelection(
 )
 
 /**
+ * The test tag on the bounded emoji-grid scrollable, so layout tests can assert the grid scrolls
+ * independently of the pinned name / selector row above it.
+ */
+const val StoaAvatarGridTestTag = "stoa-avatar-grid"
+
+/**
+ * The exaggerated fade-out + bounce-in timing for [StoaAvatarPreview] selection changes, tuned per
+ * the owner's request for a slower fade and a bigger, more visible spring. Named constants so the
+ * unit test can pin the exact spec values.
+ */
+object StoaAvatarPreviewAnimation {
+    /** Fade-out of the outgoing icon (slower than the original ~150ms). */
+    const val FadeOutMillis = 350
+
+    /** Fade-in of the incoming icon — the visible entrance window. */
+    const val FadeInMillis = 400
+
+    /** The incoming icon starts below half scale so the spring's travel is obvious. */
+    const val InitialScale = 0.45f
+
+    /** Below [Spring.DampingRatioMediumBouncy] for a bigger overshoot. */
+    val SpringDampingRatio: Float = Spring.DampingRatioHighBouncy
+
+    /** Lower than [Spring.StiffnessMediumLow] so the bounce is slower and more visible. */
+    val SpringStiffness: Float = Spring.StiffnessLow
+}
+
+/**
  * The Telegram-like icon preview shown left of the name field at the top of the configure and
  * edit screens: the selected emoji (flat/3D), the custom gallery image, or the room name's
  * letter-bubble default when nothing is picked. Display-only — the picker is always visible
  * inline below, so this is not an entry point.
  *
- * Selection changes animate: the outgoing icon fades out (~150ms) and the incoming icon springs
- * in with a slight overshoot (~250ms). The animation keys on [StoaAvatarPreviewSelection], so a
- * live name edit updates the letter-bubble in place without re-animating.
+ * Selection changes animate with an exaggerated fade-out + bounce-in (see [StoaAvatarPreviewAnimation]):
+ * the outgoing icon fades out slowly and the incoming icon springs in from below half scale with a
+ * big overshoot. The animation keys on [StoaAvatarPreviewSelection], so a live name edit updates
+ * the letter-bubble in place without re-animating.
  */
 @Composable
 fun StoaAvatarPreview(
@@ -142,15 +171,15 @@ fun StoaAvatarPreview(
         targetState = selection,
         contentKey = { it },
         transitionSpec = {
-            // Fade the old icon out, then spring the new one in with a visible overshoot.
+            // Fade the old icon out slowly, then spring the new one in with a big overshoot.
             (scaleIn(
-                initialScale = 0.6f,
+                initialScale = StoaAvatarPreviewAnimation.InitialScale,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
+                    dampingRatio = StoaAvatarPreviewAnimation.SpringDampingRatio,
+                    stiffness = StoaAvatarPreviewAnimation.SpringStiffness,
                 ),
-            ) + fadeIn(animationSpec = tween(durationMillis = 250)))
-                .togetherWith(fadeOut(animationSpec = tween(durationMillis = 150)))
+            ) + fadeIn(animationSpec = tween(durationMillis = StoaAvatarPreviewAnimation.FadeInMillis)))
+                .togetherWith(fadeOut(animationSpec = tween(durationMillis = StoaAvatarPreviewAnimation.FadeOutMillis)))
         },
         modifier = modifier.size(48.dp),
         label = "avatar preview",
