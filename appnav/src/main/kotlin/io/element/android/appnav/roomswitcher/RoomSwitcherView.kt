@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +57,7 @@ import io.element.android.libraries.designsystem.theme.unreadIndicator
 import io.element.android.libraries.designsystem.utils.hasCompactWidthWindowSize
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
+import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
 
 /** Width of the collapsed, avatar-only rail shown on compact-width windows (phones). */
@@ -255,6 +257,7 @@ private fun RailAvatar(
                         }
                     ),
             )
+            RoomStateIndicators(room = room)
             if (room.hasNewContent) {
                 UnreadIndicatorAtom(
                     modifier = Modifier
@@ -301,6 +304,36 @@ internal fun railUnreadCount(room: RoomListRoomSummary): Long? {
         room.numberOfUnreadMessages > 0 -> 0
         room.isMarkedUnread -> 0
         else -> null
+    }
+}
+
+/**
+ * The pin/mute status marks overlaid on a rail tile's avatar: a small pin glyph in the top-left
+ * corner when the room is favourited, and a bell-off glyph in the bottom-left corner when muted.
+ * Both are decorative status indicators — not interactive — shown only when the state is on, in the
+ * secondary icon colour.
+ */
+@Composable
+private fun BoxScope.RoomStateIndicators(room: RoomListRoomSummary) {
+    if (room.isFavorite) {
+        Icon(
+            imageVector = CompoundIcons.PinSolid(),
+            contentDescription = stringResource(CommonStrings.common_favourited),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .size(12.dp),
+            tint = ElementTheme.colors.iconSecondary,
+        )
+    }
+    if (room.userDefinedNotificationMode == RoomNotificationMode.MUTE) {
+        Icon(
+            imageVector = CompoundIcons.NotificationsOff(),
+            contentDescription = stringResource(CommonStrings.a11y_notifications_muted),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .size(12.dp),
+            tint = ElementTheme.colors.iconSecondary,
+        )
     }
 }
 
@@ -430,13 +463,16 @@ private fun SidebarRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(
-            avatarData = room.avatarData,
-            avatarType = AvatarType.Room(
-                heroes = room.heroes,
-                isTombstoned = room.isTombstoned,
-            ),
-        )
+        Box {
+            Avatar(
+                avatarData = room.avatarData,
+                avatarType = AvatarType.Room(
+                    heroes = room.heroes,
+                    isTombstoned = room.isTombstoned,
+                ),
+            )
+            RoomStateIndicators(room = room)
+        }
         Text(
             text = room.name ?: room.roomId.value,
             style = ElementTheme.typography.fontBodyMdMedium,

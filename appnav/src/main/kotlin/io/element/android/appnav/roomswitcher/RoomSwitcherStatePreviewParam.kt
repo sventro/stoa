@@ -38,6 +38,14 @@ class RoomSwitcherStatePreviewParam : PreviewParameterProvider<RoomSwitcherState
                 rooms = listOf(aRailRoom(roomId = "!quiet:home.arpa", name = "Quiet", muted = true, unread = 2)),
                 currentRoomId = "!quiet:home.arpa",
             ),
+            // Favourited room shows the pin indicator, muted the bell-off indicator; both at once.
+            aRoomSwitcherState(
+                rooms = listOf(
+                    aRailRoom(roomId = "!garden:home.arpa", name = "Garden", favorite = true),
+                    aRailRoom(roomId = "!quiet:home.arpa", name = "Quiet", muted = true, favorite = true),
+                ),
+                currentRoomId = "!garden:home.arpa",
+            ),
         )
 }
 
@@ -55,6 +63,7 @@ internal fun aRailRoom(
     unread: Long = 0,
     highlighted: Boolean = false,
     muted: Boolean = false,
+    favorite: Boolean = false,
 ) = RoomListRoomSummary(
     id = roomId,
     displayType = RoomSummaryDisplayType.ROOM,
@@ -75,7 +84,7 @@ internal fun aRailRoom(
     isDirect = true,
     isDm = true,
     joinedMembersCount = 2,
-    isFavorite = false,
+    isFavorite = favorite,
     inviteSender = null,
     isTombstoned = false,
     heroes = listOf(AvatarData(id = "@deckard:home.arpa", name = "Deckard", size = AvatarSize.RoomListItem)).toImmutableList(),

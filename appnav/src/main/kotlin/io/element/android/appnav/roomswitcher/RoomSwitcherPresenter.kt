@@ -79,8 +79,12 @@ internal fun clusterRooms(
                 room.joinedMembersCount == 2L &&
                 (anchorHeroes.isEmpty() || room.heroes.map { it.id }.toSet() == anchorHeroes)
         }
-        // Most recent activity first, matching the room list's ordering; the current room follows
-        // its own activity rather than being pinned. Rooms without a latest event sort last.
-        .sortedByDescending { it.latestEventTimestamp ?: Long.MIN_VALUE }
+        // Favourited (pinned) rooms cluster at the top, each keeping its own recency order;
+        // unpinned rooms follow below in recency order. The "+" new-room tile is a separate
+        // list item before these, so it stays at position 0. Rooms without a latest event sort last.
+        .sortedWith(
+            compareByDescending<RoomListRoomSummary> { it.isFavorite }
+                .thenByDescending { it.latestEventTimestamp ?: Long.MIN_VALUE }
+        )
         .toImmutableList()
 }

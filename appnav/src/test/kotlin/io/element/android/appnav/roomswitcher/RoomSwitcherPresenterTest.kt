@@ -87,6 +87,27 @@ class RoomSwitcherPresenterTest {
     }
 
     @Test
+    fun `present - favourited rooms sort first, then by recency`() = runTest {
+        // Pinned (favourite-tagged) rooms cluster at the top of the rail, keeping their own
+        // recency order; unpinned rooms follow below in recency order regardless of activity.
+        val favOld = aRoomSummary(roomId = "!favOld:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 100L, isFavorite = true)
+        val favNew = aRoomSummary(roomId = "!favNew:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 900L, isFavorite = true)
+        val hotUnpinned = aRoomSummary(roomId = "!hot:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 5000L, isFavorite = false)
+        val plain = aRoomSummary(roomId = "!plain:home.arpa", isDm = true, joinedMembersCount = 2, latestEventTimestamp = 500L, isFavorite = false)
+        val presenter = RoomSwitcherPresenter(
+            roomSummariesProvider = fakeRoomSummariesProvider(hotUnpinned, favOld, plain, favNew),
+            currentRoomIdFlow = MutableStateFlow(RoomId("!favOld:home.arpa")),
+        )
+        presenter.test {
+            awaitLastSequentialItem().let { state ->
+                assertThat(state.rooms.map { it.roomId.value })
+                    .containsExactly("!favNew:home.arpa", "!favOld:home.arpa", "!hot:home.arpa", "!plain:home.arpa")
+                    .inOrder()
+            }
+        }
+    }
+
+    @Test
     fun `present - empty cluster when the current room is not a two-member DM`() = runTest {
         val deckard = "@deckard:home.arpa"
         val bigRoom = aRoomSummary(roomId = "!big:home.arpa", heroes = listOf(deckard), isDm = false, joinedMembersCount = 10)
@@ -128,6 +149,7 @@ private fun aRoomSummary(
     isDm: Boolean = false,
     joinedMembersCount: Long = 1,
     latestEventTimestamp: Long? = null,
+    isFavorite: Boolean = false,
 ) = RoomListRoomSummary(
     id = roomId,
     displayType = RoomSummaryDisplayType.ROOM,
@@ -148,7 +170,7 @@ private fun aRoomSummary(
     isDirect = false,
     isDm = isDm,
     joinedMembersCount = joinedMembersCount,
-    isFavorite = false,
+    isFavorite = isFavorite,
     inviteSender = null,
     isTombstoned = false,
     heroes = heroes.map { AvatarData(id = it, name = it, size = AvatarSize.RoomListItem) }.toImmutableList(),
