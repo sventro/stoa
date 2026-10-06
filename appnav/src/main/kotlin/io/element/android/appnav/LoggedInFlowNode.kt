@@ -973,28 +973,32 @@ class LoggedInFlowNode(
                             }
                             // The long-press hold-menu: Pin / Edit / Mute / Delete (or Leave).
                             contextMenu?.let { menu ->
+                                // Resolve the menu's room against the live rail summaries so both
+                                // the labels and the toggle actions read the room's CURRENT state
+                                // (pin/mute mutate the room), never the open-time snapshot.
+                                val liveMenu = menu.withLiveRoom(railState.rooms)
                                 RoomSwitcherContextMenu(
-                                    state = menu,
+                                    state = liveMenu,
                                     onDismiss = { contextMenu = null },
                                     onPinClick = {
                                         lifecycleScope.launch {
-                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, menu.room.roomId)
+                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, liveMenu.room.roomId)
                                             joinedRoom?.let {
-                                                toggleStoaRoomFavorite(room = it, currentlyFavorite = menu.isPinned)
+                                                toggleStoaRoomFavorite(room = it, currentlyFavorite = liveMenu.isPinned)
                                             }
                                         }
                                     },
                                     onEditClick = {
                                         contextMenu = null
-                                        backstack.push(NavTarget.StoaRoomEdit(menu.room.roomId))
+                                        backstack.push(NavTarget.StoaRoomEdit(liveMenu.room.roomId))
                                     },
                                     onMuteClick = {
                                         lifecycleScope.launch {
-                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, menu.room.roomId)
+                                            val joinedRoom = railRoomsPool.get(matrixClient.sessionId, liveMenu.room.roomId)
                                             joinedRoom?.let {
                                                 toggleStoaRoomMute(
                                                     room = it,
-                                                    currentlyMuted = menu.isMuted,
+                                                    currentlyMuted = liveMenu.isMuted,
                                                     notificationSettingsService = matrixClient.notificationSettingsService,
                                                 )
                                             }
@@ -1002,7 +1006,7 @@ class LoggedInFlowNode(
                                     },
                                     onDeleteClick = {
                                         contextMenu = null
-                                        deleteConfirm = menu
+                                        deleteConfirm = liveMenu
                                     },
                                 )
                             }

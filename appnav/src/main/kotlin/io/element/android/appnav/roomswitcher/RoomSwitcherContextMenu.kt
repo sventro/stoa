@@ -33,6 +33,10 @@ import io.element.android.libraries.ui.strings.CommonStrings
  * Mute, and Delete (or Leave when the user cannot kick). The state carries the room summary (which
  * already exposes the favourite and mute flags) plus the two permission bits resolved from the
  * room's power levels before the menu opens.
+ *
+ * The [room] field is the summary captured at open time. Because Pin and Mute mutate the room, the
+ * menu must not render or toggle off that stale snapshot — it must resolve the room's *live*
+ * summary from the rail's source each time it composes. See [withLiveRoom].
  */
 data class RoomSwitcherContextMenuState(
     val room: RoomListRoomSummary,
@@ -41,6 +45,15 @@ data class RoomSwitcherContextMenuState(
 ) {
     val isPinned: Boolean get() = room.isFavorite
     val isMuted: Boolean get() = room.userDefinedNotificationMode == RoomNotificationMode.MUTE
+
+    /**
+     * Returns this state with [room] replaced by the matching live summary from [liveRooms], so
+     * the menu's Pin/Mute labels and its toggle actions read the room's current state instead of
+     * the open-time snapshot. When no matching live summary is found (the room dropped out of the
+     * cluster), the snapshot is kept so the menu still renders.
+     */
+    fun withLiveRoom(liveRooms: List<RoomListRoomSummary>): RoomSwitcherContextMenuState =
+        copy(room = liveRooms.firstOrNull { it.roomId == room.roomId } ?: room)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
