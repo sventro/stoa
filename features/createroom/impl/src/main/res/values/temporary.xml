@@ -9,6 +9,7 @@
 <resources>
     <string name="screen_createroom_title">"New room"</string>
     <string name="screen_createroom_name_placeholder">"Add name…"</string>
+    <string name="screen_createroom_name_and_icon_label">"Select room name and icon"</string>
     <string name="screen_createroom_description_label">"Description"</string>
     <string name="screen_createroom_description_placeholder">"Add description…"</string>
     <string name="screen_createroom_avatar_section_title">"Avatar"</string>

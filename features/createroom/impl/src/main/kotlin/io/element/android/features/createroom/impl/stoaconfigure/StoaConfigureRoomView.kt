@@ -7,6 +7,8 @@
 
 package io.element.android.features.createroom.impl.stoaconfigure
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -64,16 +67,33 @@ fun StoaConfigureRoomView(
                 .fillMaxWidth(),
         ) {
             item(key = "name") {
-                TextField(
+                val (emojiCodepoint, emojiUseThreeD, customUri) = when (val avatar = state.avatar) {
+                    is StoaAvatarSelection.Emoji -> Triple(avatar.codepoint, avatar.useThreeD, null)
+                    is StoaAvatarSelection.Custom -> Triple(null, false, avatar.uri)
+                    StoaAvatarSelection.None -> Triple(null, false, null)
+                }
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    label = stringResource(CommonStrings.common_name),
-                    value = state.name,
-                    placeholder = stringResource(R.string.screen_createroom_name_placeholder),
-                    singleLine = true,
-                    onValueChange = { state.eventSink(StoaConfigureRoomEvent.NameChanged(it)) },
-                )
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StoaAvatarPreview(
+                        emojiCodepoint = emojiCodepoint,
+                        emojiUseThreeD = emojiUseThreeD,
+                        customUri = customUri,
+                        roomName = state.name,
+                    )
+                    TextField(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.screen_createroom_name_and_icon_label),
+                        value = state.name,
+                        placeholder = stringResource(R.string.screen_createroom_name_placeholder),
+                        singleLine = true,
+                        onValueChange = { state.eventSink(StoaConfigureRoomEvent.NameChanged(it)) },
+                    )
+                }
             }
             item(key = "description") {
                 Spacer(modifier = Modifier.height(16.dp))

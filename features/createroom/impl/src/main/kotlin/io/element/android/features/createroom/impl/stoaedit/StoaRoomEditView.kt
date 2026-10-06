@@ -7,6 +7,8 @@
 
 package io.element.android.features.createroom.impl.stoaedit
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.features.createroom.impl.R
+import io.element.android.features.createroom.impl.stoaconfigure.StoaAvatarPreview
 import io.element.android.features.createroom.impl.stoaconfigure.StoaStyleSelector
 import io.element.android.features.createroom.impl.stoaconfigure.stoaAvatarSections
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
@@ -65,16 +69,34 @@ fun StoaRoomEditView(
                 .fillMaxWidth(),
         ) {
             item(key = "name") {
-                TextField(
+                val (emojiCodepoint, emojiUseThreeD, customUri) = when (val avatar = state.avatar) {
+                    is StoaRoomEditAvatar.Emoji -> Triple(avatar.codepoint, avatar.useThreeD, null)
+                    is StoaRoomEditAvatar.Custom -> Triple(null, false, avatar.uri)
+                    // Letter and Keep both render the room name's letter-bubble default.
+                    StoaRoomEditAvatar.Letter, StoaRoomEditAvatar.Keep -> Triple(null, false, null)
+                }
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    label = stringResource(CommonStrings.common_name),
-                    value = state.name,
-                    placeholder = stringResource(R.string.screen_createroom_name_placeholder),
-                    singleLine = true,
-                    onValueChange = { state.eventSink(StoaRoomEditEvent.NameChanged(it)) },
-                )
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StoaAvatarPreview(
+                        emojiCodepoint = emojiCodepoint,
+                        emojiUseThreeD = emojiUseThreeD,
+                        customUri = customUri,
+                        roomName = state.name,
+                    )
+                    TextField(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.screen_createroom_name_and_icon_label),
+                        value = state.name,
+                        placeholder = stringResource(R.string.screen_createroom_name_placeholder),
+                        singleLine = true,
+                        onValueChange = { state.eventSink(StoaRoomEditEvent.NameChanged(it)) },
+                    )
+                }
             }
             item(key = "description") {
                 Spacer(modifier = Modifier.height(16.dp))

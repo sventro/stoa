@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.createroom.impl.R
 import io.element.android.libraries.designsystem.theme.components.ListSectionHeader
@@ -73,6 +76,85 @@ fun StoaStyleSelector(
             onClick = onCustom,
         )
     }
+}
+
+/**
+ * Resolves the asset path the icon preview renders for a Stoa avatar selection:
+ * the picked emoji's PNG (flat or 3D), or — when no emoji/custom image is picked — the
+ * letter-bubble default derived from the room name's first letter. Returns null for a custom
+ * gallery image, which the preview renders with Coil instead of a bundled asset.
+ */
+fun stoaAvatarPreviewAssetPath(
+    emojiCodepoint: String?,
+    emojiUseThreeD: Boolean,
+    customUri: String?,
+    roomName: String,
+): String? = when {
+    customUri != null -> null
+    emojiCodepoint != null -> StoaEmojiCatalog.assetPath(emojiCodepoint, emojiUseThreeD)
+    else -> StoaEmojiCatalog.letterBubblePath(StoaEmojiCatalog.defaultLetter(roomName), useThreeD = false)
+}
+
+/**
+ * The Telegram-like icon preview shown left of the name field at the top of the configure and
+ * edit screens: the selected emoji (flat/3D), the custom gallery image, or the room name's
+ * letter-bubble default when nothing is picked. Display-only — the picker is always visible
+ * inline below, so this is not an entry point.
+ */
+@Composable
+fun StoaAvatarPreview(
+    emojiCodepoint: String?,
+    emojiUseThreeD: Boolean,
+    customUri: String?,
+    roomName: String,
+    modifier: Modifier = Modifier,
+) {
+    val assetPath = stoaAvatarPreviewAssetPath(
+        emojiCodepoint = emojiCodepoint,
+        emojiUseThreeD = emojiUseThreeD,
+        customUri = customUri,
+        roomName = roomName,
+    )
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (assetPath != null) {
+            val bitmap = rememberAssetBitmap(assetPath)
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        } else if (customUri != null) {
+            AsyncImage(
+                model = customUri,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberAssetBitmap(assetPath: String): ImageBitmap? {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, assetPath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open(assetPath).use { stream ->
+                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    return bitmap
 }
 
 /**
@@ -215,16 +297,7 @@ private fun StoaAssetCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, assetPath) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.assets.open(assetPath).use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                }
-            }.getOrNull()
-        }
-    }
+    val bitmap = rememberAssetBitmap(assetPath)
     val borderColor = if (selected) ElementTheme.colors.borderInteractivePrimary else ElementTheme.colors.borderInteractiveSecondary
     Box(
         modifier = modifier
@@ -237,7 +310,7 @@ private fun StoaAssetCell(
     ) {
         if (bitmap != null) {
             Image(
-                bitmap = bitmap!!,
+                bitmap = bitmap,
                 contentDescription = null,
                 modifier = Modifier.fillMaxWidth(),
                 contentScale = ContentScale.Fit,
