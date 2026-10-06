@@ -5,6 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package io.element.android.libraries.slashcommands.impl
 
 import com.google.common.truth.Truth.assertThat
@@ -25,6 +27,8 @@ import io.element.android.libraries.slashcommands.impl.rainbow.RainbowGenerator
 import io.element.android.services.toolbox.api.strings.StringProvider
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.lambda.lambdaRecorder
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -159,7 +163,54 @@ class DefaultSlashCommandServiceTest {
         leaveRoomLambda.assertions().isCalledOnce()
     }
 
-    private fun createDefaultSlashCommandService(
+    @Test
+    fun `getSuggestions merges the Hermes catalog after the upstream commands`() = runTest {
+        val sut = createDefaultSlashCommandService()
+        // Full catalog (text="") contains both the upstream /me and the Hermes /status.
+        val all = sut.getSuggestions("", isInThread = false)
+        val commands = all.map { it.command }
+        assertThat(commands).contains("/me") // upstream, still mixed in (ruling 4)
+        assertThat(commands).contains("/status") // Hermes catalog entry
+        // /topic is NOT asserted absent here: it is the upstream client Command.TOPIC (ruling 4 —
+        // local commands stay mixed in). The catalog's own /topic omission is proven by the
+        // HermesCommandCatalogTest no-collision assertion.
+    }
+
+    @Test
+    fun `getSuggestions prefix-filters the Hermes catalog`() = runTest {
+        val sut = createDefaultSlashCommandService()
+        val filtered = sut.getSuggestions("st", isInThread = false).map { it.command }
+        assertThat(filtered).contains("/status")
+        assertThat(filtered).contains("/steer")
+        assertThat(filtered).contains("/stop")
+        assertThat(filtered).doesNotContain("/model")
+    }
+
+    @Test
+    fun `getSuggestions sorts by frequency desc then alphabetically`() = runTest {
+        val store = createCommandUsageStore()
+        store.recordUsage("/status")
+        store.recordUsage("/status")
+        store.recordUsage("/model")
+        val sut = createDefaultSlashCommandService(commandUsageStore = store)
+        val all = sut.getSuggestions("", isInThread = false).map { it.command }
+        val statusIndex = all.indexOf("/status")
+        val modelIndex = all.indexOf("/model")
+        assertThat(statusIndex).isAtLeast(0)
+        assertThat(modelIndex).isAtLeast(0)
+        assertThat(statusIndex).isLessThan(modelIndex)
+    }
+
+    @Test
+    fun `getSuggestions returns the full catalog for an empty text`() = runTest {
+        val sut = createDefaultSlashCommandService()
+        val all = sut.getSuggestions("", isInThread = false).map { it.command }
+        for (entry in HermesCommandCatalog.entries) {
+            assertThat(all).contains(entry.command)
+        }
+    }
+
+    private fun TestScope.createDefaultSlashCommandService(
         isFeatureEnabled: Boolean = true,
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(
             initialState = mapOf(
@@ -177,6 +228,7 @@ class DefaultSlashCommandServiceTest {
             stringProvider = stringProvider,
         ),
         capabilitiesProvider: FakeHomeserverCapabilitiesProvider = FakeHomeserverCapabilitiesProvider(),
+        commandUsageStore: CommandUsageStore = createCommandUsageStore(),
     ) = DefaultSlashCommandService(
         commandParser = commandParser,
         commandExecutor = commandExecutor,
@@ -184,5 +236,11 @@ class DefaultSlashCommandServiceTest {
         appPreferencesStore = appPreferencesStore,
         featureFlagService = featureFlagService,
         capabilitiesProvider = capabilitiesProvider,
+        commandUsageStore = commandUsageStore,
+    )
+
+    private fun TestScope.createCommandUsageStore(): CommandUsageStore = CommandUsageStore(
+        preferenceDataStoreFactory = InMemoryPreferenceDataStoreFactory(),
+        appCoroutineScope = this,
     )
 }

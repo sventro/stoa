@@ -33,8 +33,24 @@ class CommandParserTest {
 
     @Test
     fun parseSlashCommandUnknown() = runTest {
-        test("/unknown", SlashCommand.ErrorUnknownSlashCommand("A string/unknown"))
-        test("/unknown with param", SlashCommand.ErrorUnknownSlashCommand("A string/unknown"))
+        // FORK (Stoa): the client is not the authority for unknown /names — they fall through as
+        // ordinary messages so the gateway interprets them (a typo now sends literally, as with the
+        // flag off). Known client commands with bad args still syntax-error (see the matrix below).
+        test("/unknown", SlashCommand.NotACommand)
+        test("/unknown with param", SlashCommand.NotACommand)
+    }
+
+    @Test
+    fun parseSlashCommandFallThroughMatrix() = runTest {
+        // The full input-shape matrix for the fall-through (F-4): literal-escapes and malformed
+        // KNOWN commands are unchanged; unknown names fall through to NotACommand.
+        test("//", SlashCommand.NotACommand)                       // literal-escape, sends "//"
+        test("/", SlashCommand.ErrorEmptySlashCommand("A string/")) // bare slash still errors
+        test("/me test", SlashCommand.SendEmote("test"))           // known command unchanged
+        test("/topic x", SlashCommand.ChangeTopic("x"))            // known client command unchanged
+        test("/sitrep", SlashCommand.NotACommand)                  // Hermes command → gateway
+        test("/ba", SlashCommand.NotACommand)                      // typo → sends literal
+        test("/me", SlashCommand.ErrorSyntax("A string/me, /me <message>")) // known, bad args → syntax error
     }
 
     @Test

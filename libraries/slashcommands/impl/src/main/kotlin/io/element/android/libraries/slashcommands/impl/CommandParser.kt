@@ -342,10 +342,11 @@ class CommandParser(
                     error("Application crashed from user demand")
                 }
                 else -> {
-                    // Unknown command
-                    SlashCommand.ErrorUnknownSlashCommand(
-                        stringProvider.getString(R.string.slash_command_unrecognized, slashCommand)
-                    )
+                    // FORK (Stoa): Hermes bot commands are plain messages interpreted by the
+                    // gateway; the client must not gate-keep them. Unknown /commands send verbatim
+                    // so new gateway commands work without a client update. Known client commands
+                    // with bad args still syntax-error above; only unmatched names reach here.
+                    SlashCommand.NotACommand
                 }
             }
         }

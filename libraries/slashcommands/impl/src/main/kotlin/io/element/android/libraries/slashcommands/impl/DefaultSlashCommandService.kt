@@ -30,14 +30,16 @@ class DefaultSlashCommandService(
     private val appPreferencesStore: AppPreferencesStore,
     private val featureFlagService: FeatureFlagService,
     private val capabilitiesProvider: HomeserverCapabilitiesProvider,
+    private val commandUsageStore: CommandUsageStore,
 ) : SlashCommandService {
     override suspend fun getSuggestions(
         text: String,
         isInThread: Boolean,
     ): List<SlashCommandSuggestion> {
         if (!featureFlagService.isFeatureEnabled(FeatureFlags.SlashCommand)) return emptyList()
+        commandUsageStore.ensureLoaded()
         val isDeveloperModeEnabled = appPreferencesStore.isDeveloperModeEnabledFlow().first()
-        return Command.entries
+        val upstream = Command.entries
             .asSequence()
             .filter { it.startsWith(text) }
             .filter { !isInThread || it.isAllowedInThread }
@@ -72,6 +74,22 @@ class DefaultSlashCommandService(
                 )
             }
             .toList()
+
+        // FORK (Stoa): merge the Hermes gateway catalog so /commands are suggested too. The catalog
+        // prefix filter mirrors upstream's startsWith semantics (skip the leading slash).
+        val hermes = HermesCommandCatalog.entries
+            .asSequence()
+            .filter { it.command.startsWith("/$text", ignoreCase = true) }
+            .filter { !isInThread || it.isAllowedInThread }
+            .map { SlashCommandSuggestion(it.command, it.parameters, it.description) }
+            .toList()
+
+        // One ordering rule for both surfaces: frequency desc, then alphabetical.
+        return (upstream + hermes)
+            .sortedWith(
+                compareByDescending<SlashCommandSuggestion> { commandUsageStore.count(it.command) }
+                    .thenBy { it.command },
+            )
     }
 
     override suspend fun parse(
