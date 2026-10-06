@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Test Gate — pre-push hook (elementx-fork / stoa)
+#
+# Runs the deterministic gate before every `git push`. Exit non-zero blocks
+# the push. One contract, enforced here and by scripts/verify itself.
+#
+# Bypass only deliberately, and never for a claim of "verified":
+#     git push --no-verify
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+echo ""
+echo "── test-gate: scripts/verify (pre-push) ──"
+if [ -x "$ROOT/scripts/verify" ]; then
+    if python "$ROOT/scripts/verify"; then
+        echo "── test-gate: PASSED ──"
+    else
+        echo ""
+        echo "PUSH BLOCKED: scripts/verify failed. Fix the failures, re-run"
+        echo "'python scripts/verify', and push again."
+        exit 1
+    fi
+else
+    echo "PUSH BLOCKED: scripts/verify not found or not executable."
+    exit 1
+fi

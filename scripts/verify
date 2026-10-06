@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""
+Test Gate — scripts/verify  (elementx-fork / stoa)
+
+Deterministic pre-push gate for this Android/Gradle project. It runs the
+touched-module Gradle unit-test suites, parses the JUnit XML results, and
+exits non-zero if ANY non-quarantined test fails — so `git push` is blocked
+until the gate is green.
+
+Contract (test-gate skill):
+    scripts/verify exits 0  -> push allowed
+    scripts/verify exits !=0 -> push BLOCKED
+
+Usage:
+    python scripts/verify            # default: touched-module suites
+    python scripts/verify --full     # add the wider retention/related modules
+    python scripts/verify --no-tests # structure-only (skips Gradle)
+    python scripts/verify --list    # print the module set and exit
+
+Baseline quarantine
+--------------------
+This repo has ONE known pre-existing failure on Windows, unrelated to any
+feature work and present on every commit:
+
+    io.element.android.libraries.matrix.impl.mapper.SessionKtTest
+        'toSessionData compute the expected result'
+        expected '/a/file' but was 'C:\\a\\file'   (path-separator assertion)
+
+It is quarantined by exact (class, test-name) key below. Any OTHER failure —
+including a new failure in the same class — fails the gate. Verify the
+baseline yourself with:  git stash && python scripts/verify
+"""
+
+import os
+import sys
+import glob
+import shutil
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+GREEN = "\033[92m"; RED = "\033[91m"; YEL = "\033[93m"; CYAN = "\033[96m"
+BOLD = "\033[1m"; RESET = "\033[0m"
+
+# --- Module set -----------------------------------------------------------------
+# Gradle test task per module. `--continue` runs them all even if one fails.
+DEFAULT_MODULES = [
+    "libraries/matrix/impl",
+    "features/createroom/impl",
+    "features/invitepeople/impl",
+    "features/licenses/impl",
+    "appnav",
+]
+# The named retention suites also live here — include under --full.
+FULL_MODULES = [
+    "features/messages/impl",
+    "libraries/designsystem",
+]
+
+# --- Baseline quarantine (exact class::name) ------------------------------------
+QUARANTINE = {
+    "io.element.android.libraries.matrix.impl.mapper.SessionKtTest"
+    "::toSessionData compute the expected result":
+        "pre-existing Windows path-separator failure; unrelated to feature work",
+}
+
+
+def _native_path(path_str):
+    """Convert an MSYS-style path (/c/Users/...) to a native Windows path (C:\\Users\\...)."""
+    if os.name == "nt" and len(path_str) >= 3 and path_str[0] == "/" and path_str[2] == "/" and path_str[1].isalpha():
+        return f"{path_str[1].upper()}:\\" + path_str[3:].replace("/", "\\")
+    return path_str
+
+
+def find_java_home():
+    """Return a JDK home (native path). Prefer explicit JAVA_HOME / PATH java, else known locations."""
+    env_home = os.environ.get("JAVA_HOME")
+    if env_home:
+        native = _native_path(env_home)
+        if (Path(native) / "bin" / "java.exe").exists():
+            return native
+    if shutil.which("java"):
+        return None  # PATH is fine
+    for c in Path.home().joinpath("AppData/Local/toolchains").glob("jdk-*"):
+        if (c / "bin" / "java.exe").exists():
+            return str(c)
+    for c in Path("C:/Program Files/Eclipse Adoptium").glob("jdk-*"):
+        if (c / "bin" / "java.exe").exists():
+            return str(c)
+    return None
+
+
+def clear_stale_results(modules):
+    """Remove previous JUnit XML so the parse reflects only THIS run (fail-closed)."""
+    for m in modules:
+        d = ROOT / m / "build/test-results/testDebugUnitTest"
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def gradle_task(module):
+    return ":" + module.replace("/", ":") + ":testDebugUnitTest"
+
+
+def run_gradle(tasks, java_home):
+    env = dict(os.environ)
+    if java_home:
+        env["JAVA_HOME"] = java_home
+        env["PATH"] = str(Path(java_home) / "bin") + os.pathsep + env.get("PATH", "")
+    is_windows = os.name == "nt"
+    launcher = "gradlew.bat" if is_windows else "./gradlew"
+    # On Windows a .bat must run through cmd; on POSIX run the shell script directly.
+    cmd = [launcher, *tasks, "--continue", "--console=plain"]
+    print(f"  {BOLD}Running:{RESET} {' '.join(cmd)}\n")
+    proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, shell=is_windows)
+    tail = (proc.stdout or "") + (proc.stderr or "")
+    for line in tail.strip().splitlines()[-15:]:
+        print("    " + line)
+    return proc.returncode
+
+
+def collect_results(modules):
+    """Parse all JUnit XML; return (total, failures[], errors_parse[])."""
+    total = 0
+    failures = []
+    parse_errors = []
+    for m in modules:
+        d = ROOT / m / "build/test-results/testDebugUnitTest"
+        if not d.is_dir():
+            parse_errors.append(f"no results dir for {m} (task did not run?)")
+            continue
+        for xml in d.glob("TEST-*.xml"):
+            try:
+                root = ET.parse(xml).getroot()
+            except Exception as e:  # noqa: BLE001
+                parse_errors.append(f"{xml.name}: {e}")
+                continue
+            for tc in root.iter("testcase"):
+                total += 1
+                for tag in ("failure", "error"):
+                    node = tc.find(tag)
+                    if node is not None:
+                        key = f"{tc.get('classname')}::{tc.get('name')}"
+                        msg = (node.get("message") or "").splitlines()[0] if node.get("message") else ""
+                        failures.append((key, tag, msg))
+    return total, failures, parse_errors
+
+
+def main():
+    args = sys.argv[1:]
+    if "--list" in args:
+        print("default modules:", *DEFAULT_MODULES, sep="\n  ")
+        print("full modules:", *FULL_MODULES, sep="\n  ")
+        sys.exit(0)
+
+    no_tests = "--no-tests" in args
+    full = "--full" in args
+    modules = DEFAULT_MODULES + (FULL_MODULES if full else [])
+
+    print(f"\n{BOLD}═══════════════════════════════════════════════{RESET}")
+    print(f"{BOLD}  Test Gate — Pre-Push Verification{RESET}")
+    print(f"{BOLD}═══════════════════════════════════════════════{RESET}")
+    print(f"  Project: {ROOT.name}")
+    print(f"  Suite:   {'full' if full else 'touched modules'} ({len(modules)} modules)")
+    print(f"  Mode:    {'structure-only' if no_tests else 'full'}")
+
+    if "gradlew" not in " ".join(os.listdir(ROOT)):
+        print(f"{RED}  ✗ gradlew not found — cannot run the gate{RESET}")
+        sys.exit(1)
+
+    if no_tests:
+        print(f"\n  {YEL}Tests skipped (--no-tests){RESET}")
+        print(f"\n{GREEN}{BOLD}  GATE PASSED — push allowed{RESET}")
+        sys.exit(0)
+
+    java_home = find_java_home()
+    print(f"  JDK:     {java_home or 'from PATH'}")
+
+    tasks = [gradle_task(m) for m in modules]
+    clear_stale_results(modules)
+    rc = run_gradle(tasks, java_home)
+
+    print(f"\n{BOLD}── Results ──{RESET}")
+    total, failures, parse_errors = collect_results(modules)
+
+    real = [(k, t, m) for (k, t, m) in failures if k not in QUARANTINE]
+    quarantined = [(k, t, m) for (k, t, m) in failures if k in QUARANTINE]
+
+    for k, t, m in quarantined:
+        print(f"  {YEL}⚠ quarantined{RESET} {k}\n      {m}")
+
+    print(f"  tests={total} failures={len(failures)} (quarantined={len(quarantined)}) "
+          f"gradle_rc={rc} parse_errors={len(parse_errors)}")
+
+    blocked = False
+    if real:
+        blocked = True
+        for k, t, m in real:
+            print(f"  {RED}✗ {t.upper()}{RESET} {k}\n      {m}")
+    if parse_errors:
+        blocked = True
+        for e in parse_errors:
+            print(f"  {RED}✗ parse{RESET} {e}")
+    if total == 0:
+        blocked = True
+        print(f"  {RED}✗ no tests executed — gate fails closed{RESET}")
+
+    print(f"\n{BOLD}═══════════════════════════════════════════════{RESET}")
+    if blocked:
+        print(f"{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
+        sys.exit(1)
+    print(f"{GREEN}{BOLD}  GATE PASSED — push allowed{RESET}")
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
