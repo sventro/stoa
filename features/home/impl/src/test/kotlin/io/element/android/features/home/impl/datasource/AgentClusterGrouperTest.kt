@@ -10,6 +10,7 @@ package io.element.android.features.home.impl.datasource
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.home.api.model.LatestEvent
 import io.element.android.features.home.api.model.RoomSummaryDisplayType
+import io.element.android.features.home.impl.components.unreadIndicatorCount
 import io.element.android.features.home.impl.model.aRoomListRoomSummary
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -176,6 +177,49 @@ class AgentClusterGrouperTest {
         assertThat(entry.numberOfUnreadMessages).isEqualTo(5)
         assertThat(entry.numberOfUnreadMentions).isEqualTo(1)
         assertThat(entry.numberOfUnreadNotifications).isEqualTo(3)
+    }
+
+    @Test
+    fun `group badge is the summed notification count across members`() {
+        val a = aRoomListRoomSummary(
+            id = "!topicA:home.arpa",
+            name = "topic-A",
+            isDm = true,
+            joinedMembersCount = 2,
+            latestEvent = LatestEvent.Synced("x"),
+            numberOfUnreadMessages = 2,
+            numberOfUnreadNotifications = 2,
+        )
+        val b = aRoomListRoomSummary(
+            id = "!topicB:home.arpa",
+            name = "topic-B",
+            isDm = true,
+            joinedMembersCount = 2,
+            latestEvent = LatestEvent.Synced("y"),
+            numberOfUnreadMessages = 3,
+            numberOfUnreadNotifications = 3,
+        )
+        val entry = groupAgentClusters(
+            listOf(a, b),
+            listOf(cluster(memberRoomIds = setOf(a.roomId, b.roomId))),
+        ).summaries.single()
+        assertThat(entry.numberOfUnreadNotifications).isEqualTo(5)
+        // The rendered badge count follows numberOfUnreadNotifications for a non-muted entry.
+        assertThat(entry.unreadIndicatorCount(showUnreadCount = true, showAllActivity = false)).isEqualTo(5)
+    }
+
+    @Test
+    fun `all read cluster shows no badge`() {
+        val a = dmRoom("!topicA:home.arpa", "topic-A")
+        val b = dmRoom("!topicB:home.arpa", "topic-B")
+        val entry = groupAgentClusters(
+            listOf(a, b),
+            listOf(cluster(memberRoomIds = setOf(a.roomId, b.roomId))),
+        ).summaries.single()
+        assertThat(entry.numberOfUnreadNotifications).isEqualTo(0)
+        assertThat(entry.numberOfUnreadMessages).isEqualTo(0)
+        assertThat(entry.hasNewContent).isFalse()
+        assertThat(entry.unreadIndicatorCount(showUnreadCount = true, showAllActivity = false)).isNull()
     }
 
     @Test
