@@ -11,6 +11,7 @@ sealed interface StoaConfigureRoomEvent {
     data class NameChanged(val name: String) : StoaConfigureRoomEvent
     data class DescriptionChanged(val description: String) : StoaConfigureRoomEvent
     data class EmojiSelected(val codepoint: String) : StoaConfigureRoomEvent
+    data object LetterBubbleSelected : StoaConfigureRoomEvent
     data object ToggleThreeD : StoaConfigureRoomEvent
     data object ChoosePhoto : StoaConfigureRoomEvent
     data object CreateRoom : StoaConfigureRoomEvent

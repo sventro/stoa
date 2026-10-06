@@ -8,6 +8,7 @@
 package io.element.android.features.createroom.impl.stoaconfigure
 
 import android.graphics.BitmapFactory
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,13 +23,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,6 +142,7 @@ private fun AvatarPicker(
     state: StoaConfigureRoomState,
     modifier: Modifier = Modifier,
 ) {
+    var selectedCategory by rememberSaveable { mutableStateOf(StoaEmojiCatalog.CATEGORIES.first().name) }
     Column(modifier = modifier) {
         ListSectionHeader(title = stringResource(R.string.screen_createroom_avatar_section_title))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,10 +158,25 @@ private fun AvatarPicker(
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(StoaEmojiCatalog.CATEGORIES.size) { index ->
+                val category = StoaEmojiCatalog.CATEGORIES[index]
+                VariantToggle(
+                    label = stringResource(categoryTitle(category.name)),
+                    selected = category.name == selectedCategory,
+                    onClick = { selectedCategory = category.name },
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
         StoaEmojiGrid(
             useThreeD = state.useThreeD,
+            roomName = state.name,
+            emojis = StoaEmojiCatalog.CATEGORIES.first { it.name == selectedCategory }.emojis,
             selectedCodepoint = (state.avatar as? StoaAvatarSelection.Emoji)?.codepoint,
+            isLetterBubbleSelected = state.avatar is StoaAvatarSelection.None,
             onEmojiSelected = { state.eventSink(StoaConfigureRoomEvent.EmojiSelected(it)) },
+            onLetterBubbleSelected = { state.eventSink(StoaConfigureRoomEvent.LetterBubbleSelected) },
         )
         Spacer(modifier = Modifier.height(8.dp))
         TextButton(
@@ -163,6 +184,19 @@ private fun AvatarPicker(
             onClick = { state.eventSink(StoaConfigureRoomEvent.ChoosePhoto) },
         )
     }
+}
+
+@StringRes
+private fun categoryTitle(categoryName: String): Int = when (categoryName) {
+    "Symbols" -> R.string.screen_createroom_category_symbols
+    "Work" -> R.string.screen_createroom_category_work
+    "Money" -> R.string.screen_createroom_category_money
+    "HomeTravel" -> R.string.screen_createroom_category_home_travel
+    "Fun" -> R.string.screen_createroom_category_fun
+    "Sports" -> R.string.screen_createroom_category_sports
+    "People" -> R.string.screen_createroom_category_people
+    "NatureFood" -> R.string.screen_createroom_category_nature_food
+    else -> error("Unknown emoji category: $categoryName")
 }
 
 @Composable
@@ -191,20 +225,36 @@ private fun VariantToggle(
 @Composable
 private fun StoaEmojiGrid(
     useThreeD: Boolean,
+    roomName: String,
+    emojis: List<StoaEmoji>,
     selectedCodepoint: String?,
+    isLetterBubbleSelected: Boolean,
     onEmojiSelected: (String) -> Unit,
+    onLetterBubbleSelected: () -> Unit,
 ) {
+    val letter = StoaEmojiCatalog.defaultLetter(roomName)
+    // The letter bubble is the first grid item, before all emojis (matches Telegram). `null`
+    // is the sentinel for it, so it shares the row-chunking layout with the emoji.
+    val items: List<String?> = listOf(null) + emojis.map { it.codepoint }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StoaEmojiCatalog.EMOJIS.chunked(8).forEach { row ->
+        items.chunked(8).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { emoji ->
-                    StoaEmojiCell(
-                        codepoint = emoji.codepoint,
-                        useThreeD = useThreeD,
-                        selected = emoji.codepoint == selectedCodepoint,
-                        onClick = { onEmojiSelected(emoji.codepoint) },
-                        modifier = Modifier.weight(1f),
-                    )
+                row.forEach { codepoint ->
+                    if (codepoint == null) {
+                        StoaAssetCell(
+                            assetPath = StoaEmojiCatalog.letterBubblePath(letter, useThreeD),
+                            selected = isLetterBubbleSelected,
+                            onClick = onLetterBubbleSelected,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        StoaAssetCell(
+                            assetPath = StoaEmojiCatalog.assetPath(codepoint, useThreeD),
+                            selected = codepoint == selectedCodepoint,
+                            onClick = { onEmojiSelected(codepoint) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 // Pad the last row so cells keep a consistent size.
                 repeat(8 - row.size) {
@@ -216,18 +266,17 @@ private fun StoaEmojiGrid(
 }
 
 @Composable
-private fun StoaEmojiCell(
-    codepoint: String,
-    useThreeD: Boolean,
+private fun StoaAssetCell(
+    assetPath: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, codepoint, useThreeD) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, assetPath) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                context.assets.open(StoaEmojiCatalog.assetPath(codepoint, useThreeD)).use { stream ->
+                context.assets.open(assetPath).use { stream ->
                     BitmapFactory.decodeStream(stream)?.asImageBitmap()
                 }
             }.getOrNull()

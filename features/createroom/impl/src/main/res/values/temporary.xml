@@ -15,5 +15,13 @@
     <string name="screen_createroom_flat">"Flat"</string>
     <string name="screen_createroom_3d">"3D"</string>
     <string name="screen_createroom_choose_photo">"Choose photo"</string>
+    <string name="screen_createroom_category_symbols">"Symbols"</string>
+    <string name="screen_createroom_category_work">"Work"</string>
+    <string name="screen_createroom_category_money">"Money"</string>
+    <string name="screen_createroom_category_home_travel">"Home &amp; Travel"</string>
+    <string name="screen_createroom_category_fun">"Fun"</string>
+    <string name="screen_createroom_category_sports">"Sports"</string>
+    <string name="screen_createroom_category_people">"People"</string>
+    <string name="screen_createroom_category_nature_food">"Nature &amp; Food"</string>
     <string name="screen_createroom_error">"An error occurred when creating the room"</string>
 </resources>

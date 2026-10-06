@@ -78,6 +78,7 @@ class StoaConfigureRoomPresenter(
                 is StoaConfigureRoomEvent.NameChanged -> name = event.name
                 is StoaConfigureRoomEvent.DescriptionChanged -> description = event.description
                 is StoaConfigureRoomEvent.EmojiSelected -> avatar = StoaAvatarSelection.Emoji(event.codepoint, useThreeD)
+                StoaConfigureRoomEvent.LetterBubbleSelected -> avatar = StoaAvatarSelection.None
                 StoaConfigureRoomEvent.ToggleThreeD -> {
                     useThreeD = !useThreeD
                     (avatar as? StoaAvatarSelection.Emoji)?.let { avatar = it.copy(useThreeD = useThreeD) }
@@ -108,7 +109,7 @@ class StoaConfigureRoomPresenter(
             val avatarMxc = when (avatar) {
                 is StoaAvatarSelection.Emoji -> uploadEmoji(avatar)
                 is StoaAvatarSelection.Custom -> uploadCustom(avatar.uri.toUri())
-                StoaAvatarSelection.None -> null
+                StoaAvatarSelection.None -> uploadLetterBubble(name)
             }
             val params = StoaRoomTemplate.parameters(
                 name = name,
@@ -122,6 +123,17 @@ class StoaConfigureRoomPresenter(
     private suspend fun uploadEmoji(emoji: StoaAvatarSelection.Emoji): String {
         // Raw PNG bytes, not re-encoded — this is what preserves transparency for emoji avatars.
         val bytes = emojiRepository.open(StoaEmojiCatalog.assetPath(emoji.codepoint, emoji.useThreeD))
+        return matrixClient.uploadMedia(MimeTypes.Png, bytes).getOrThrow()
+    }
+
+    /**
+     * The default avatar when no icon is selected: the room name's first letter in a speech bubble,
+     * derived from the current [name] at create time (so editing the name live-updates it). Falls
+     * back to the empty bubble when the first char isn't A-Z.
+     */
+    private suspend fun uploadLetterBubble(name: String): String {
+        val letter = StoaEmojiCatalog.defaultLetter(name)
+        val bytes = emojiRepository.open(StoaEmojiCatalog.letterBubblePath(letter, useThreeD = false))
         return matrixClient.uploadMedia(MimeTypes.Png, bytes).getOrThrow()
     }
 

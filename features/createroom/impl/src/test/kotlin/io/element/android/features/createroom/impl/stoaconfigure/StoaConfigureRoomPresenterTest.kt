@@ -248,6 +248,82 @@ class StoaConfigureRoomPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - a room created without an icon uploads the name's letter bubble as its avatar`() = runTest {
+        val matrixClient = FakeMatrixClient().apply {
+            givenUploadMediaResult(Result.success(AN_AVATAR_MXC))
+        }
+        val repo = FakeStoaEmojiRepository()
+        val presenter = createPresenter(matrixClient = matrixClient, emojiRepository = repo)
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaConfigureRoomEvent.NameChanged("ToE"))
+            val named = awaitItem()
+            // No emoji or photo selected — the default letter bubble (first letter "T") applies.
+            named.eventSink(StoaConfigureRoomEvent.CreateRoom)
+            assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
+            assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
+
+            assertThat(repo.openedPath).isEqualTo(StoaEmojiCatalog.letterBubblePath('T', useThreeD = false))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - the default letter bubble follows the room name's first letter, even when edited`() = runTest {
+        val matrixClient = FakeMatrixClient().apply {
+            givenUploadMediaResult(Result.success(AN_AVATAR_MXC))
+        }
+        val repo = FakeStoaEmojiRepository()
+        val presenter = createPresenter(matrixClient = matrixClient, emojiRepository = repo)
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaConfigureRoomEvent.NameChanged("council"))
+            val named = awaitItem()
+            // The first letter is uppercased: "council" -> "C".
+            named.eventSink(StoaConfigureRoomEvent.CreateRoom)
+            assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
+            assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
+            assertThat(repo.openedPath).isEqualTo(StoaEmojiCatalog.letterBubblePath('C', useThreeD = false))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a name with a non-letter first char falls back to the empty letter bubble`() = runTest {
+        val matrixClient = FakeMatrixClient().apply {
+            givenUploadMediaResult(Result.success(AN_AVATAR_MXC))
+        }
+        val repo = FakeStoaEmojiRepository()
+        val presenter = createPresenter(matrixClient = matrixClient, emojiRepository = repo)
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaConfigureRoomEvent.NameChanged("7 wonders"))
+            val named = awaitItem()
+            named.eventSink(StoaConfigureRoomEvent.CreateRoom)
+            assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
+            assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
+            assertThat(repo.openedPath).isEqualTo(StoaEmojiCatalog.letterBubblePath(null, useThreeD = false))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - selecting the letter bubble clears an emoji back to the default avatar`() = runTest {
+        val presenter = createPresenter()
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaConfigureRoomEvent.EmojiSelected(EMOJI_CODEPOINT))
+            val emojiChosen = awaitItem()
+            assertThat(emojiChosen.avatar).isEqualTo(StoaAvatarSelection.Emoji(EMOJI_CODEPOINT, useThreeD = false))
+
+            emojiChosen.eventSink(StoaConfigureRoomEvent.LetterBubbleSelected)
+            val bubbleChosen = awaitItem()
+            assertThat(bubbleChosen.avatar).isEqualTo(StoaAvatarSelection.None)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPresenter(
         matrixClient: MatrixClient = FakeMatrixClient(),
         pickerProvider: PickerProvider = FakePickerProvider(),
