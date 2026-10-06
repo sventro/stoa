@@ -66,6 +66,9 @@ class StoaConfigureRoomPresenter(
         val localCoroutineScope = rememberCoroutineScope()
 
         fun createRoom() {
+            // Re-entrancy guard: skip while a create is already in flight so a double-tap (or a
+            // retry racing a still-loading create) can never create two rooms.
+            if (createRoomAction.value.isLoading()) return
             createRoomAction.value = AsyncAction.Uninitialized
             localCoroutineScope.createRoom(name, description, avatar, createRoomAction)
         }

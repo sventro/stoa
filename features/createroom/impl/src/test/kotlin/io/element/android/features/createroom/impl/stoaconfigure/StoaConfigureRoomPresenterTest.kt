@@ -217,6 +217,37 @@ class StoaConfigureRoomPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - create is ignored while a create is already in flight`() = runTest {
+        var createRoomCalls = 0
+        val matrixClient = FakeMatrixClient().apply {
+            createRoomResult = {
+                createRoomCalls++
+                Result.success(A_ROOM_ID)
+            }
+            givenUploadMediaResult(Result.success(AN_AVATAR_MXC))
+        }
+        val presenter = createPresenter(matrixClient = matrixClient, emojiRepository = FakeStoaEmojiRepository())
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(StoaConfigureRoomEvent.NameChanged("Room"))
+            val named = awaitItem()
+            named.eventSink(StoaConfigureRoomEvent.EmojiSelected(EMOJI_CODEPOINT))
+            val avatarChosen = awaitItem()
+
+            // Dispatch CreateRoom twice before the first completes: the second must be a no-op.
+            avatarChosen.eventSink(StoaConfigureRoomEvent.CreateRoom)
+            assertThat(awaitItem().createRoomAction.isLoading()).isTrue()
+            avatarChosen.eventSink(StoaConfigureRoomEvent.CreateRoom)
+
+            // Wait for the single in-flight create to finish.
+            assertThat(awaitItem().createRoomAction.isSuccess()).isTrue()
+
+            assertThat(createRoomCalls).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPresenter(
         matrixClient: MatrixClient = FakeMatrixClient(),
         pickerProvider: PickerProvider = FakePickerProvider(),
