@@ -52,6 +52,26 @@ class RoomSwitcherPresenterEdgeCasesTest {
     }
 
     @Test
+    fun `a single-joined-member room is not clustered - the rail waits for the invitee`() = runTest {
+        // A freshly-created Stoa room has exactly one joined member (the creator) until the
+        // invitee accepts; the rail must show no cluster yet — the room "only clusters at 2
+        // joined members". A room with two is present to prove the emptiness is the one-member
+        // exclusion, not an empty summary flow.
+        val justCreated = anEdgeRoomSummary(roomId = "!new:home.arpa", isDm = true, joinedMembersCount = 1)
+        val withInvitee = anEdgeRoomSummary(roomId = "!paired:home.arpa", isDm = true, joinedMembersCount = 2)
+        val presenter = RoomSwitcherPresenter(
+            roomSummariesProvider = anEdgeProvider(justCreated, withInvitee),
+            currentRoomIdFlow = MutableStateFlow(RoomId("!new:home.arpa")),
+        )
+        presenter.test {
+            awaitLastSequentialItem().let { state ->
+                assertThat(state.rooms).isEmpty()
+                assertThat(state.currentRoomId?.value).isEqualTo("!new:home.arpa")
+            }
+        }
+    }
+
+    @Test
     fun `the current room is included in its own cluster`() = runTest {
         val presenter = RoomSwitcherPresenter(
             roomSummariesProvider = anEdgeProvider(
