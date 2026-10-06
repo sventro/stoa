@@ -1,0 +1,138 @@
+/*
+ * Copyright (c) 2026 Element Creations Ltd.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.createroom.impl.stoaedit
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
+import io.element.android.features.createroom.impl.R
+import io.element.android.features.createroom.impl.stoaconfigure.StoaStyleSelector
+import io.element.android.features.createroom.impl.stoaconfigure.stoaAvatarSections
+import io.element.android.libraries.designsystem.components.async.AsyncActionView
+import io.element.android.libraries.designsystem.components.async.AsyncActionViewDefaults
+import io.element.android.libraries.designsystem.components.button.BackButton
+import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.ListSectionHeader
+import io.element.android.libraries.designsystem.theme.components.Scaffold
+import io.element.android.libraries.designsystem.theme.components.TextButton
+import io.element.android.libraries.designsystem.theme.components.TextField
+import io.element.android.libraries.designsystem.theme.components.TopAppBar
+import io.element.android.libraries.ui.strings.CommonStrings
+
+@Composable
+fun StoaRoomEditView(
+    state: StoaRoomEditState,
+    onBackClick: () -> Unit,
+    onSaved: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                titleStr = stringResource(R.string.screen_createroom_edit_room_title),
+                navigationIcon = { BackButton(onClick = onBackClick) },
+                actions = {
+                    TextButton(
+                        text = stringResource(CommonStrings.action_save),
+                        enabled = state.saveEnabled,
+                        onClick = { state.eventSink(StoaRoomEditEvent.Save) },
+                    )
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .padding(padding)
+                .imePadding()
+                .fillMaxWidth(),
+        ) {
+            item(key = "name") {
+                TextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    label = stringResource(CommonStrings.common_name),
+                    value = state.name,
+                    placeholder = stringResource(R.string.screen_createroom_name_placeholder),
+                    singleLine = true,
+                    onValueChange = { state.eventSink(StoaRoomEditEvent.NameChanged(it)) },
+                )
+            }
+            item(key = "description") {
+                Spacer(modifier = Modifier.height(16.dp))
+                TextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    label = stringResource(R.string.screen_createroom_description_label),
+                    value = state.description,
+                    placeholder = stringResource(R.string.screen_createroom_description_placeholder),
+                    maxLines = 3,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    onValueChange = { state.eventSink(StoaRoomEditEvent.DescriptionChanged(it)) },
+                )
+            }
+            item(key = "avatar-header") {
+                Spacer(modifier = Modifier.height(16.dp))
+                ListSectionHeader(title = stringResource(R.string.screen_createroom_avatar_section_title))
+                StoaStyleSelector(
+                    useThreeD = state.useThreeD,
+                    isCustomSelected = state.avatar is StoaRoomEditAvatar.Custom,
+                    onFlat = { state.eventSink(StoaRoomEditEvent.ToggleThreeD) },
+                    onThreeD = { state.eventSink(StoaRoomEditEvent.ToggleThreeD) },
+                    onCustom = { state.eventSink(StoaRoomEditEvent.ChoosePhoto) },
+                )
+            }
+            stoaAvatarSections(
+                useThreeD = state.useThreeD,
+                roomName = state.name,
+                isLetterSelected = state.avatar is StoaRoomEditAvatar.Letter,
+                selectedCodepoint = (state.avatar as? StoaRoomEditAvatar.Emoji)?.codepoint,
+                onLetterBubbleSelected = { state.eventSink(StoaRoomEditEvent.LetterBubbleSelected) },
+                onEmojiSelected = { state.eventSink(StoaRoomEditEvent.EmojiSelected(it)) },
+            )
+        }
+    }
+
+    AsyncActionView(
+        async = state.saveAction,
+        progressDialog = {
+            AsyncActionViewDefaults.ProgressDialog(
+                progressText = stringResource(R.string.screen_createroom_updating_room),
+            )
+        },
+        onSuccess = { onSaved() },
+        errorMessage = { stringResource(R.string.screen_createroom_error) },
+        onRetry = { state.eventSink(StoaRoomEditEvent.Save) },
+        onErrorDismiss = { state.eventSink(StoaRoomEditEvent.CancelSave) },
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun StoaRoomEditViewPreview(@PreviewParameter(StoaRoomEditStatePreviewParam::class) state: StoaRoomEditState) =
+    ElementPreview {
+        StoaRoomEditView(
+            state = state,
+            onBackClick = {},
+            onSaved = {},
+        )
+    }

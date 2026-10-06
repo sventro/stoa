@@ -54,6 +54,7 @@ import io.element.android.appnav.loggedin.SendQueues
 import io.element.android.appnav.roomswitcher.RoomSwitcherOverlay
 import io.element.android.appnav.roomswitcher.RoomSwitcherPresenter
 import io.element.android.appnav.roomswitcher.RoomSwitcherState
+import io.element.android.appnav.roomswitcher.canEditStoaRoom
 import io.element.android.appnav.roomswitcher.PillSpacing
 import io.element.android.appnav.roomswitcher.RailWidth
 import io.element.android.appnav.roomswitcher.SidebarWidth
@@ -63,6 +64,7 @@ import io.element.android.appnav.room.joined.JoinedRoomLoadedFlowNode
 import io.element.android.compound.colors.SemanticColorsLightDark
 import io.element.android.features.callnative.api.NativeCallHost
 import io.element.android.features.createroom.api.CreateRoomEntryPoint
+import io.element.android.features.createroom.api.StoaRoomEditEntryPoint
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.enterprise.api.remoteconfig.CustomMapTilerConfigProvider
@@ -226,6 +228,7 @@ class LoggedInFlowNode(
     private val analyticsService: AnalyticsService,
     private val analyticsRoomListStateWatcher: AnalyticsRoomListStateWatcher,
     private val createRoomEntryPoint: CreateRoomEntryPoint,
+    private val stoaRoomEditEntryPoint: StoaRoomEditEntryPoint,
     private val activeLiveLocationShareManager: ActiveLiveLocationShareManager,
     private val customMapTilerConfigProvider: CustomMapTilerConfigProvider,
     private val railRoomsPool: RailRoomsPool,
@@ -357,6 +360,11 @@ class LoggedInFlowNode(
         @Parcelize
         data class CreateStoaRoom(
             val sourceRoomId: RoomId?,
+        ) : NavTarget
+
+        @Parcelize
+        data class StoaRoomEdit(
+            val roomId: RoomId,
         ) : NavTarget
 
         @Parcelize
@@ -619,6 +627,23 @@ class LoggedInFlowNode(
                     .setStoaRoom(sourceRoomId = navTarget.sourceRoomId)
                     .build()
             }
+            is NavTarget.StoaRoomEdit -> {
+                val room = railRoomsPool.get(matrixClient.sessionId, navTarget.roomId)
+                if (room == null) {
+                    emptyNode(buildContext)
+                } else {
+                    stoaRoomEditEntryPoint.createNode(
+                        parentNode = this,
+                        buildContext = buildContext,
+                        room = room,
+                        callback = object : StoaRoomEditEntryPoint.Callback {
+                            override fun onDone() {
+                                backstack.pop()
+                            }
+                        },
+                    )
+                }
+            }
             is NavTarget.SecureBackup -> {
                 secureBackupEntryPoint.createNode(
                     parentNode = this,
@@ -870,6 +895,16 @@ class LoggedInFlowNode(
                                 onNewRoomClick = {
                                     backstack.push(NavTarget.CreateStoaRoom(sourceRoomId = railState.currentRoomId))
                                 },
+                                onRoomLongClick = { room ->
+                                    // Hold-select: open the edit screen only when the user's power
+                                    // level allows name/topic/avatar changes; otherwise do nothing.
+                                    lifecycleScope.launch {
+                                        val joinedRoom = railRoomsPool.get(matrixClient.sessionId, room.roomId)
+                                        if (joinedRoom != null && joinedRoom.canEditStoaRoom()) {
+                                            backstack.push(NavTarget.StoaRoomEdit(room.roomId))
+                                        }
+                                    }
+                                },
                                 pendingRoomId = pendingRoomId,
                                 composerHeightHintPx = composerHeightHintPx,
                                 onComposerHeightSettled = { heightPx ->
@@ -967,6 +1002,7 @@ private fun rememberRoomSwitcherState(
 @Composable
 private fun RoomSwitcherState.roomSwitcherSlot(
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onRoomLongClick: (RoomListRoomSummary) -> Unit,
     onNewRoomClick: () -> Unit,
     pendingRoomId: RoomId?,
     composerHeightHintPx: Int? = null,
@@ -988,6 +1024,7 @@ private fun RoomSwitcherState.roomSwitcherSlot(
                 state = this,
                 selectedRoomId = selectedRoomId,
                 onRoomClick = onRoomClick,
+                onRoomLongClick = onRoomLongClick,
                 onNewRoomClick = onNewRoomClick,
             )
         },

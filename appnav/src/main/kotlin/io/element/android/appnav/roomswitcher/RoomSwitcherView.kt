@@ -89,6 +89,7 @@ internal fun RoomSwitcherOverlay(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onRoomLongClick: (RoomListRoomSummary) -> Unit,
     onNewRoomClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -107,9 +108,21 @@ internal fun RoomSwitcherOverlay(
             .semantics { contentDescription = "Room switcher" },
     ) {
         if (isCompact) {
-            RoomSwitcherRail(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onNewRoomClick = onNewRoomClick)
+            RoomSwitcherRail(
+                state = state,
+                selectedRoomId = selectedRoomId,
+                onRoomClick = onRoomClick,
+                onRoomLongClick = onRoomLongClick,
+                onNewRoomClick = onNewRoomClick,
+            )
         } else {
-            RoomSwitcherSidebar(state = state, selectedRoomId = selectedRoomId, onRoomClick = onRoomClick, onNewRoomClick = onNewRoomClick)
+            RoomSwitcherSidebar(
+                state = state,
+                selectedRoomId = selectedRoomId,
+                onRoomClick = onRoomClick,
+                onRoomLongClick = onRoomLongClick,
+                onNewRoomClick = onNewRoomClick,
+            )
         }
     }
 }
@@ -119,6 +132,7 @@ private fun RoomSwitcherRail(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onRoomLongClick: (RoomListRoomSummary) -> Unit,
     onNewRoomClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -140,6 +154,7 @@ private fun RoomSwitcherRail(
                 room = room,
                 isSelected = room.roomId == selectedRoomId,
                 onClick = { onRoomClick(room) },
+                onLongClick = { onRoomLongClick(room) },
             )
         }
     }
@@ -186,6 +201,7 @@ private fun RailAvatar(
     room: RoomListRoomSummary,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val selectionBarColor = ElementTheme.colors.textActionAccent
     Column(
@@ -210,7 +226,12 @@ private fun RailAvatar(
                     Modifier
                 }
             )
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                indication = ripple(),
+                interactionSource = remember { MutableInteractionSource() },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
@@ -288,6 +309,7 @@ private fun RoomSwitcherSidebar(
     state: RoomSwitcherState,
     selectedRoomId: RoomId?,
     onRoomClick: (RoomListRoomSummary) -> Unit,
+    onRoomLongClick: (RoomListRoomSummary) -> Unit,
     onNewRoomClick: () -> Unit,
 ) {
     Column(
@@ -318,6 +340,7 @@ private fun RoomSwitcherSidebar(
                         room = room,
                         isSelected = room.roomId == selectedRoomId,
                         onClick = { onRoomClick(room) },
+                        onLongClick = { onRoomLongClick(room) },
                     )
                 }
             }
@@ -365,6 +388,7 @@ private fun SidebarRow(
     room: RoomListRoomSummary,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val selectionBarColor = ElementTheme.colors.textActionAccent
     Row(
@@ -391,6 +415,7 @@ private fun SidebarRow(
             )
             .combinedClickable(
                 onClick = onClick,
+                onLongClick = onLongClick,
                 indication = ripple(),
                 interactionSource = remember { MutableInteractionSource() }
             )
