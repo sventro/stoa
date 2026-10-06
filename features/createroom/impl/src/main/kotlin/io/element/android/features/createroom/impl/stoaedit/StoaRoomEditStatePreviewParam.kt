@@ -9,10 +9,17 @@ package io.element.android.features.createroom.impl.stoaedit
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.matrix.api.core.RoomId
 
 class StoaRoomEditStatePreviewParam : PreviewParameterProvider<StoaRoomEditState> {
     override val values: Sequence<StoaRoomEditState> = sequenceOf(
         aStoaRoomEditState(),
+        aStoaRoomEditState(
+            name = "Council",
+            description = "The council of builders",
+            avatar = StoaRoomEditAvatar.Keep,
+            currentAvatarUrl = "mxc://home.arpa/council-avatar",
+        ),
         aStoaRoomEditState(
             name = "Council",
             description = "The council of builders",
@@ -45,6 +52,8 @@ fun aStoaRoomEditState(
     useThreeD: Boolean = false,
     saveEnabled: Boolean = true,
     saveAction: AsyncAction<Unit> = AsyncAction.Uninitialized,
+    roomId: RoomId = RoomId("!council:home.arpa"),
+    currentAvatarUrl: String? = null,
     eventSink: (StoaRoomEditEvent) -> Unit = {},
 ) = StoaRoomEditState(
     name = name,
@@ -53,5 +62,7 @@ fun aStoaRoomEditState(
     useThreeD = useThreeD,
     saveEnabled = saveEnabled,
     saveAction = saveAction,
+    roomId = roomId,
+    currentAvatarUrl = currentAvatarUrl,
     eventSink = eventSink,
 )

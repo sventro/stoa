@@ -53,8 +53,10 @@ class StoaRoomEditPresenter(
 
     @Composable
     override fun present(): StoaRoomEditState {
-        val initialName = room.info().rawName.orEmpty()
-        val initialDescription = room.info().topic.orEmpty()
+        val initialRoomInfo = room.info()
+        val initialName = initialRoomInfo.rawName.orEmpty()
+        val initialDescription = initialRoomInfo.topic.orEmpty()
+        val initialAvatarUrl = initialRoomInfo.avatarUrl
 
         var name by remember { mutableStateOf(initialName) }
         var description by remember { mutableStateOf(initialDescription) }
@@ -99,6 +101,8 @@ class StoaRoomEditPresenter(
             useThreeD = useThreeD,
             saveEnabled = saveEnabled,
             saveAction = saveAction.value,
+            roomId = room.roomId,
+            currentAvatarUrl = initialAvatarUrl,
             eventSink = ::handleEvent,
         )
     }

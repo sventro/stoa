@@ -54,6 +54,22 @@ class StoaRoomEditPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - surfaces the room's real current avatar url and id for the keep preview`() = runTest {
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                initialRoomInfo = aRoomInfo(rawName = "Council", avatarUrl = "mxc://home.arpa/avatar"),
+            ),
+        )
+        val presenter = createPresenter(room)
+        presenter.test {
+            val state = awaitItem()
+            assertThat(state.currentAvatarUrl).isEqualTo("mxc://home.arpa/avatar")
+            assertThat(state.roomId).isEqualTo(room.roomId)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - save reaches the room object with name, topic and avatar, not mocked away`() = runTest {
         val setNameCalls = mutableListOf<String>()
         val setTopicCalls = mutableListOf<String>()

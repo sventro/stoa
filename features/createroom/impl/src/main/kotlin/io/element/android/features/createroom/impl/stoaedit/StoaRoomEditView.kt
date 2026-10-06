@@ -29,6 +29,8 @@ import io.element.android.features.createroom.impl.stoaconfigure.StoaStyleSelect
 import io.element.android.features.createroom.impl.stoaconfigure.stoaAvatarSections
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
 import io.element.android.libraries.designsystem.components.async.AsyncActionViewDefaults
+import io.element.android.libraries.designsystem.components.avatar.Avatar
+import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -69,12 +71,6 @@ fun StoaRoomEditView(
                 .fillMaxWidth(),
         ) {
             item(key = "name") {
-                val (emojiCodepoint, emojiUseThreeD, customUri) = when (val avatar = state.avatar) {
-                    is StoaRoomEditAvatar.Emoji -> Triple(avatar.codepoint, avatar.useThreeD, null)
-                    is StoaRoomEditAvatar.Custom -> Triple(null, false, avatar.uri)
-                    // Letter and Keep both render the room name's letter-bubble default.
-                    StoaRoomEditAvatar.Letter, StoaRoomEditAvatar.Keep -> Triple(null, false, null)
-                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -82,12 +78,37 @@ fun StoaRoomEditView(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StoaAvatarPreview(
-                        emojiCodepoint = emojiCodepoint,
-                        emojiUseThreeD = emojiUseThreeD,
-                        customUri = customUri,
-                        roomName = state.name,
-                    )
+                    when (val avatar = state.avatar) {
+                        // Keep renders the room's real current avatar (or the name's initial when there
+                        // is none), via the same Avatar/mxc path the rail uses — not the letter bubble.
+                        StoaRoomEditAvatar.Keep -> Avatar(
+                            avatarData = stoaRoomEditKeepAvatarData(
+                                roomId = state.roomId,
+                                name = state.name,
+                                currentAvatarUrl = state.currentAvatarUrl,
+                            ),
+                            avatarType = AvatarType.Room(),
+                        )
+                        is StoaRoomEditAvatar.Emoji -> StoaAvatarPreview(
+                            emojiCodepoint = avatar.codepoint,
+                            emojiUseThreeD = avatar.useThreeD,
+                            customUri = null,
+                            roomName = state.name,
+                        )
+                        is StoaRoomEditAvatar.Custom -> StoaAvatarPreview(
+                            emojiCodepoint = null,
+                            emojiUseThreeD = false,
+                            customUri = avatar.uri,
+                            roomName = state.name,
+                        )
+                        // Letter = the name's letter-bubble default.
+                        StoaRoomEditAvatar.Letter -> StoaAvatarPreview(
+                            emojiCodepoint = null,
+                            emojiUseThreeD = false,
+                            customUri = null,
+                            roomName = state.name,
+                        )
+                    }
                     TextField(
                         modifier = Modifier.weight(1f),
                         label = stringResource(R.string.screen_createroom_name_and_icon_label),

@@ -8,6 +8,9 @@
 package io.element.android.features.createroom.impl.stoaedit
 
 import io.element.android.libraries.architecture.AsyncAction
+import io.element.android.libraries.designsystem.components.avatar.AvatarData
+import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.core.RoomId
 
 /**
  * The room avatar the user has chosen for the edit. [Keep] means "leave the room's current avatar
@@ -28,6 +31,22 @@ sealed interface StoaRoomEditAvatar {
     ) : StoaRoomEditAvatar
 }
 
+/**
+ * The [AvatarData] the edit screen's icon preview renders when the avatar is [StoaRoomEditAvatar.Keep]:
+ * the room's real current avatar URL when one exists, so the preview shows the existing icon rather
+ * than the letter-bubble default. Rendered through the same `Avatar`/mxc path the rail uses.
+ */
+fun stoaRoomEditKeepAvatarData(
+    roomId: RoomId,
+    name: String,
+    currentAvatarUrl: String?,
+): AvatarData = AvatarData(
+    id = roomId.value,
+    name = name,
+    url = currentAvatarUrl,
+    size = AvatarSize.EditRoomDetails,
+)
+
 data class StoaRoomEditState(
     val name: String,
     val description: String,
@@ -35,5 +54,7 @@ data class StoaRoomEditState(
     val useThreeD: Boolean,
     val saveEnabled: Boolean,
     val saveAction: AsyncAction<Unit>,
+    val roomId: RoomId,
+    val currentAvatarUrl: String?,
     val eventSink: (StoaRoomEditEvent) -> Unit,
 )
