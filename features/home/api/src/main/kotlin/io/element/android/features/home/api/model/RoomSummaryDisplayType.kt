@@ -16,4 +16,7 @@ enum class RoomSummaryDisplayType {
     ROOM,
     INVITE,
     KNOCKED,
+    // Appended LAST: RoomListRoomSummary.contentType() = displayType.ordinal (HomeView.kt), so the
+    // ordinal is load-bearing for LazyColumn recycling. Never insert a case before AGENT_GROUP.
+    AGENT_GROUP,
 }

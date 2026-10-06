@@ -51,6 +51,7 @@ DEFAULT_MODULES = [
     "features/createroom/impl",
     "features/invitepeople/impl",
     "features/licenses/impl",
+    "features/home/impl",
     "appnav",
 ]
 # The named retention suites also live here — include under --full.

@@ -170,6 +170,30 @@ internal fun RoomSummaryRow(
                     )
                 }
             }
+            RoomSummaryDisplayType.AGENT_GROUP -> {
+                RoomSummaryScaffoldRow(
+                    room = room,
+                    onClick = onClick,
+                    // Long-press on a group entry is deliberately suppressed in v0 (owner ruling 4):
+                    // mark-as-read/favourite have per-room semantics that don't compose on a cluster.
+                    onLongClick = {
+                        Timber.d("Long click on agent-group entry — suppressed in v0")
+                    },
+                    avatarTypeOverride = AvatarType.User,
+                ) {
+                    NameAndTimestampRow(
+                        name = room.name,
+                        timestamp = room.timestamp,
+                        isHighlighted = room.isHighlighted,
+                        dmUserStatus = null,
+                    )
+                    MessagePreviewAndIndicatorRow(
+                        room = room,
+                        showUnreadCount = showUnreadCount,
+                        showAllActivity = showAllActivity,
+                    )
+                }
+            }
         }
     }
 }
@@ -181,6 +205,7 @@ private fun RoomSummaryScaffoldRow(
     onLongClick: (RoomListRoomSummary) -> Unit,
     modifier: Modifier = Modifier,
     hideAvatarImage: Boolean = false,
+    avatarTypeOverride: AvatarType? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val clickModifier = Modifier
@@ -202,7 +227,7 @@ private fun RoomSummaryScaffoldRow(
     ) {
         Avatar(
             avatarData = room.avatarData,
-            avatarType = if (room.isSpace) {
+            avatarType = avatarTypeOverride ?: if (room.isSpace) {
                 AvatarType.Space(isTombstoned = room.isTombstoned)
             } else {
                 AvatarType.Room(

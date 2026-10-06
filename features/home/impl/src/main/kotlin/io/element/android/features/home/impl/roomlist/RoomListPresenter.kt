@@ -27,7 +27,11 @@ import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
+import io.element.android.features.home.impl.datasource.AgentCluster
+import io.element.android.features.home.impl.datasource.AgentClusterIndex
+import io.element.android.features.home.impl.datasource.GroupedRoomList
 import io.element.android.features.home.impl.datasource.RoomListDataSource
+import io.element.android.features.home.impl.datasource.groupAgentClusters
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.search.GlobalSearchState
@@ -58,6 +62,7 @@ import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
@@ -88,6 +93,7 @@ class RoomListPresenter(
     private val spaceFiltersPresenter: Presenter<SpaceFiltersState>,
     private val globalSearchPresenter: Presenter<GlobalSearchState>,
     private val featureFlagService: FeatureFlagService,
+    private val agentClusterIndex: AgentClusterIndex,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -122,10 +128,16 @@ class RoomListPresenter(
             featureFlagService.isFeatureEnabledFlow(FeatureFlags.ShowAllActivityInRoomList).collect { value = it }
         }
 
+        val clusters by agentClusterIndex.clusters.collectAsState()
+        // Holder for the grouped-list index mapping, so UpdateVisibleRange can translate display-space
+        // indices back to the datasource's raw index space (F-3). Populated during composition.
+        val groupedRoomList = remember { mutableStateOf<GroupedRoomList?>(null) }
+
         fun handleEvent(event: RoomListEvent) {
             when (event) {
                 is RoomListEvent.UpdateVisibleRange -> coroutineScope.launch {
-                    roomListDataSource.updateVisibleRange(event.range)
+                    val rawRange = groupedRoomList.value?.rawIndexRange(event.range) ?: event.range
+                    roomListDataSource.updateVisibleRange(rawRange)
                 }
                 RoomListEvent.DismissRequestVerificationPrompt -> securityBannerDismissed = true
                 RoomListEvent.DismissBanner -> securityBannerDismissed = true
@@ -177,6 +189,8 @@ class RoomListPresenter(
             showNewNotificationSoundBanner,
             showUnreadCount,
             showAllActivity,
+            clusters,
+            groupedRoomList,
         )
 
         return RoomListState(
@@ -236,6 +250,8 @@ class RoomListPresenter(
         showNewNotificationSoundBanner: Boolean,
         showUnreadCount: Boolean,
         showAllActivity: Boolean,
+        clusters: ImmutableList<AgentCluster>,
+        groupedRoomList: MutableState<GroupedRoomList?>,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
@@ -261,13 +277,15 @@ class RoomListPresenter(
             else -> {
                 coldStartWatcher.onRoomListVisible()
 
+                val grouped = groupAgentClusters(roomSummaries.dataOrNull().orEmpty(), clusters)
+                groupedRoomList.value = grouped
                 RoomListContentState.Rooms(
                     securityBannerState = securityBannerState,
                     showNewNotificationSoundBanner = showNewNotificationSoundBanner,
                     showUnreadCount = showUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
-                    summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
+                    summaries = grouped.summaries,
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                 )

@@ -13,6 +13,8 @@ import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.FakeDateTimeObserver
+import io.element.android.features.home.api.RoomSummariesProvider
+import io.element.android.features.home.impl.datasource.AgentClusterIndex
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
 import io.element.android.features.home.impl.filters.RoomListFiltersState
@@ -723,10 +725,11 @@ class RoomListPresenterTest {
         announcementService: AnnouncementService = FakeAnnouncementService(),
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
         markRoomAsRead: MarkRoomAsRead? = null,
-    ) = RoomListPresenter(
-        client = client,
-        leaveRoomPresenter = { leaveRoomState },
-        roomListDataSource = RoomListDataSource(
+    ): RoomListPresenter {
+        // Empty m.direct (default) -> no clusters -> grouping is the identity function, so existing
+        // presenter tests keep their exact summary expectations.
+        (client as FakeMatrixClient).getAccountDataLambda = { Result.success(null) }
+        val dataSource = RoomListDataSource(
             roomListService = client.roomListService,
             roomListRoomSummaryFactory = aRoomListRoomSummaryFactory(
                 dateFormatter = dateFormatter,
@@ -737,23 +740,35 @@ class RoomListPresenterTest {
             sessionCoroutineScope = backgroundScope,
             dateTimeObserver = FakeDateTimeObserver(),
             analyticsService = FakeAnalyticsService(),
-        ),
-        searchPresenter = searchPresenter,
-        globalSearchPresenter = { aGlobalSearchState() },
-        filtersPresenter = filtersPresenter,
-        spaceFiltersPresenter = spaceFiltersPresenter,
-        analyticsService = analyticsService,
-        acceptDeclineInvitePresenter = acceptDeclineInvitePresenter,
-        fullScreenIntentPermissionsPresenter = { aFullScreenIntentPermissionsState() },
-        batteryOptimizationPresenter = { aBatteryOptimizationState() },
-        markRoomAsRead = markRoomAsRead ?: createTestMarkRoomAsRead(
+        )
+        return RoomListPresenter(
             client = client,
-            notificationCleaner = notificationCleaner,
-            sessionPreferencesStore = sessionPreferencesStore,
-        ),
-        seenInvitesStore = seenInvitesStore,
-        announcementService = announcementService,
-        coldStartWatcher = FakeAnalyticsColdStartWatcher(),
-        featureFlagService = featureFlagService,
-    )
+            leaveRoomPresenter = { leaveRoomState },
+            roomListDataSource = dataSource,
+            searchPresenter = searchPresenter,
+            globalSearchPresenter = { aGlobalSearchState() },
+            filtersPresenter = filtersPresenter,
+            spaceFiltersPresenter = spaceFiltersPresenter,
+            analyticsService = analyticsService,
+            acceptDeclineInvitePresenter = acceptDeclineInvitePresenter,
+            fullScreenIntentPermissionsPresenter = { aFullScreenIntentPermissionsState() },
+            batteryOptimizationPresenter = { aBatteryOptimizationState() },
+            markRoomAsRead = markRoomAsRead ?: createTestMarkRoomAsRead(
+                client = client,
+                notificationCleaner = notificationCleaner,
+                sessionPreferencesStore = sessionPreferencesStore,
+            ),
+            seenInvitesStore = seenInvitesStore,
+            announcementService = announcementService,
+            coldStartWatcher = FakeAnalyticsColdStartWatcher(),
+            featureFlagService = featureFlagService,
+            agentClusterIndex = AgentClusterIndex(
+                matrixClient = client,
+                roomSummariesProvider = object : RoomSummariesProvider {
+                    override val roomSummaries = dataSource.roomSummariesFlow
+                },
+                sessionCoroutineScope = backgroundScope,
+            ),
+        )
+    }
 }
