@@ -978,7 +978,7 @@ internal class DefaultInvitePeoplePresenterTest {
     }
 
     @Test
-    fun `present - sending invites to a Stoa room merges the room into m direct`() = runTest {
+    fun `present - sending invites in the Stoa flow merges the room into m direct`() = runTest {
         val bob = aMatrixUser("@bob:server.org", displayName = "Bob")
         var writtenContent: String? = null
         val matrixClient = FakeMatrixClient(
@@ -995,7 +995,9 @@ internal class DefaultInvitePeoplePresenterTest {
             givenGetRoomResult(
                 A_ROOM_ID,
                 FakeJoinedRoom(
-                    baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(isDirect = true)),
+                    // A freshly-created Stoa room: is_direct=true at create, but the SDK leaves
+                    // m.direct unwritten (invitees only exist at AddPeople), so isDirect is false.
+                    baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(isDirect = false)),
                     inviteUserResult = { Result.success(Unit) },
                 ),
             )
@@ -1004,6 +1006,7 @@ internal class DefaultInvitePeoplePresenterTest {
             joinedRoom = null,
             roomId = A_ROOM_ID,
             sourceRoomId = null,
+            isStoa = true,
             matrixClient = matrixClient,
             coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
         )
@@ -1025,6 +1028,51 @@ internal class DefaultInvitePeoplePresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `present - sending invites outside the Stoa flow does not merge m direct even for a direct room`() = runTest {
+        val bob = aMatrixUser("@bob:server.org", displayName = "Bob")
+        var setAccountDataCalls = 0
+        val matrixClient = FakeMatrixClient(
+            encryptionService = FakeEncryptionService(
+                getUserIdentityResult = { _ -> Result.success(IdentityState.Pinned) },
+            ),
+            getAccountDataLambda = { Result.success("{\"@carol:server.org\":[\"!existing:server.org\"]}") },
+            setAccountDataLambda = { eventType, content ->
+                setAccountDataCalls++
+                Result.success(Unit)
+            },
+        ).apply {
+            givenGetRoomResult(
+                A_ROOM_ID,
+                FakeJoinedRoom(
+                    // A room already in the user's m.direct (isDirect=true), but not created by
+                    // the Stoa flow. The merge is a Stoa-only concern and must not run here.
+                    baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(isDirect = true)),
+                    inviteUserResult = { Result.success(Unit) },
+                ),
+            )
+        }
+        val presenter = createDefaultInvitePeoplePresenter(
+            joinedRoom = null,
+            roomId = A_ROOM_ID,
+            sourceRoomId = null,
+            isStoa = false,
+            matrixClient = matrixClient,
+            coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            skipItems(1)
+            initialState.eventSink(DefaultInvitePeopleEvent.ToggleUser(bob))
+            delay(100)
+            awaitItemAsDefault().eventSink(InvitePeopleEvent.SendInvites)
+            delay(1_000)
+
+            assertThat(setAccountDataCalls).isEqualTo(0)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }
 
 private suspend fun <T> ReceiveTurbine<T>.awaitItemAsDefault(): DefaultInvitePeopleState {
@@ -1041,6 +1089,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
     },
     roomId: RoomId = A_ROOM_ID,
     sourceRoomId: RoomId? = null,
+    isStoa: Boolean = false,
     userRepository: UserRepository = FakeUserRepository(),
     coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
     appErrorStateService: AppErrorStateService = FakeAppErrorStateService(),
@@ -1050,6 +1099,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
         joinedRoom = joinedRoom,
         roomId = roomId,
         sourceRoomId = sourceRoomId,
+        isStoa = isStoa,
         userRepository = userRepository,
         coroutineDispatchers = coroutineDispatchers,
         sessionCoroutineScope = backgroundScope,

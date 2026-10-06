@@ -22,11 +22,14 @@ interface InvitePeoplePresenter : Presenter<InvitePeopleState> {
          * @param roomId the id of the room to invite into.
          * @param sourceRoomId when the flow was started from an existing room (the rail "+" entry), its id, so the presenter
          * can pre-select that room's active members minus self. `null` from the Home entry pre-selects nothing.
+         * @param isStoa when true, this is the Stoa new-room flow and the presenter must merge the created room into the
+         * creator's `m.direct` after inviting, so the rail's cluster predicate picks it up. `false` for every other invite flow.
          */
         fun create(
             joinedRoom: JoinedRoom?,
             roomId: RoomId,
             sourceRoomId: RoomId? = null,
+            isStoa: Boolean = false,
         ): InvitePeoplePresenter
     }
 }

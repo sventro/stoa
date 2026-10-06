@@ -82,6 +82,7 @@ class DefaultInvitePeoplePresenter(
     @Assisted private val joinedRoom: JoinedRoom?,
     @Assisted private val roomId: RoomId,
     @Assisted private val sourceRoomId: RoomId?,
+    @Assisted private val isStoa: Boolean,
     private val userRepository: UserRepository,
     private val coroutineDispatchers: CoroutineDispatchers,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
@@ -95,6 +96,7 @@ class DefaultInvitePeoplePresenter(
             joinedRoom: JoinedRoom?,
             roomId: RoomId,
             sourceRoomId: RoomId?,
+            isStoa: Boolean,
         ): DefaultInvitePeoplePresenter
     }
 
@@ -305,7 +307,11 @@ class DefaultInvitePeoplePresenter(
             // creator's `m.direct` account data — that key is written by the creator only, and
             // keyed by the invitee. Do the read-modify-write merge after inviting so the rail's
             // isDm cluster predicate picks the room up once the invitee joins.
-            if (room.info().isDirect) {
+            // Guard on the flow identity (isStoa), NOT room.info().isDirect: the SDK leaves a
+            // freshly-created Stoa room's m.direct unwritten (is_direct create only marks the room
+            // when invitees are present at create-time, and Stoa invites at AddPeople), so
+            // isDirect is false precisely because this merge has not run yet. See F1 ruling.
+            if (isStoa) {
                 selectedUsers.forEach { user ->
                     mergeMDirectAccountData(room.roomId, user.userId)
                 }

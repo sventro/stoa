@@ -35,6 +35,7 @@ class AddPeopleNode(
     data class Inputs(
         val roomId: RoomId,
         val sourceRoomId: RoomId? = null,
+        val isStoa: Boolean = false,
     ) : NodeInputs
 
     interface Callback : Plugin {
@@ -44,10 +45,12 @@ class AddPeopleNode(
     private val callback: Callback = callback()
     private val roomId = inputs<Inputs>().roomId
     private val sourceRoomId = inputs<Inputs>().sourceRoomId
+    private val isStoa = inputs<Inputs>().isStoa
     private val invitePeoplePresenter = invitePeoplePresenterFactory.create(
         joinedRoom = null,
         roomId = roomId,
         sourceRoomId = sourceRoomId,
+        isStoa = isStoa,
     )
 
     @Composable
