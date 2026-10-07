@@ -132,6 +132,8 @@ fun TextComposer(
     modifier: Modifier = Modifier,
     showTextFormatting: Boolean = false,
     isInThreadTimeline: Boolean = false,
+    showCommandMenuButton: Boolean = false,
+    onOpenCommandMenu: () -> Unit = {},
 ) {
     val markdown = when (state) {
         is TextEditorState.Markdown -> state.state.text.value()
@@ -414,6 +416,8 @@ fun TextComposer(
             onDeleteVoiceMessage = onDeleteVoiceMessage,
             onVoiceRecorderEvent = onVoiceRecorderEvent,
             onResetComposerMode = onResetComposerMode,
+            showCommandMenuButton = showCommandMenuButton,
+            onOpenCommandMenu = onOpenCommandMenu,
         )
     }
 
@@ -464,6 +468,8 @@ private fun StandardLayout(
     onDeleteVoiceMessage: () -> Unit,
     onVoiceRecorderEvent: (VoiceMessageRecorderEvent) -> Unit,
     onResetComposerMode: () -> Unit,
+    showCommandMenuButton: Boolean = false,
+    onOpenCommandMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -482,6 +488,21 @@ private fun StandardLayout(
                 }
                 else -> {
                     val endPadding = if (voiceMessageState is VoiceMessageState.Idle) 0.dp else 3.dp
+                    // FORK (Stoa): hamburger opens the slash-command menu (full catalog overlay).
+                    if (showCommandMenuButton) {
+                        IconButton(
+                            modifier = Modifier
+                                .padding(top = 5.dp, bottom = 5.dp, start = 3.dp)
+                                .size(48.dp),
+                            onClick = onOpenCommandMenu,
+                        ) {
+                            Icon(
+                                modifier = Modifier.size(30.dp),
+                                imageVector = CompoundIcons.Menu(),
+                                contentDescription = stringResource(R.string.rich_text_editor_a11y_open_command_menu),
+                            )
+                        }
+                    }
                     // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
                     IconButton(
                         modifier = Modifier

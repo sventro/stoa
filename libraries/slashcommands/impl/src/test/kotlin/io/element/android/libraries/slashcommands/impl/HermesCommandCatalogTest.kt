@@ -36,4 +36,10 @@ class HermesCommandCatalogTest {
             assertThat(entry.description.trim()).isNotEmpty()
         }
     }
+
+    @Test
+    fun `the curated default order puts the owner-named four first`() {
+        val names = HermesCommandCatalog.entries.map { it.command }
+        assertThat(names.subList(0, 4)).containsExactly("/help", "/new", "/stop", "/status").inOrder()
+    }
 }

@@ -32,56 +32,45 @@ internal data class HermesCommand(
  * Strings are hardcoded, not resource-backed: the catalog is owner-curated data, not UI chrome.
  */
 internal object HermesCommandCatalog {
+    /**
+     * Curated default ordering, applied before any usage history exists. The owner named the front
+     * four ("help new stop and status up first"); the rest are ordered by usefulness — the
+     * conversational essentials before the niche session/tuning machinery.
+     */
     val entries: List<HermesCommand> = listOf(
+        HermesCommand("/help", "[skills|<filter>]", "Show available commands (/help skills lists skill commands, /help <text> filters)"),
         HermesCommand("/new", "[name]", "Start a new session (fresh session ID + history)"),
+        HermesCommand("/stop", null, "Kill all running background processes"),
         HermesCommand("/status", null, "Show session, model, token, and context info"),
-        HermesCommand("/model", "[model] [--provider name] [--global|--session] [--refresh]", "Switch model (session-scoped; --global to persist)"),
-        HermesCommand("/sethome", null, "Set this chat as the home channel"),
-        HermesCommand("/usage", "[reset [--force]]", "Show token usage and rate limits; `reset` redeems a banked Codex limit reset"),
+        HermesCommand("/commands", "[page]", "Browse all commands and skills (paginated)"),
         HermesCommand("/queue", "<prompt>", "Queue a prompt for the next turn (doesn't interrupt)"),
         HermesCommand("/steer", "<prompt>", "Inject a message after the next tool call without interrupting"),
-        HermesCommand(
-            "/goal",
-            "[text | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait]",
-            "Set a standing goal Hermes works on across turns until achieved",
-        ),
-        HermesCommand("/help", "[skills|<filter>]", "Show available commands (/help skills lists skill commands, /help <text> filters)"),
-        HermesCommand("/commands", "[page]", "Browse all commands and skills (paginated)"),
-        HermesCommand("/stop", null, "Kill all running background processes"),
-        HermesCommand(
-            "/context",
-            "[all]",
-            "Show detailed context window view with usage gauge, category breakdown, compression stats, and throughput",
-        ),
-        HermesCommand(
-            "/compress",
-            "[here [N] | focus topic | --preview|--dry-run]",
-            "Compress conversation context (add 'here [N]' to keep recent N turns; --preview shows what would happen)",
-        ),
-        HermesCommand("/resume", "[name]", "Resume a previously-named session"),
-        HermesCommand("/title", "[name]", "Set a title for the current session"),
         HermesCommand("/btw", "<question>", "Ask a side question about the current conversation without interrupting it"),
         HermesCommand("/bg", "<prompt>", "Run a prompt in a separate background session"),
-        HermesCommand("/agents", null, "Show active agents and running tasks"),
-        HermesCommand(
-            "/heartbeat",
-            "[every <interval> <prompt> | status | pause | resume | clear]",
-            "Set a recurring prompt that re-enters this session when idle",
-        ),
-        HermesCommand("/save", "<json|md|html> [filename] [redact]", "Export the current conversation (bare /save shows usage)"),
         HermesCommand("/retry", null, "Retry the last message (resend to agent)"),
-        HermesCommand("/insights", "[days]", "Show usage insights and analytics"),
-        HermesCommand("/profile", null, "Show active profile name and home directory"),
+        HermesCommand("/resume", "[name]", "Resume a previously-named session"),
+        HermesCommand("/title", "[name]", "Set a title for the current session"),
+        HermesCommand("/model", "[model] [--provider name] [--global|--session] [--refresh]", "Switch model (session-scoped; --global to persist)"),
         HermesCommand("/reasoning", "[level|show|hide|full|clamp] [--global]", "Manage reasoning effort and display"),
-        HermesCommand(
-            "/fast",
-            "[normal|fast|auto|cold|status] [--global]",
-            "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (normal/fast/auto/cold)",
-        ),
+        HermesCommand("/fast", "[normal|fast|auto|cold|status] [--global]", "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (normal/fast/auto/cold)"),
+        HermesCommand("/context", "[all]", "Show detailed context window view with usage gauge, category breakdown, compression stats, and throughput"),
+        HermesCommand("/compress", "[here [N] | focus topic | --preview|--dry-run]", "Compress conversation context (add 'here [N]' to keep recent N turns; --preview shows what would happen)"),
+        HermesCommand("/usage", "[reset [--force]]", "Show token usage and rate limits; `reset` redeems a banked Codex limit reset"),
+        HermesCommand("/agents", null, "Show active agents and running tasks"),
+        HermesCommand("/goal", "[text | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait]", "Set a standing goal Hermes works on across turns until achieved"),
+        HermesCommand("/heartbeat", "[every <interval> <prompt> | status | pause | resume | clear]", "Set a recurring prompt that re-enters this session when idle"),
         HermesCommand("/memory", "[pending|approve|reject|approval] [id|on|off]", "Review pending memory writes / toggle the approval gate"),
         HermesCommand("/skills", null, "Search, install, inspect, or manage skills"),
+        HermesCommand("/sethome", null, "Set this chat as the home channel"),
+        HermesCommand("/save", "<json|md|html> [filename] [redact]", "Export the current conversation (bare /save shows usage)"),
+        HermesCommand("/insights", "[days]", "Show usage insights and analytics"),
+        HermesCommand("/profile", null, "Show active profile name and home directory"),
         HermesCommand("/verbose", null, "Cycle tool progress display: off -> new -> all -> verbose"),
         HermesCommand("/yolo", null, "Toggle YOLO mode (skip all dangerous command approvals)"),
         HermesCommand("/approvals", "[manual|smart|off]", "Show or set the persistent dangerous-command approval mode"),
     )
+
+    /** Index of [command] in the curated list, or [Int.MAX_VALUE] for a command not in the catalog. */
+    fun defaultPriority(command: String): Int =
+        entries.indexOfFirst { it.command.equals(command, ignoreCase = true) }.let { if (it == -1) Int.MAX_VALUE else it }
 }

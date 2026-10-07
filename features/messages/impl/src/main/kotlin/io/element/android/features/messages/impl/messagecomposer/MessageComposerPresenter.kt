@@ -32,6 +32,7 @@ import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.Composer
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.contentscanner.api.ContentScannerService
+import io.element.android.features.home.api.AgentClusterMembership
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
@@ -145,6 +146,7 @@ class MessageComposerPresenter(
     private val featureFlagService: FeatureFlagService,
     private val contentScannerService: ContentScannerService,
     private val contentValidationCache: EventContentValidationCache,
+    private val agentClusterMembership: AgentClusterMembership,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -232,6 +234,17 @@ class MessageComposerPresenter(
 
         val suggestions = remember { mutableStateListOf<ResolvedSuggestion>() }
         ResolveSuggestionsEffect(suggestions)
+
+        // FORK (Stoa): the slash-command menu is gated on LIVE agent-cluster membership (not the
+        // bare isDm && 2-members predicate — a human 1:1 DM shows nothing). Read current state at
+        // composition; no open-time snapshot.
+        val isSlashCommandEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SlashCommand)
+            .collectAsState(initial = true)
+        val isAgentClusterMember by remember(room.roomId) {
+            agentClusterMembership.isClusterMember(room.roomId)
+        }.collectAsState(initial = false)
+        val showCommandMenuButton = isSlashCommandEnabled && isAgentClusterMember
+        var menuOpen by remember { mutableStateOf(false) }
 
         DisposableEffect(Unit) {
             // Declare that the user is not typing anymore when the composer is disposed
@@ -385,6 +398,7 @@ class MessageComposerPresenter(
                                 }
                                 is ResolvedSuggestion.Command -> {
                                     richTextEditorState.replaceSuggestion(suggestion.command.command)
+                                    slashCommandService.recordUsage(suggestion.command.command)
                                 }
                             }
                         } else if (markdownTextEditorState.currentSuggestion != null) {
@@ -393,7 +407,47 @@ class MessageComposerPresenter(
                                 mentionSpanProvider = mentionSpanProvider,
                             )
                             suggestionSearchTrigger.value = null
+                            if (event.resolvedSuggestion is ResolvedSuggestion.Command) {
+                                slashCommandService.recordUsage(event.resolvedSuggestion.command.command)
+                            }
                         }
+                    }
+                }
+                MessageComposerEvent.OpenCommandMenu -> {
+                    if (menuOpen) {
+                        menuOpen = false
+                        suggestions.clear()
+                    } else {
+                        menuOpen = true
+                        // Fill the SAME suggestion overlay with the full catalog, ordered by the
+                        // same rule (usage desc, default priority, alphabetical). Called directly
+                        // (§4.4) rather than through the '/' autocomplete resolver, which only
+                        // fires on a slash keystroke.
+                        sessionCoroutineScope.launch {
+                            val full = slashCommandService.getSuggestions("", isInThread).map {
+                                ResolvedSuggestion.Command(it)
+                            }
+                            suggestions.clear()
+                            suggestions.addAll(full)
+                        }
+                    }
+                }
+                is MessageComposerEvent.InsertMenuCommand -> {
+                    menuOpen = false
+                    // Menu insert REPLACES composer content with the command and a trailing space
+                    // (ruling 3), unconditionally — no active currentSuggestion is needed.
+                    if (showTextFormatting) {
+                        localCoroutineScope.launch {
+                            richTextEditorState.setMarkdown("${event.command.command} ")
+                            slashCommandService.recordUsage(event.command.command)
+                            suggestions.clear()
+                        }
+                    } else {
+                        markdownTextEditorState.text.update("${event.command.command} ", true)
+                        val length = event.command.command.length + 1
+                        markdownTextEditorState.selection = IntRange(length, length)
+                        slashCommandService.recordUsage(event.command.command)
+                        suggestions.clear()
                     }
                 }
                 MessageComposerEvent.SaveDraft -> {
@@ -431,6 +485,7 @@ class MessageComposerPresenter(
             isInThreadTimeline = isInThread,
             showAttachmentSourcePicker = showAttachmentSourcePicker,
             showTextFormatting = showTextFormatting,
+            showCommandMenuButton = showCommandMenuButton,
             canShareLocation = canShareLocation.value,
             suggestions = suggestions.toImmutableList(),
             resolveMentionDisplay = resolveMentionDisplay,

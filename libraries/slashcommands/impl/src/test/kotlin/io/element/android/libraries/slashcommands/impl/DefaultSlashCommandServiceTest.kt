@@ -210,6 +210,45 @@ class DefaultSlashCommandServiceTest {
         }
     }
 
+    @Test
+    fun `getSuggestions with zero usage renders the curated default order first`() = runTest {
+        val sut = createDefaultSlashCommandService()
+        val catalogCommands = sut.getSuggestions("", isInThread = false)
+            .map { it.command }
+            .filter { it in HermesCommandCatalog.entries.map(HermesCommand::command) }
+        assertThat(catalogCommands.subList(0, 4)).containsExactly("/help", "/new", "/stop", "/status").inOrder()
+    }
+
+    @Test
+    fun `getSuggestions lifts a used command above its default position`() = runTest {
+        val store = createCommandUsageStore()
+        // /verbose is near the END of the curated default order; using it must lift it above /help.
+        store.recordUsage("/verbose")
+        val sut = createDefaultSlashCommandService(commandUsageStore = store)
+        val catalogCommands = sut.getSuggestions("", isInThread = false)
+            .map { it.command }
+            .filter { it in HermesCommandCatalog.entries.map(HermesCommand::command) }
+        assertThat(catalogCommands.first()).isEqualTo("/verbose")
+    }
+
+    @Test
+    fun `getSuggestions breaks a usage tie by default priority then alphabetical`() = runTest {
+        val store = createCommandUsageStore()
+        // Two commands with the SAME count: default priority must order them before alphabetical.
+        store.recordUsage("/status")
+        store.recordUsage("/stop")
+        val sut = createDefaultSlashCommandService(commandUsageStore = store)
+        val catalogCommands = sut.getSuggestions("", isInThread = false)
+            .map { it.command }
+            .filter { it in HermesCommandCatalog.entries.map(HermesCommand::command) }
+        // /status and /stop both count=1; curated order ranks /stop before /status (they are the front pair).
+        val statusIndex = catalogCommands.indexOf("/status")
+        val stopIndex = catalogCommands.indexOf("/stop")
+        assertThat(statusIndex).isAtLeast(0)
+        assertThat(stopIndex).isAtLeast(0)
+        assertThat(stopIndex).isLessThan(statusIndex)
+    }
+
     private fun TestScope.createDefaultSlashCommandService(
         isFeatureEnabled: Boolean = true,
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(

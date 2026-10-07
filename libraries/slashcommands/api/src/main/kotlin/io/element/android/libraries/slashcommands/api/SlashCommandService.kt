@@ -28,6 +28,14 @@ interface SlashCommandService {
     ): List<SlashCommandSuggestion>
 
     /**
+     * Records that [command] was inserted into the composer from either surface (autocomplete or the
+     * command menu), so the suggestion ordering can prefer frequently-used commands. Bumping on
+     * insert (not send) means a user who inserts then deletes over-counts — a self-correcting noise
+     * with no server round-trip.
+     */
+    fun recordUsage(command: String)
+
+    /**
      * Parse the message and return a SlashCommand.
      * Ordinary text comes back as `NotACommand`, and a malformed or unsupported command as one of the error cases, so this never throws.
      *

@@ -48,6 +48,7 @@ BOLD = "\033[1m"; RESET = "\033[0m"
 # Gradle test task per module. `--continue` runs them all even if one fails.
 DEFAULT_MODULES = [
     "libraries/matrix/impl",
+    "libraries/slashcommands/impl",
     "features/createroom/impl",
     "features/invitepeople/impl",
     "features/licenses/impl",

@@ -63,6 +63,10 @@ internal fun MessageComposerView(
         state.eventSink(MessageComposerEvent.SuggestionReceived(suggestion))
     }
 
+    fun onOpenCommandMenu() {
+        state.eventSink(MessageComposerEvent.OpenCommandMenu)
+    }
+
     fun onError(error: Throwable) {
         state.eventSink(MessageComposerEvent.Error(error))
     }
@@ -117,6 +121,8 @@ internal fun MessageComposerView(
         onError = ::onError,
         onTyping = ::onTyping,
         onSelectRichContent = ::sendUri,
+        showCommandMenuButton = state.showCommandMenuButton,
+        onOpenCommandMenu = ::onOpenCommandMenu,
     )
 
     AsyncActionView(

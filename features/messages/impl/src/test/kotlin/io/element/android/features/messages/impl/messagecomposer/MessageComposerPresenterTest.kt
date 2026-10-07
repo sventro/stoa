@@ -21,6 +21,7 @@ import im.vector.app.features.analytics.plan.Composer
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.location.test.FakeLocationService
+import io.element.android.features.home.api.AgentClusterMembership
 import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
@@ -97,6 +98,7 @@ import io.element.android.libraries.preferences.test.InMemorySessionPreferencesS
 import io.element.android.libraries.push.test.notifications.conversations.FakeNotificationConversationService
 import io.element.android.libraries.slashcommands.api.SlashCommand
 import io.element.android.libraries.slashcommands.api.SlashCommandService
+import io.element.android.libraries.slashcommands.api.SlashCommandSuggestion
 import io.element.android.libraries.slashcommands.test.FakeSlashCommandService
 import io.element.android.libraries.textcomposer.mentions.MentionSpanProvider
 import io.element.android.libraries.textcomposer.mentions.MentionSpanTheme
@@ -119,6 +121,8 @@ import io.mockk.mockk
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -1240,6 +1244,64 @@ class MessageComposerPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - command menu button hidden when not an agent cluster member`() = runTest {
+        // Default fake reports no cluster membership -> a human 1:1 DM shows nothing (ruling 7 / F-6).
+        val presenter = createPresenter(agentClusterMembership = FakeAgentClusterMembership(isMember = false))
+        presenter.test {
+            val initialState = awaitFirstItem()
+            assertThat(initialState.showCommandMenuButton).isFalse()
+        }
+    }
+
+    @Test
+    fun `present - command menu button shown when an agent cluster member`() = runTest {
+        val presenter = createPresenter(agentClusterMembership = FakeAgentClusterMembership(isMember = true))
+        presenter.test {
+            val initialState = awaitFirstItem()
+            assertThat(initialState.showCommandMenuButton).isTrue()
+        }
+    }
+
+    @Test
+    fun `present - opening the command menu fills the suggestion overlay with the full catalog`() = runTest {
+        val command = SlashCommandSuggestion("/status", null, "Show session, model, token, and context info")
+        val slashCommandService = FakeSlashCommandService(
+            getSuggestionsResult = { _, _ -> listOf(command) },
+        )
+        val presenter = createPresenter(
+            slashCommandService = slashCommandService,
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            initialState.eventSink(MessageComposerEvent.OpenCommandMenu)
+            advanceUntilIdle()
+            // clear()+addAll() emit two states (empty then filled); drain to the final one.
+            assertThat(expectMostRecentItem().suggestions).containsExactly(ResolvedSuggestion.Command(command))
+        }
+    }
+
+    @Test
+    fun `present - selecting a menu command replaces composer text and bumps usage`() = runTest {
+        val recordUsage = lambdaRecorder<String, Unit> { }
+        val command = SlashCommandSuggestion("/status", null, "Show session, model, token, and context info")
+        val slashCommandService = FakeSlashCommandService(
+            recordUsageResult = { recordUsage(it) },
+        )
+        val presenter = createPresenter(
+            slashCommandService = slashCommandService,
+            isRichTextEditorEnabled = false,
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.InsertMenuCommand(command))
+            val permalinkBuilder = FakePermalinkBuilder()
+            assertThat(initialState.textEditorState.messageMarkdown(permalinkBuilder)).isEqualTo("/status ")
+            recordUsage.assertions().isCalledOnce().with(value("/status"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `present - send messages with intentional mentions`() = runTest {
@@ -1677,6 +1739,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         threadRoot: ThreadId? = null,
         slashCommandService: SlashCommandService = FakeSlashCommandService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
+        agentClusterMembership: AgentClusterMembership = FakeAgentClusterMembership(),
     ) = MessageComposerPresenter(
         navigator = navigator,
         sessionCoroutineScope = this,
@@ -1723,6 +1786,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         featureFlagService = featureFlagService,
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
+        agentClusterMembership = agentClusterMembership,
     ).apply {
         isTesting = true
         showTextFormatting = isRichTextEditorEnabled

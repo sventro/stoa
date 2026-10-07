@@ -84,12 +84,19 @@ class DefaultSlashCommandService(
             .map { SlashCommandSuggestion(it.command, it.parameters, it.description) }
             .toList()
 
-        // One ordering rule for both surfaces: frequency desc, then alphabetical.
+        // One ordering rule for both surfaces: frequency desc, then curated default priority (fresh
+        // installs show the owner's curated order), then alphabetical. Upstream commands have no
+        // catalog priority (Int.MAX_VALUE) so they settle after the catalog on ties.
         return (upstream + hermes)
             .sortedWith(
                 compareByDescending<SlashCommandSuggestion> { commandUsageStore.count(it.command) }
+                    .thenBy { HermesCommandCatalog.defaultPriority(it.command) }
                     .thenBy { it.command },
             )
+    }
+
+    override fun recordUsage(command: String) {
+        commandUsageStore.recordUsage(command)
     }
 
     override suspend fun parse(

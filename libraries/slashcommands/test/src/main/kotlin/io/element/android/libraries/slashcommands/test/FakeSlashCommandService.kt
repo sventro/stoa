@@ -19,10 +19,13 @@ class FakeSlashCommandService(
     private val parseResult: (CharSequence, String?, Boolean) -> SlashCommand = { _, _, _ -> lambdaError() },
     private val proceedSendMessageResult: (SlashCommand.SlashCommandSendMessage, Timeline) -> Result<Unit> = { _, _ -> lambdaError() },
     private val proceedAdminResult: (SlashCommand.SlashCommandAdmin) -> Result<Unit> = { lambdaError() },
+    private val recordUsageResult: (String) -> Unit = {},
 ) : SlashCommandService {
     override suspend fun getSuggestions(text: String, isInThread: Boolean): List<SlashCommandSuggestion> = simulateLongTask {
         getSuggestionsResult(text, isInThread)
     }
+
+    override fun recordUsage(command: String) = recordUsageResult(command)
 
     override suspend fun parse(
         textMessage: CharSequence,

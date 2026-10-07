@@ -24,6 +24,7 @@ data class MessageComposerState(
     val isInThreadTimeline: Boolean,
     val showAttachmentSourcePicker: Boolean,
     val showTextFormatting: Boolean,
+    val showCommandMenuButton: Boolean,
     val canShareLocation: Boolean,
     val suggestions: ImmutableList<ResolvedSuggestion>,
     val resolveMentionDisplay: (String, String) -> TextDisplay,
