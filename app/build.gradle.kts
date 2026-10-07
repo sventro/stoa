@@ -88,6 +88,23 @@ android {
             storeFile = file("./signature/debug.keystore")
             storePassword = "android"
         }
+        register("stoaRelease") {
+            // Self-signed owner keystore, held OUTSIDE the repo (never commit it).
+            // Path/credentials via environment or gradle.properties so CI-less local builds sign cleanly.
+            storeFile = providers.environmentVariable("STOA_RELEASE_STORE_FILE")
+                .orElse(providers.gradleProperty("signing.stoaRelease.storeFile"))
+                .map { file(it) }
+                .orNull ?: file("C:/Users/tyrell/.keystores/stoa-release.keystore")
+            storePassword = providers.environmentVariable("STOA_RELEASE_STORE_PASSWORD")
+                .orElse(providers.gradleProperty("signing.stoaRelease.storePassword"))
+                .orElse(providers.gradleProperty("signing.stoaRelease.storePassword")).orNull ?: "stoa-2026-keeper"
+            keyAlias = providers.environmentVariable("STOA_RELEASE_KEY_ALIAS")
+                .orElse(providers.gradleProperty("signing.stoaRelease.keyAlias"))
+                .orNull ?: "stoa"
+            keyPassword = providers.environmentVariable("STOA_RELEASE_KEY_PASSWORD")
+                .orElse(providers.gradleProperty("signing.stoaRelease.keyPassword"))
+                .orNull ?: "stoa-2026-keeper"
+        }
         register("nightly") {
             keyAlias = environmentOrGradleValue("ELEMENT_ANDROID_NIGHTLY_KEYID", "signing.element.nightly.keyId")
             keyPassword = environmentOrGradleValue("ELEMENT_ANDROID_NIGHTLY_KEYPASSWORD", "signing.element.nightly.keyPassword")
@@ -124,7 +141,7 @@ android {
                 "login_redirect_scheme",
                 oAuthRedirectSchemeBase,
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stoaRelease")
 
             optimization {
                 enable = true
