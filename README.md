@@ -38,4 +38,4 @@ Element X Android is the next-generation [Matrix](https://matrix.org/) client pr
 
 ## Copyright and License
 
-Same as upstream — see [COPYRIGHT.md](./COPYRIGHT.md) and the upstream license file. All fork changes carry the same license.
+Same as upstream — see the [LICENSE](./LICENSE) file. All fork changes carry the same license.
