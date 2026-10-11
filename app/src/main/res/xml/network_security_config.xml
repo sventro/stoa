@@ -18,6 +18,13 @@
         <domain includeSubdomains="true">127.0.0.1</domain>
         <!-- Localhost for Android emulator -->
         <domain includeSubdomains="true">10.0.2.2</domain>
+        <!-- Stoa fork: self-hosted ntfy push server on the LAN (cleartext HTTP).
+             Without this entry the UnifiedPush gateway discovery probe to
+             http://192.168.1.115:8448/_matrix/push/v1/notify is blocked by the
+             base-config, the client falls back to the public
+             matrix.gateway.unifiedpush.org relay, and the relay cannot reach
+             a private address — notifications die silently. -->
+        <domain includeSubdomains="true">192.168.1.115</domain>
         <!-- Onion services -->
         <domain includeSubdomains="true">onion</domain>
 
