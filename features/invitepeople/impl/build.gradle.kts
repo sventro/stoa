@@ -41,6 +41,7 @@ dependencies {
     implementation(projects.services.apperror.api)
     implementation(projects.libraries.featureflag.api)
     api(projects.features.invitepeople.api)
+    implementation(projects.features.home.api)
     implementation(libs.serialization.json)
 
     testCommonDependencies(libs, true)

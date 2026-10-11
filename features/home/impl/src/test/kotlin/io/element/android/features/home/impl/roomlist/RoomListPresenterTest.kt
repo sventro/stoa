@@ -15,6 +15,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.FakeDateTimeObserver
 import io.element.android.features.home.api.RoomSummariesProvider
 import io.element.android.features.home.impl.datasource.AgentClusterIndex
+import io.element.android.features.home.impl.datasource.DefaultAgentClusterRefreshSignal
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.datasource.aRoomListRoomSummaryFactory
 import io.element.android.features.home.impl.filters.RoomListFiltersState
@@ -767,6 +768,7 @@ class RoomListPresenterTest {
                 roomSummariesProvider = object : RoomSummariesProvider {
                     override val roomSummaries = dataSource.roomSummariesFlow
                 },
+                refreshSignal = DefaultAgentClusterRefreshSignal(),
                 sessionCoroutineScope = backgroundScope,
             ),
         )

@@ -11,6 +11,7 @@ package io.element.android.features.invitepeople.impl
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.home.api.AgentClusterRefreshSignal
 import io.element.android.features.invitepeople.api.InvitePeopleEvent
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
@@ -54,6 +55,8 @@ import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -1073,10 +1076,110 @@ internal class DefaultInvitePeoplePresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `present - a successful Stoa m direct merge signals the cluster index to refresh`() = runTest {
+        val bob = aMatrixUser("@bob:server.org", displayName = "Bob")
+        val refreshSignal = FakeAgentClusterRefreshSignal()
+        val matrixClient = FakeMatrixClient(
+            encryptionService = FakeEncryptionService(
+                getUserIdentityResult = { _ -> Result.success(IdentityState.Pinned) },
+            ),
+            getAccountDataLambda = { Result.success("{\"@carol:server.org\":[\"!existing:server.org\"]}") },
+            setAccountDataLambda = { _, _ -> Result.success(Unit) },
+        ).apply {
+            givenGetRoomResult(
+                A_ROOM_ID,
+                FakeJoinedRoom(
+                    baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(isDirect = false)),
+                    inviteUserResult = { Result.success(Unit) },
+                ),
+            )
+        }
+        val presenter = createDefaultInvitePeoplePresenter(
+            joinedRoom = null,
+            roomId = A_ROOM_ID,
+            sourceRoomId = null,
+            isStoa = true,
+            matrixClient = matrixClient,
+            agentClusterRefreshSignal = refreshSignal,
+            coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            skipItems(1)
+            initialState.eventSink(DefaultInvitePeopleEvent.ToggleUser(bob))
+            delay(100)
+            awaitItemAsDefault().eventSink(InvitePeopleEvent.SendInvites)
+            delay(1_000)
+
+            // A successful write signals exactly one re-read of m.direct.
+            assertThat(refreshSignal.requestRefreshCalls).isEqualTo(1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - a failed m direct write still completes the invite and does not signal a refresh`() = runTest {
+        val bob = aMatrixUser("@bob:server.org", displayName = "Bob")
+        val inviteUserResult = lambdaRecorder<UserId, Result<Unit>> { Result.success(Unit) }
+        val refreshSignal = FakeAgentClusterRefreshSignal()
+        val matrixClient = FakeMatrixClient(
+            encryptionService = FakeEncryptionService(
+                getUserIdentityResult = { _ -> Result.success(IdentityState.Pinned) },
+            ),
+            getAccountDataLambda = { Result.success("{\"@carol:server.org\":[\"!existing:server.org\"]}") },
+            setAccountDataLambda = { _, _ -> Result.failure(AN_EXCEPTION) },
+        ).apply {
+            givenGetRoomResult(
+                A_ROOM_ID,
+                FakeJoinedRoom(
+                    baseRoom = FakeBaseRoom(initialRoomInfo = aRoomInfo(isDirect = false)),
+                    inviteUserResult = inviteUserResult,
+                ),
+            )
+        }
+        val presenter = createDefaultInvitePeoplePresenter(
+            joinedRoom = null,
+            roomId = A_ROOM_ID,
+            sourceRoomId = null,
+            isStoa = true,
+            matrixClient = matrixClient,
+            agentClusterRefreshSignal = refreshSignal,
+            coroutineDispatchers = testCoroutineDispatchers(useUnconfinedTestDispatcher = true),
+        )
+        presenter.test {
+            val initialState = awaitItem()
+            skipItems(1)
+            initialState.eventSink(DefaultInvitePeopleEvent.ToggleUser(bob))
+            delay(100)
+            awaitItemAsDefault().eventSink(InvitePeopleEvent.SendInvites)
+            delay(1_000)
+
+            // The invite still completes despite the m.direct write failing.
+            inviteUserResult.assertions().isCalledOnce().with(value(bob.userId))
+            // A failed write must not signal a refresh.
+            assertThat(refreshSignal.requestRefreshCalls).isEqualTo(0)
+
+            // The action reaches a terminal (ready) state — the failed write did not fail the invite.
+            val finalState = awaitLastSequentialItem() as DefaultInvitePeopleState
+            assertThat(finalState.sendInvitesAction.isReady()).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }
 
 private suspend fun <T> ReceiveTurbine<T>.awaitItemAsDefault(): DefaultInvitePeopleState {
     return awaitItem() as DefaultInvitePeopleState
+}
+
+private class FakeAgentClusterRefreshSignal : AgentClusterRefreshSignal {
+    var requestRefreshCalls = 0
+        private set
+    override val refreshes: SharedFlow<Unit> = MutableSharedFlow()
+    override fun requestRefresh() {
+        requestRefreshCalls++
+    }
 }
 
 fun TestScope.createDefaultInvitePeoplePresenter(
@@ -1094,6 +1197,7 @@ fun TestScope.createDefaultInvitePeoplePresenter(
     coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
     appErrorStateService: AppErrorStateService = FakeAppErrorStateService(),
     matrixClient: MatrixClient = FakeMatrixClient(),
+    agentClusterRefreshSignal: AgentClusterRefreshSignal = FakeAgentClusterRefreshSignal(),
 ): DefaultInvitePeoplePresenter {
     return DefaultInvitePeoplePresenter(
         joinedRoom = joinedRoom,
@@ -1105,5 +1209,6 @@ fun TestScope.createDefaultInvitePeoplePresenter(
         sessionCoroutineScope = backgroundScope,
         appErrorStateService = appErrorStateService,
         matrixClient = matrixClient,
+        agentClusterRefreshSignal = agentClusterRefreshSignal,
     )
 }

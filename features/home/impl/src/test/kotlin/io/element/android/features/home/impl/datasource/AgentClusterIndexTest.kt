@@ -8,6 +8,7 @@
 package io.element.android.features.home.impl.datasource
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.home.api.AgentClusterRefreshSignal
 import io.element.android.features.home.api.RoomSummariesProvider
 import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.features.home.api.model.RoomSummaryDisplayType
@@ -19,9 +20,11 @@ import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.aRoomMember
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -48,9 +51,11 @@ class AgentClusterIndexTest {
     private fun TestScope.indexFor(
         client: FakeMatrixClient,
         provider: FakeRoomSummariesProvider = FakeRoomSummariesProvider(),
+        refreshSignal: AgentClusterRefreshSignal = DefaultAgentClusterRefreshSignal(),
     ) = AgentClusterIndex(
         matrixClient = client,
         roomSummariesProvider = provider,
+        refreshSignal = refreshSignal,
         sessionCoroutineScope = backgroundScope,
     )
 
@@ -149,5 +154,35 @@ class AgentClusterIndexTest {
             )
         )
         assertThat(fetchCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `a refresh signal re reads m direct and picks up a newly written room without restart`() = runTest {
+        val refreshSignal = DefaultAgentClusterRefreshSignal()
+        val dmRoom = RoomId("!dm:home.arpa")
+        val topicRoom = RoomId("!topic:home.arpa")
+        val newRoom = RoomId("!new:home.arpa")
+        var mDirect = """{"@deckard:home.arpa":["!dm:home.arpa","!topic:home.arpa"]}"""
+        val client = FakeMatrixClient().apply {
+            getAccountDataLambda = { Result.success(mDirect) }
+        }
+        // An unconfined dispatcher runs the init{} collectors eagerly and resumes them synchronously
+        // on requestRefresh(), so the never-completing collect loop can be exercised deterministically
+        // (the injected backgroundScope is deliberately never driven by the foreground scheduler).
+        val index = AgentClusterIndex(
+            matrixClient = client,
+            roomSummariesProvider = FakeRoomSummariesProvider(),
+            refreshSignal = refreshSignal,
+            sessionCoroutineScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+        // The init{} refresh() has already run eagerly on the unconfined dispatcher.
+        assertThat(index.clusters.value.single().memberRoomIds).containsExactly(dmRoom, topicRoom)
+
+        // The Stoa flow writes a new room into m.direct for the agent, then signals the index to
+        // re-read. No app restart — the session-scope signal is the re-keyed trigger.
+        mDirect = """{"@deckard:home.arpa":["!dm:home.arpa","!topic:home.arpa","!new:home.arpa"]}"""
+        refreshSignal.requestRefresh()
+
+        assertThat(index.clusters.value.single().memberRoomIds).containsExactly(dmRoom, topicRoom, newRoom)
     }
 }

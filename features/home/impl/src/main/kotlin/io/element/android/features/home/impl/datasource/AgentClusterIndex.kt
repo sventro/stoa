@@ -9,6 +9,7 @@ package io.element.android.features.home.impl.datasource
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.features.home.api.AgentClusterRefreshSignal
 import io.element.android.features.home.api.RoomSummariesProvider
 import io.element.android.features.home.api.model.RoomListRoomSummary
 import io.element.android.features.home.api.model.RoomSummaryDisplayType
@@ -42,18 +43,25 @@ private const val M_DIRECT_EVENT_TYPE = "m.direct"
  * cluster value. m.direct is never written — this feature only reads it (the Stoa invite flow remains
  * the sole writer).
  *
- * Re-fetch trigger (F-2 2b): the index re-reads m.direct when the visible summary list contains a
- * 2-member DM whose roomId is not covered by the current snapshot — i.e. a genuinely new DM the
- * snapshot hasn't seen yet. This is observable from the summary list alone (unlike the spec's
- * "uncovered room id" phrasing, which was a no-op because a member only exists *within* the snapshot).
- * The trigger is deduplicated on the uncovered-id set so a human DM that is legitimately absent from
- * m.direct does not cause an infinite re-read loop.
+ * Re-fetch triggers (two, non-overlapping):
+ *
+ * 1. [AgentClusterRefreshSignal] — the Stoa invite flow fires it after successfully writing m.direct,
+ *    and the index re-reads. This is the re-keyed trigger for freshly-created Stoa rooms: the summary
+ *    list trigger below is circular for them (a fresh room's `isDm` is false precisely because
+ *    m.direct has not been read yet).
+ *
+ * 2. The summary-list trigger (F-2 2b) — the index re-reads m.direct when the visible summary list
+ *    contains a 2-member DM whose roomId is not covered by the current snapshot. Observable from the
+ *    summary list alone (unlike the spec's "uncovered room id" phrasing, which was a no-op because a
+ *    member only exists *within* the snapshot). Deduplicated on the uncovered-id set so a human DM
+ *    legitimately absent from m.direct does not cause an infinite re-read loop.
  */
 @Inject
 @SingleIn(SessionScope::class)
 class AgentClusterIndex(
     private val matrixClient: MatrixClient,
     private val roomSummariesProvider: RoomSummariesProvider,
+    private val refreshSignal: AgentClusterRefreshSignal,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) {
     private val _clusters = MutableStateFlow<ImmutableList<AgentCluster>>(persistentListOf())
@@ -67,6 +75,11 @@ class AgentClusterIndex(
             refresh()
             roomSummariesProvider.roomSummaries.collect { summaries ->
                 maybeRefresh(summaries)
+            }
+        }
+        sessionCoroutineScope.launch {
+            refreshSignal.refreshes.collect {
+                refresh()
             }
         }
     }

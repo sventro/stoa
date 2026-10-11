@@ -24,6 +24,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.features.home.api.AgentClusterRefreshSignal
 import io.element.android.features.invitepeople.api.InvitePeopleEvent
 import io.element.android.features.invitepeople.api.InvitePeoplePresenter
 import io.element.android.features.invitepeople.api.InvitePeopleState
@@ -73,6 +74,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import timber.log.Timber
 
 private const val MAX_SUGGESTIONS_COUNT = 5
 private const val M_DIRECT_EVENT_TYPE = "m.direct"
@@ -88,6 +90,7 @@ class DefaultInvitePeoplePresenter(
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
     private val appErrorStateService: AppErrorStateService,
     private val matrixClient: MatrixClient,
+    private val agentClusterRefreshSignal: AgentClusterRefreshSignal,
 ) : InvitePeoplePresenter {
     @AssistedFactory
     @ContributesBinding(SessionScope::class)
@@ -312,8 +315,12 @@ class DefaultInvitePeoplePresenter(
             // when invitees are present at create-time, and Stoa invites at AddPeople), so
             // isDirect is false precisely because this merge has not run yet. See F1 ruling.
             if (isStoa) {
+                var wroteDirect = false
                 selectedUsers.forEach { user ->
-                    mergeMDirectAccountData(room.roomId, user.userId)
+                    wroteDirect = mergeMDirectAccountData(room.roomId, user.userId) || wroteDirect
+                }
+                if (wroteDirect) {
+                    agentClusterRefreshSignal.requestRefresh()
                 }
             }
 
@@ -325,9 +332,12 @@ class DefaultInvitePeoplePresenter(
      * Merges [roomId] into the `m.direct` account-data map under [invitee], preserving any existing
      * entries. The event is keyed by the other user, matching the server evidence
      * (`{"@deckard:home.arpa": ["!roomId"]}`), and must be a global account-data read-modify-write.
-     * Failures are ignored — the room is already created; a failed marker only delays clustering.
+     *
+     * Returns true when the write succeeded. A failure is logged (never thrown), so the invite
+     * coroutine is not killed and the caller can skip signalling a refresh — the room is already
+     * created; a failed marker only delays clustering.
      */
-    private suspend fun mergeMDirectAccountData(roomId: RoomId, invitee: UserId) {
+    private suspend fun mergeMDirectAccountData(roomId: RoomId, invitee: UserId): Boolean {
         val existingJson = matrixClient.getAccountData(M_DIRECT_EVENT_TYPE).getOrNull()
         val current = existingJson
             ?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() as? JsonObject }
@@ -352,7 +362,11 @@ class DefaultInvitePeoplePresenter(
                 put(invitee.value, JsonArray(roomIds.map { JsonPrimitive(it) }))
             }
         }
-        matrixClient.setAccountData(M_DIRECT_EVENT_TYPE, merged.toString())
+        return matrixClient.setAccountData(M_DIRECT_EVENT_TYPE, merged.toString())
+            .onFailure { error ->
+                Timber.e(error, "Failed to update m.direct for invitee %s", invitee.value)
+            }
+            .isSuccess
     }
 
     private fun CoroutineScope.createRoomFromDm(

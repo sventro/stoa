@@ -37,6 +37,7 @@ class DefaultAgentClusterMembershipTest {
     private fun TestScope.indexFor(client: FakeMatrixClient): AgentClusterIndex = AgentClusterIndex(
         matrixClient = client,
         roomSummariesProvider = FakeRoomSummariesProvider(),
+        refreshSignal = DefaultAgentClusterRefreshSignal(),
         sessionCoroutineScope = backgroundScope,
     )
 
