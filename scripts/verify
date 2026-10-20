@@ -59,6 +59,7 @@ DEFAULT_MODULES = [
 FULL_MODULES = [
     "features/messages/impl",
     "libraries/designsystem",
+    "libraries/textcomposer/impl",
 ]
 
 # --- Baseline quarantine (exact class::name) ------------------------------------

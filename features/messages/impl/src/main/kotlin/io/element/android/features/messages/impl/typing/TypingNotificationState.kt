@@ -9,6 +9,7 @@
 package io.element.android.features.messages.impl.typing
 
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * State for the typing notification view.
@@ -18,6 +19,17 @@ data class TypingNotificationState(
     val renderTypingNotifications: Boolean,
     /** The room members currently typing. */
     val typingMembers: ImmutableList<TypingRoomMember>,
-    /** Whether to reserve space for the typing notifications at the bottom of the timeline. */
-    val reserveSpace: Boolean,
+)
+
+internal fun aTypingNotificationState(
+    typingMembers: List<TypingRoomMember> = emptyList(),
+) = TypingNotificationState(
+    renderTypingNotifications = true,
+    typingMembers = typingMembers.toImmutableList(),
+)
+
+internal fun aTypingRoomMember(
+    disambiguatedDisplayName: String = "@alice:example.com",
+) = TypingRoomMember(
+    disambiguatedDisplayName = disambiguatedDisplayName,
 )

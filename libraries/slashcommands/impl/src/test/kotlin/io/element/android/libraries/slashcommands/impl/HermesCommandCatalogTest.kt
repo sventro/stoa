@@ -17,6 +17,7 @@ class HermesCommandCatalogTest {
             "/new", "/status", "/model", "/sethome", "/usage", "/queue", "/steer", "/goal", "/help", "/commands",
             "/stop", "/context", "/compress", "/resume", "/title", "/btw", "/bg", "/agents", "/heartbeat", "/save",
             "/retry", "/insights", "/profile", "/reasoning", "/fast", "/memory", "/skills", "/verbose", "/yolo", "/approvals",
+            "/voice", "/approve", "/deny", "/pause", "/undo", "/branch", "/sessions", "/whoami", "/version",
         )
         assertThat(HermesCommandCatalog.entries.map { it.command }.toSet()).isEqualTo(expected)
     }

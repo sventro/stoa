@@ -36,7 +36,6 @@ import io.element.android.features.messages.impl.timeline.factories.TimelineItem
 import io.element.android.features.messages.impl.timeline.factories.TimelineItemsFactoryConfig
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
-import io.element.android.features.messages.impl.typing.TypingNotificationState
 import io.element.android.features.messages.impl.userEventPermissions
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.libraries.architecture.AsyncData
@@ -117,11 +116,6 @@ class PinnedMessagesListPresenter(
                     roomCallState = aStandByCallState(),
                     // don't compute this value or the pin icon will be shown
                     pinnedEventIds = persistentListOf(),
-                    typingNotificationState = TypingNotificationState(
-                        renderTypingNotifications = false,
-                        typingMembers = persistentListOf(),
-                        reserveSpace = false,
-                    ),
                     predecessorRoom = room.predecessorRoom(),
                 )
             }

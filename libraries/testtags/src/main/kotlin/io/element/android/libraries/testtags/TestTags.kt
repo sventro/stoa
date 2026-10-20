@@ -123,6 +123,12 @@ object TestTags {
     val timelineItemSenderName = TestTag("timeline_item-sender_name")
 
     /**
+     * Messages top bar: the typing subtitle slot and the animated typing dots.
+     */
+    val typingSubtitle = TestTag("typing_subtitle")
+    val typingDots = TestTag("typing_dots")
+
+    /**
      * Search field.
      */
     val searchTextField = TestTag("search_text_field")

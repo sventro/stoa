@@ -37,7 +37,6 @@ class VirtualItemFactory(
             )
             VirtualTimelineItem.ReadMarker -> null
             VirtualTimelineItem.RoomBeginning -> null
-            VirtualTimelineItem.TypingNotification -> null
         }
     }
 }

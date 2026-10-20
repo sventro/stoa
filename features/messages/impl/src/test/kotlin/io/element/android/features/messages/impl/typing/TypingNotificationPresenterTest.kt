@@ -8,7 +8,6 @@
 
 package io.element.android.features.messages.impl.typing
 
-import app.cash.turbine.Event
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -41,7 +40,6 @@ class TypingNotificationPresenterTest {
             val initialState = awaitItem()
             assertThat(initialState.renderTypingNotifications).isTrue()
             assertThat(initialState.typingMembers).isEmpty()
-            assertThat(initialState.reserveSpace).isFalse()
         }
     }
 
@@ -76,7 +74,7 @@ class TypingNotificationPresenterTest {
             )
             // Preferences changes again
             sessionPreferencesStore.setRenderTypingNotifications(false)
-            skipItems(2)
+            skipItems(1)
             val finalState = awaitItem()
             assertThat(finalState.renderTypingNotifications).isFalse()
             assertThat(finalState.typingMembers).isEmpty()
@@ -101,7 +99,6 @@ class TypingNotificationPresenterTest {
             )
             // User stops typing
             typingMembersFlow.emit(emptyList())
-            skipItems(1)
             val finalState = awaitItem()
             assertThat(finalState.typingMembers).isEmpty()
         }
@@ -137,7 +134,6 @@ class TypingNotificationPresenterTest {
             )
             // User stops typing
             typingMembersFlow.emit(emptyList())
-            skipItems(1)
             val finalState = awaitItem()
             assertThat(finalState.typingMembers).isEmpty()
         }
@@ -166,37 +162,12 @@ class TypingNotificationPresenterTest {
                     listOf(aKnownRoomMember).toImmutableList()
                 )
             )
-            skipItems(1)
             val finalState = awaitItem()
             assertThat(finalState.typingMembers.first()).isEqualTo(
                 TypingRoomMember(
                     disambiguatedDisplayName = "Alice Doe (@bob:server.org)",
                 )
             )
-        }
-    }
-
-    @Test
-    fun `present - reserveSpace becomes true once we get the first typing notification with room members`() = runTest {
-        val typingMembersFlow = MutableStateFlow<List<UserId>>(emptyList())
-        val room = FakeJoinedRoom(roomTypingMembersFlow = typingMembersFlow)
-        val presenter = createPresenter(joinedRoom = room)
-        presenter.test {
-            val initialState = awaitItem()
-            assertThat(initialState.typingMembers).isEmpty()
-            typingMembersFlow.emit(listOf(A_USER_ID_2))
-            skipItems(1)
-            val updatedTypingState = awaitItem()
-            assertThat(updatedTypingState.reserveSpace).isTrue()
-            // User stops typing
-            typingMembersFlow.emit(emptyList())
-            // Is still true for all future events
-            val futureEvents = cancelAndConsumeRemainingEvents()
-            for (event in futureEvents) {
-                if (event is Event.Item) {
-                    assertThat(event.value.reserveSpace).isTrue()
-                }
-            }
         }
     }
 

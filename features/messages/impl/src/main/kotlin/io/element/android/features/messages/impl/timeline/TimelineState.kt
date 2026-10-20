@@ -14,7 +14,6 @@ import io.element.android.features.messages.impl.timeline.components.MessageShie
 import io.element.android.features.messages.impl.timeline.model.NewEventState
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
-import io.element.android.features.messages.impl.typing.TypingNotificationState
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UniqueId
@@ -86,7 +85,6 @@ data class TimelineRoomInfo(
     val userHasPermissionToSendReaction: Boolean,
     val roomCallState: RoomCallState,
     val pinnedEventIds: ImmutableList<EventId>,
-    val typingNotificationState: TypingNotificationState,
     val predecessorRoom: PredecessorRoom?,
 )
 

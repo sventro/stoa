@@ -9,11 +9,9 @@
 package io.element.android.features.messages.impl.typing
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProduceStateScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,18 +48,9 @@ class TypingNotificationPresenter(
             }
         }
 
-        // This will keep the space reserved for the typing notifications after the first one is displayed
-        var reserveSpace by remember { mutableStateOf(false) }
-        LaunchedEffect(renderTypingNotifications, typingMembersState) {
-            if (renderTypingNotifications && typingMembersState.isNotEmpty()) {
-                reserveSpace = true
-            }
-        }
-
         return TypingNotificationState(
             renderTypingNotifications = renderTypingNotifications,
             typingMembers = typingMembersState,
-            reserveSpace = reserveSpace,
         )
     }
 

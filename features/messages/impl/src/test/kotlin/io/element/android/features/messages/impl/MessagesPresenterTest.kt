@@ -40,6 +40,9 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemPollContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.protection.aTimelineProtectionState
+import io.element.android.features.messages.impl.typing.TypingNotificationPresenter
+import io.element.android.features.messages.impl.typing.TypingNotificationState
+import io.element.android.features.messages.impl.typing.aTypingNotificationState
 import io.element.android.features.messages.test.timeline.FakeHtmlConverterProvider
 import io.element.android.features.messages.test.timeline.voicemessages.composer.FakeDefaultVoiceMessageComposerPresenterFactory
 import io.element.android.features.roomcall.api.aStandByCallState
@@ -101,6 +104,7 @@ import io.element.android.libraries.matrix.test.room.threads.FakeThreadsListServ
 import io.element.android.libraries.matrix.test.timeline.FakeTimeline
 import io.element.android.libraries.matrix.test.timeline.aTimelineItemDebugInfo
 import io.element.android.libraries.matrix.ui.messages.reply.InReplyToDetails
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
@@ -1501,6 +1505,40 @@ class MessagesPresenterTest {
         canPinUnpin = canPinUnpin,
     )
 
+    @Test
+    fun `present - typing notification state follows the room typing members`() = runTest {
+        val typingMembersFlow = MutableStateFlow<List<UserId>>(emptyList())
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomPermissions = roomPermissions(),
+            ),
+            roomTypingMembersFlow = typingMembersFlow,
+            liveTimeline = FakeTimeline(),
+            typingNoticeResult = { Result.success(Unit) },
+        )
+        val presenter = createMessagesPresenter(
+            joinedRoom = room,
+            typingNotificationPresenter = TypingNotificationPresenter(
+                room = room,
+                sessionPreferencesStore = InMemorySessionPreferencesStore(
+                    isRenderTypingNotificationsEnabled = true,
+                ),
+            ),
+        )
+        presenter.testWithLifecycleOwner {
+            val initialState = consumeItemsUntilTimeout().last()
+            assertThat(initialState.typingNotificationState.typingMembers).isEmpty()
+            typingMembersFlow.emit(listOf(A_USER_ID_2))
+            val typingState = consumeItemsUntilTimeout().last()
+            assertThat(typingState.typingNotificationState.typingMembers).hasSize(1)
+            assertThat(typingState.typingNotificationState.typingMembers.first().disambiguatedDisplayName)
+                .isEqualTo(A_USER_ID_2.value)
+            typingMembersFlow.emit(emptyList())
+            val emptyState = consumeItemsUntilTimeout().last()
+            assertThat(emptyState.typingNotificationState.typingMembers).isEmpty()
+        }
+    }
+
     private fun TestScope.createMessagesPresenter(
         coroutineDispatchers: CoroutineDispatchers = testCoroutineDispatchers(),
         timeline: Timeline = FakeTimeline(),
@@ -1539,6 +1577,7 @@ class MessagesPresenterTest {
         addRecentEmoji: AddRecentEmoji = AddRecentEmoji { _ -> lambdaError() },
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
+        typingNotificationPresenter: Presenter<TypingNotificationState> = { aTypingNotificationState() },
     ): MessagesPresenter {
         return MessagesPresenter(
             navigator = navigator,
@@ -1555,6 +1594,7 @@ class MessagesPresenterTest {
             readReceiptBottomSheetPresenter = { aReadReceiptBottomSheetState() },
             pinnedMessagesBannerPresenter = { aLoadedPinnedMessagesBannerState() },
             roomCallStatePresenter = { aStandByCallState() },
+            typingNotificationPresenter = typingNotificationPresenter,
             roomMemberModerationPresenter = roomMemberModerationPresenter,
             snackbarDispatcher = SnackbarDispatcher(),
             dispatchers = coroutineDispatchers,

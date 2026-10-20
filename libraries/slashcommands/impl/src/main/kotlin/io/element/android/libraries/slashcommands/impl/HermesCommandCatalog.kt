@@ -23,7 +23,7 @@ internal data class HermesCommand(
 )
 
 /**
- * The owner-ruled seed: the 30 gateway commands WITHOUT the rewriter tranche (/plan /learn /review
+ * The owner-ruled seed: the 39 gateway commands WITHOUT the rewriter tranche (/plan /learn /review
  * /refine /loop /subgoal — held for v2). `/topic` is deliberately absent: it collides with the
  * client's own `/topic` command (`Command.TOPIC`), which transforms it into an `m.room.topic` state
  * event and never lets it reach the gateway. The no-collision contract is enforced by
@@ -42,6 +42,10 @@ internal object HermesCommandCatalog {
         HermesCommand("/new", "[name]", "Start a new session (fresh session ID + history)"),
         HermesCommand("/stop", null, "Kill all running background processes"),
         HermesCommand("/status", null, "Show session, model, token, and context info"),
+        HermesCommand("/voice", "[on|off|tts|status]", "Toggle voice mode"),
+        HermesCommand("/approve", "[session|always]", "Approve a pending dangerous command"),
+        HermesCommand("/deny", "[all] [reason]", "Deny a pending dangerous command (optionally with a reason)"),
+        HermesCommand("/pause", "[reason | off]", "Pause new work globally (emergency stop); '/pause off' resumes"),
         HermesCommand("/commands", "[page]", "Browse all commands and skills (paginated)"),
         HermesCommand("/queue", "<prompt>", "Queue a prompt for the next turn (doesn't interrupt)"),
         HermesCommand("/steer", "<prompt>", "Inject a message after the next tool call without interrupting"),
@@ -49,6 +53,9 @@ internal object HermesCommandCatalog {
         HermesCommand("/bg", "<prompt>", "Run a prompt in a separate background session"),
         HermesCommand("/retry", null, "Retry the last message (resend to agent)"),
         HermesCommand("/resume", "[name]", "Resume a previously-named session"),
+        HermesCommand("/undo", "[N]", "Back up N user turns and re-prompt (default 1)"),
+        HermesCommand("/branch", "[--here] [name]", "Branch the current session (new thread on Discord/Telegram/Slack/Matrix; --here stays here)"),
+        HermesCommand("/sessions", null, "Browse and resume previous sessions"),
         HermesCommand("/title", "[name]", "Set a title for the current session"),
         HermesCommand("/model", "[model] [--provider name] [--global|--session] [--refresh]", "Switch model (session-scoped; --global to persist)"),
         HermesCommand("/reasoning", "[level|show|hide|full|clamp] [--global]", "Manage reasoning effort and display"),
@@ -65,6 +72,8 @@ internal object HermesCommandCatalog {
         HermesCommand("/save", "<json|md|html> [filename] [redact]", "Export the current conversation (bare /save shows usage)"),
         HermesCommand("/insights", "[days]", "Show usage insights and analytics"),
         HermesCommand("/profile", null, "Show active profile name and home directory"),
+        HermesCommand("/whoami", null, "Show your slash command access (admin / user)"),
+        HermesCommand("/version", null, "Show Hermes Agent version"),
         HermesCommand("/verbose", null, "Cycle tool progress display: off -> new -> all -> verbose"),
         HermesCommand("/yolo", null, "Toggle YOLO mode (skip all dangerous command approvals)"),
         HermesCommand("/approvals", "[manual|smart|off]", "Show or set the persistent dangerous-command approval mode"),

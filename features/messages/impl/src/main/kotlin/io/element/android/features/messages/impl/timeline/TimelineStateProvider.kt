@@ -26,8 +26,6 @@ import io.element.android.features.messages.impl.timeline.model.event.aTimelineI
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.virtual.aTimelineItemDaySeparatorModel
 import io.element.android.features.messages.impl.timeline.sendfailure.SendFailureDialogState
-import io.element.android.features.messages.impl.typing.TypingNotificationState
-import io.element.android.features.messages.impl.typing.aTypingNotificationState
 import io.element.android.features.roomcall.api.aStandByCallState
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
@@ -284,7 +282,6 @@ internal fun aTimelineRoomInfo(
     isDm: Boolean = false,
     userHasPermissionToSendMessage: Boolean = true,
     pinnedEventIds: List<EventId> = emptyList(),
-    typingNotificationState: TypingNotificationState = aTypingNotificationState(),
     predecessorRoom: PredecessorRoom? = null,
 ) = TimelineRoomInfo(
     currentUserId = currentUserId,
@@ -294,6 +291,5 @@ internal fun aTimelineRoomInfo(
     userHasPermissionToSendReaction = true,
     roomCallState = aStandByCallState(),
     pinnedEventIds = pinnedEventIds.toImmutableList(),
-    typingNotificationState = typingNotificationState,
     predecessorRoom = predecessorRoom,
 )

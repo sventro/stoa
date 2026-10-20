@@ -53,7 +53,7 @@ class RustTimelineTest {
                 )
             )
             with(awaitItem()) {
-                assertThat(size).isEqualTo(2)
+                assertThat(size).isEqualTo(1)
                 // The loading
                 assertThat((get(0) as MatrixTimelineItem.Virtual).virtual).isEqualTo(
                     VirtualTimelineItem.LoadingIndicator(
@@ -61,8 +61,6 @@ class RustTimelineTest {
                         timestamp = A_FAKE_TIMESTAMP,
                     )
                 )
-                // Typing notification
-                assertThat((get(1) as MatrixTimelineItem.Virtual).virtual).isEqualTo(VirtualTimelineItem.TypingNotification)
             }
             systemClock.epochMillisResult = A_FAKE_TIMESTAMP + 1
             // Start pagination
@@ -74,7 +72,7 @@ class RustTimelineTest {
             inner.emitPaginationStatus(PaginationStatus.Idle(hitTimelineStart = false))
             // expect an item to be emitted, with an updated timestamp
             with(awaitItem()) {
-                assertThat(size).isEqualTo(2)
+                assertThat(size).isEqualTo(1)
                 // The loading
                 assertThat((get(0) as MatrixTimelineItem.Virtual).virtual).isEqualTo(
                     VirtualTimelineItem.LoadingIndicator(
@@ -82,8 +80,6 @@ class RustTimelineTest {
                         timestamp = A_FAKE_TIMESTAMP + 1,
                     )
                 )
-                // Typing notification
-                assertThat((get(1) as MatrixTimelineItem.Virtual).virtual).isEqualTo(VirtualTimelineItem.TypingNotification)
             }
         }
     }
