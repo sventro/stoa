@@ -26,6 +26,9 @@ class InMemoryAppPreferencesStore(
     hideInviteAvatars: Boolean? = null,
     timelineMediaPreviewValue: MediaPreviewValue? = null,
     theme: String? = null,
+    appearanceTheme: String? = null,
+    appearanceAccent: String? = null,
+    appearanceMessageColor: String? = null,
     liveLocationMinimumDistanceUpdate: Int = 10,
     logLevel: LogLevel = LogLevel.INFO,
     traceLogPacks: Set<TraceLogPack> = emptySet(),
@@ -41,6 +44,9 @@ class InMemoryAppPreferencesStore(
     private val isOtherAccountsExpanded = MutableStateFlow(isOtherAccountsExpanded)
     private val customElementCallBaseUrl = MutableStateFlow(customElementCallBaseUrl)
     private val theme = MutableStateFlow(theme)
+    private val appearanceTheme = MutableStateFlow(appearanceTheme)
+    private val appearanceAccent = MutableStateFlow(appearanceAccent)
+    private val appearanceMessageColor = MutableStateFlow(appearanceMessageColor)
     private val liveLocationMinimumDistanceUpdate = MutableStateFlow(liveLocationMinimumDistanceUpdate)
     private val logLevel = MutableStateFlow(logLevel)
     private val tracingLogPacks = MutableStateFlow(traceLogPacks)
@@ -84,6 +90,30 @@ class InMemoryAppPreferencesStore(
 
     override fun getThemeFlow(): Flow<String?> {
         return theme
+    }
+
+    override suspend fun setAppearanceTheme(theme: String) {
+        appearanceTheme.value = theme
+    }
+
+    override fun getAppearanceThemeFlow(): Flow<String?> {
+        return appearanceTheme
+    }
+
+    override suspend fun setAppearanceAccent(accent: String) {
+        appearanceAccent.value = accent
+    }
+
+    override fun getAppearanceAccentFlow(): Flow<String?> {
+        return appearanceAccent
+    }
+
+    override suspend fun setAppearanceMessageColor(color: String) {
+        appearanceMessageColor.value = color
+    }
+
+    override fun getAppearanceMessageColorFlow(): Flow<String?> {
+        return appearanceMessageColor
     }
 
     override suspend fun setLiveLocationMinimumDistanceInMetersUpdate(value: Int) {

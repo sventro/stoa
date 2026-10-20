@@ -32,6 +32,9 @@ import kotlinx.coroutines.flow.map
 private val developerModeKey = booleanPreferencesKey("developerMode")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
+private val appearanceThemeKey = stringPreferencesKey("appearanceTheme")
+private val appearanceAccentKey = stringPreferencesKey("appearanceAccent")
+private val appearanceMessageColorKey = stringPreferencesKey("appearanceMessageColor")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -95,6 +98,42 @@ class DefaultAppPreferencesStore(
     override fun getThemeFlow(): Flow<String?> {
         return store.data.map { prefs ->
             prefs[themeKey]
+        }
+    }
+
+    override suspend fun setAppearanceTheme(theme: String) {
+        store.edit { prefs ->
+            prefs[appearanceThemeKey] = theme
+        }
+    }
+
+    override fun getAppearanceThemeFlow(): Flow<String?> {
+        return store.data.map { prefs ->
+            prefs[appearanceThemeKey]
+        }
+    }
+
+    override suspend fun setAppearanceAccent(accent: String) {
+        store.edit { prefs ->
+            prefs[appearanceAccentKey] = accent
+        }
+    }
+
+    override fun getAppearanceAccentFlow(): Flow<String?> {
+        return store.data.map { prefs ->
+            prefs[appearanceAccentKey]
+        }
+    }
+
+    override suspend fun setAppearanceMessageColor(color: String) {
+        store.edit { prefs ->
+            prefs[appearanceMessageColorKey] = color
+        }
+    }
+
+    override fun getAppearanceMessageColorFlow(): Flow<String?> {
+        return store.data.map { prefs ->
+            prefs[appearanceMessageColorKey]
         }
     }
 

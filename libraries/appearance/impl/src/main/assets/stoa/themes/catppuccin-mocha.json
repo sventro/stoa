@@ -1,0 +1,184 @@
+{
+  "author": "Catppuccin",
+  "dark": {
+    "accentSource": "primary",
+    "info": "#89b4fa",
+    "link": null,
+    "success": "#a6e3a1",
+    "surfaces": {
+      "background": "#1e1e2e",
+      "border": "#45475a",
+      "card": "#181825",
+      "destructive": "#f38ba8",
+      "destructiveForeground": "#11111b",
+      "foreground": "#cdd6f4",
+      "muted": "#313244",
+      "mutedForeground": "#a6adc8",
+      "popover": "#181825",
+      "primary": "#cba6f7",
+      "primaryForeground": "#11111b",
+      "ring": "#cba6f7",
+      "secondary": "#313244",
+      "warning": "#f9e2af",
+      "warningForeground": "#000000"
+    }
+  },
+  "defaultAccentSwatch": "mauve",
+  "defaultMessageSwatch": "default",
+  "id": "catppuccin-mocha",
+  "license": "MIT",
+  "light": {
+    "accentSource": "primary",
+    "info": "#1e66f5",
+    "link": null,
+    "success": "#40a02b",
+    "surfaces": {
+      "background": "#eff1f5",
+      "border": "#ccd0da",
+      "card": "#e6e9ef",
+      "destructive": "#d20f39",
+      "destructiveForeground": "#eff1f5",
+      "foreground": "#4c4f69",
+      "muted": "#bcc0cc",
+      "mutedForeground": "#6c6f85",
+      "popover": "#e6e9ef",
+      "primary": "#8839ef",
+      "primaryForeground": "#ffffff",
+      "ring": "#7287fd",
+      "secondary": "#ccd0da",
+      "warning": "#df8e1d",
+      "warningForeground": "#eff1f5"
+    }
+  },
+  "modeAvailability": "dual",
+  "name": "Catppuccin Mocha",
+  "sourceUrl": "https://superset.sh/marketplace/themes/catppuccin-mocha.json",
+  "swatches": [
+    {
+      "dark": {
+        "accent": null,
+        "message": {
+          "bg": "#313244",
+          "fg": "#cdd6f4"
+        }
+      },
+      "id": "default",
+      "light": {
+        "accent": null,
+        "message": {
+          "bg": "#ccd0da",
+          "fg": "#4c4f69"
+        }
+      },
+      "name": "Default"
+    },
+    {
+      "dark": {
+        "accent": "#cba6f7",
+        "message": {
+          "bg": "#2b2738",
+          "fg": "#cba6f7"
+        }
+      },
+      "id": "mauve",
+      "light": {
+        "accent": "#8839ef",
+        "message": {
+          "bg": "#ede7fc",
+          "fg": "#54189f"
+        }
+      },
+      "name": "Mauve"
+    },
+    {
+      "dark": {
+        "accent": "#f38ba8",
+        "message": {
+          "bg": "#3a2830",
+          "fg": "#f38ba8"
+        }
+      },
+      "id": "red",
+      "light": {
+        "accent": "#d20f39",
+        "message": {
+          "bg": "#fbe4e8",
+          "fg": "#9c0b2b"
+        }
+      },
+      "name": "Red"
+    },
+    {
+      "dark": {
+        "accent": "#a6e3a1",
+        "message": {
+          "bg": "#1e2f1a",
+          "fg": "#a6e3a1"
+        }
+      },
+      "id": "green",
+      "light": null,
+      "name": "Green"
+    },
+    {
+      "dark": {
+        "accent": "#f9e2af",
+        "message": {
+          "bg": "#2f2b1b",
+          "fg": "#f9e2af"
+        }
+      },
+      "id": "yellow",
+      "light": null,
+      "name": "Yellow"
+    },
+    {
+      "dark": {
+        "accent": "#89b4fa",
+        "message": {
+          "bg": "#202a3b",
+          "fg": "#89b4fa"
+        }
+      },
+      "id": "blue",
+      "light": {
+        "accent": "#1e66f5",
+        "message": {
+          "bg": "#e2e9fd",
+          "fg": "#1347b0"
+        }
+      },
+      "name": "Blue"
+    },
+    {
+      "dark": {
+        "accent": "#f5c2e7",
+        "message": {
+          "bg": "#31242f",
+          "fg": "#f5c2e7"
+        }
+      },
+      "id": "pink",
+      "light": null,
+      "name": "Pink"
+    },
+    {
+      "dark": {
+        "accent": "#89dceb",
+        "message": {
+          "bg": "#1b2c32",
+          "fg": "#89dceb"
+        }
+      },
+      "id": "cyan",
+      "light": {
+        "accent": "#179299",
+        "message": {
+          "bg": "#d9f0f2",
+          "fg": "#0e5e63"
+        }
+      },
+      "name": "Teal"
+    }
+  ]
+}

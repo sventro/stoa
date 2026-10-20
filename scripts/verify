@@ -49,6 +49,7 @@ BOLD = "\033[1m"; RESET = "\033[0m"
 DEFAULT_MODULES = [
     "libraries/matrix/impl",
     "libraries/slashcommands/impl",
+    "libraries/appearance/impl",
     "features/createroom/impl",
     "features/invitepeople/impl",
     "features/licenses/impl",

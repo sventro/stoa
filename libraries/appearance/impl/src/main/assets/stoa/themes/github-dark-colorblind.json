@@ -1,0 +1,184 @@
+{
+  "author": "GitHub (primer/github-vscode-theme)",
+  "dark": {
+    "accentSource": "primary",
+    "info": "#58a6ff",
+    "link": null,
+    "success": "#3fb950",
+    "surfaces": {
+      "background": "#0d1117",
+      "border": "#30363d",
+      "card": "#161b22",
+      "destructive": "#da3633",
+      "destructiveForeground": "#ffa198",
+      "foreground": "#e6edf3",
+      "muted": "#21262d",
+      "mutedForeground": "#7d8590",
+      "popover": "#161b22",
+      "primary": "#2f81f7",
+      "primaryForeground": "#010409",
+      "ring": "#1f6feb",
+      "secondary": "#282e33",
+      "warning": "#e3b341",
+      "warningForeground": "#000000"
+    }
+  },
+  "defaultAccentSwatch": "blue",
+  "defaultMessageSwatch": "default",
+  "id": "github-dark-colorblind",
+  "license": "MIT",
+  "light": {
+    "accentSource": "primary",
+    "info": "#0969da",
+    "link": null,
+    "success": "#116329",
+    "surfaces": {
+      "background": "#ffffff",
+      "border": "#e1e4e8",
+      "card": "#fafbfc",
+      "destructive": "#cf222e",
+      "destructiveForeground": "#ffffff",
+      "foreground": "#1f2328",
+      "muted": "#f6f8fa",
+      "mutedForeground": "#6a737d",
+      "popover": "#fafbfc",
+      "primary": "#0969da",
+      "primaryForeground": "#ffffff",
+      "ring": "#0969da",
+      "secondary": "#fafbfc",
+      "warning": "#9a6700",
+      "warningForeground": "#ffffff"
+    }
+  },
+  "modeAvailability": "dual",
+  "name": "GitHub Dark Colorblind",
+  "sourceUrl": "https://superset.sh/marketplace/themes/github-dark-colorblind.json",
+  "swatches": [
+    {
+      "dark": {
+        "accent": null,
+        "message": {
+          "bg": "#21262d",
+          "fg": "#e6edf3"
+        }
+      },
+      "id": "default",
+      "light": {
+        "accent": null,
+        "message": {
+          "bg": "#f6f8fa",
+          "fg": "#1f2328"
+        }
+      },
+      "name": "Default"
+    },
+    {
+      "dark": {
+        "accent": "#2f81f7",
+        "message": {
+          "bg": "#0e1b2e",
+          "fg": "#79c0ff"
+        }
+      },
+      "id": "blue",
+      "light": {
+        "accent": "#0969da",
+        "message": {
+          "bg": "#ddf4ff",
+          "fg": "#0a3069"
+        }
+      },
+      "name": "Blue"
+    },
+    {
+      "dark": {
+        "accent": "#ff7b72",
+        "message": {
+          "bg": "#1e1315",
+          "fg": "#ffa198"
+        }
+      },
+      "id": "red",
+      "light": {
+        "accent": "#cf222e",
+        "message": {
+          "bg": "#ffebe9",
+          "fg": "#82071e"
+        }
+      },
+      "name": "Red"
+    },
+    {
+      "dark": {
+        "accent": "#3fb950",
+        "message": {
+          "bg": "#0d1c12",
+          "fg": "#56d364"
+        }
+      },
+      "id": "green",
+      "light": {
+        "accent": "#116329",
+        "message": {
+          "bg": "#dafbe1",
+          "fg": "#116329"
+        }
+      },
+      "name": "Green"
+    },
+    {
+      "dark": {
+        "accent": "#d29922",
+        "message": {
+          "bg": "#1e1a0d",
+          "fg": "#e3b341"
+        }
+      },
+      "id": "yellow",
+      "light": {
+        "accent": "#9a6700",
+        "message": {
+          "bg": "#fff8c5",
+          "fg": "#4d2d00"
+        }
+      },
+      "name": "Yellow"
+    },
+    {
+      "dark": {
+        "accent": "#bc8cff",
+        "message": {
+          "bg": "#1a1226",
+          "fg": "#d2a8ff"
+        }
+      },
+      "id": "magenta",
+      "light": {
+        "accent": "#8250df",
+        "message": {
+          "bg": "#fbefff",
+          "fg": "#3e1f79"
+        }
+      },
+      "name": "Magenta"
+    },
+    {
+      "dark": {
+        "accent": "#39c5cf",
+        "message": {
+          "bg": "#0b1c1f",
+          "fg": "#56d4dd"
+        }
+      },
+      "id": "cyan",
+      "light": {
+        "accent": "#1b7c83",
+        "message": {
+          "bg": "#eef8f9",
+          "fg": "#0f4b52"
+        }
+      },
+      "name": "Cyan"
+    }
+  ]
+}

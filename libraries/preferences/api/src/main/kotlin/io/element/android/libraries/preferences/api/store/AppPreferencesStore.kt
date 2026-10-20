@@ -45,6 +45,30 @@ interface AppPreferencesStore {
     fun getThemeFlow(): Flow<String?>
 
     /**
+     * @param theme the id of the Stoa appearance theme to apply.
+     */
+    suspend fun setAppearanceTheme(theme: String)
+
+    /** The id of the chosen Stoa appearance theme, or `null` when the default theme applies. */
+    fun getAppearanceThemeFlow(): Flow<String?>
+
+    /**
+     * @param accent the id of the accent swatch to apply, scoped to the selected theme.
+     */
+    suspend fun setAppearanceAccent(accent: String)
+
+    /** The id of the chosen accent swatch, or `null` when the theme's default accent applies. */
+    fun getAppearanceAccentFlow(): Flow<String?>
+
+    /**
+     * @param color the id of the user-message colour to apply, scoped to the selected theme.
+     */
+    suspend fun setAppearanceMessageColor(color: String)
+
+    /** The id of the chosen user-message colour, or `null` when the theme's default applies. */
+    fun getAppearanceMessageColorFlow(): Flow<String?>
+
+    /**
      * @param expanded true to expand the other accounts section.
      */
     suspend fun setOtherAccountsExpanded(expanded: Boolean)
