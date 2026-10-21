@@ -531,7 +531,7 @@ Are you sure you want to continue?"</string>
   <string name="login_initial_device_name_android">"%1$s Android"</string>
   <string name="preference_rageshake">"Rageshake to report bug"</string>
   <string name="screen_appearance_accent">"Accent colour"</string>
-  <string name="screen_appearance_message_color">"User message colour"</string>
+  <string name="screen_appearance_message_color">"Message bubble colour"</string>
   <string name="screen_appearance_mode">"Mode"</string>
   <string name="screen_appearance_theme">"Theme"</string>
   <string name="screen_bug_report_a11y_screenshot">"Screenshot"</string>

@@ -8,6 +8,7 @@
 package io.element.android.features.preferences.impl.appearance
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,18 +33,39 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.compound.tokens.generated.compoundColorsDark
 import io.element.android.libraries.appearance.api.StoaTheme
-import io.element.android.libraries.designsystem.atomic.atoms.SelectedIndicatorAtom
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceDropdown
 import io.element.android.libraries.designsystem.components.preferences.PreferencePage
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.ListSectionHeader
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
+
+// The selection affordance lives OUTSIDE the swatch so it never covers the colour being judged:
+// a 2dp ring offset outside the fill, plus a filled check badge in the trailing corner.
+private val SwatchRingWidth = 2.dp
+private val SwatchRingGap = 2.dp
+private val SwatchRingOffset = SwatchRingWidth + SwatchRingGap
+private val SelectionBadgeSize = 14.dp
+private val SelectionBadgeIconSize = 10.dp
+
+// Accent swatches are circles; message swatches are bubble pills.
+private val AccentSwatchSize = 40.dp
+private val AccentChipSize = AccentSwatchSize + SwatchRingOffset * 2
+private val MessageBubbleWidth = 56.dp
+private val MessageBubbleHeight = 28.dp
+private val MessageChipWidth = MessageBubbleWidth + SwatchRingOffset * 2
+private val MessageChipHeight = MessageBubbleHeight + SwatchRingOffset * 2
+private val MessageBubbleShape = RoundedCornerShape(14.dp)
+
+// Accent chips: 5 per row (48dp). Message pills: 4 per row (64dp) on a 360dp screen.
+private const val AccentChipColumns = 5
+private const val MessageChipColumns = 4
 
 @Composable
 fun AppearanceSettingsView(
@@ -94,33 +117,34 @@ private fun ThemeRow(
 ) {
     val strip = themeStrip(theme)
     ListItem(
-        modifier = Modifier.testTag(TestTags.appearanceThemeItem(theme.id)),
+        modifier = Modifier
+            .testTag(TestTags.appearanceThemeItem(theme.id))
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(ElementTheme.colors.bgSubtlePrimary)
+                        .border(1.dp, ElementTheme.colors.borderAccentPrimary)
+                } else {
+                    Modifier
+                },
+            ),
         content = {
-            Column {
-                Text(
-                    text = theme.name,
-                    style = ElementTheme.typography.fontBodyLgRegular,
-                )
-                Text(
-                    text = theme.author,
-                    style = ElementTheme.typography.fontBodySmRegular,
-                    color = ElementTheme.colors.textSecondary,
-                )
-            }
-        },
-        trailingContent = ListItemContent.Custom { enabled ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = theme.name,
+                        style = ElementTheme.typography.fontBodyLgRegular,
+                    )
+                    Text(
+                        text = theme.author,
+                        style = ElementTheme.typography.fontBodySmRegular,
+                        color = ElementTheme.colors.textSecondary,
+                    )
+                }
                 ThemeStrip(canvas = strip.first, colors = strip.second)
-                SelectedIndicatorAtom(
-                    checked = selected,
-                    enabled = enabled,
-                    modifier = Modifier.size(24.dp),
-                )
             }
         },
+        trailingContent = ListItemContent.RadioButton(selected = selected),
         onClick = onClick,
     )
 }
@@ -174,7 +198,7 @@ private fun AccentSection(state: AppearanceSettingsState) {
     // A single accent is not a choice; omit the section (palette §3.1).
     if (swatches.size <= 1) return
     ListSectionHeader(title = stringResource(CommonStrings.screen_appearance_accent))
-    SwatchGrid(count = swatches.size) { index ->
+    SwatchGrid(columns = AccentChipColumns, count = swatches.size) { index ->
         val swatch = swatches[index]
         AccentChip(
             color = swatch.color,
@@ -194,7 +218,7 @@ private fun MessageSection(state: AppearanceSettingsState) {
         side?.message?.let { MessageSwatch(id = swatch.id, name = swatch.name, background = it.bg.toColor(), foreground = it.fg.toColor()) }
     }
     ListSectionHeader(title = stringResource(CommonStrings.screen_appearance_message_color))
-    SwatchGrid(count = swatches.size) { index ->
+    SwatchGrid(columns = MessageChipColumns, count = swatches.size) { index ->
         val swatch = swatches[index]
         MessageChip(
             background = swatch.background,
@@ -217,18 +241,22 @@ private fun AccentChip(
 ) {
     Box(
         modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(color)
+            .size(AccentChipSize)
             .semantics { contentDescription = name }
             .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
     ) {
-        SelectedIndicatorAtom(
-            checked = selected,
-            enabled = true,
-            modifier = Modifier.size(20.dp),
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(AccentSwatchSize)
+                .clip(CircleShape)
+                .background(color)
+                .border(1.dp, ElementTheme.colors.borderInteractiveSecondary, CircleShape),
         )
+        if (selected) {
+            SelectionRing(shape = CircleShape, modifier = Modifier.matchParentSize())
+            SelectionBadge(modifier = Modifier.align(Alignment.BottomEnd))
+        }
     }
 }
 
@@ -243,28 +271,35 @@ private fun MessageChip(
 ) {
     Box(
         modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(background)
+            .size(MessageChipWidth, MessageChipHeight)
             .semantics { contentDescription = name }
             .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "Aa",
-            style = ElementTheme.typography.fontBodyMdMedium,
-            color = foreground,
-        )
-        SelectedIndicatorAtom(
-            checked = selected,
-            enabled = true,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(MessageBubbleWidth, MessageBubbleHeight)
+                .clip(MessageBubbleShape)
+                .background(background)
+                .border(1.dp, ElementTheme.colors.borderInteractiveSecondary, MessageBubbleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Aa",
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = foreground,
+            )
+        }
+        if (selected) {
+            SelectionRing(shape = MessageBubbleShape, modifier = Modifier.matchParentSize())
+            SelectionBadge(modifier = Modifier.align(Alignment.BottomEnd))
+        }
     }
 }
 
 @Composable
 private fun SwatchGrid(
+    columns: Int,
     count: Int,
     item: @Composable (Int) -> Unit,
 ) {
@@ -272,11 +307,54 @@ private fun SwatchGrid(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        (0 until count).toList().chunked(6).forEach { row ->
+        (0 until count).toList().chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { index -> item(index) }
             }
         }
+    }
+}
+
+/**
+ * The selection ring drawn around a selected swatch, offset outside the fill so the colour being
+ * judged is never covered. [textPrimary] at 80% keeps the ring distinguishable in grayscale in both
+ * light and dark modes, independent of the swatch colour.
+ */
+@Composable
+private fun SelectionRing(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .border(SwatchRingWidth, selectionRingColor(), shape),
+    )
+}
+
+@Composable
+private fun selectionRingColor(): Color = ElementTheme.colors.textPrimary.copy(alpha = 0.8f)
+
+/**
+ * The filled check badge for a selected swatch: a small accent-filled circle with a check punched in
+ * the screen-background colour, so it reads as a badge resting on the screen rather than on the
+ * swatch.
+ */
+@Composable
+private fun SelectionBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(SelectionBadgeSize)
+            .clip(CircleShape)
+            .background(ElementTheme.colors.bgAccentRest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = CompoundIcons.Check(),
+            contentDescription = null,
+            tint = ElementTheme.colors.bgCanvasDefault,
+            modifier = Modifier.size(SelectionBadgeIconSize),
+        )
     }
 }
 
