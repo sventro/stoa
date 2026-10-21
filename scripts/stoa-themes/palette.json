@@ -1,0 +1,1114 @@
+{
+  "$schema": "stoa.palette/round-b/1",
+  "themes": [
+    {
+      "id": "stoa",
+      "canvas": {
+        "light": "#ffffff",
+        "dark": "#101317"
+      },
+      "textPrimary": {
+        "light": "#1b1d22",
+        "dark": "#ebeef2"
+      },
+      "defaultAccentSwatch": "green",
+      "defaultMessageSwatch": "default",
+      "swatches": [
+        {
+          "id": "default",
+          "name": "Default",
+          "light": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#e1e6ec",
+              "fg": "#1b1d22"
+            },
+            "messageFgVsBg": 13.43,
+            "textPrimaryVsMessageBg": 13.43,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#323539",
+              "fg": "#ebeef2"
+            },
+            "messageFgVsBg": 10.59,
+            "textPrimaryVsMessageBg": 10.59,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "green",
+          "name": "Green",
+          "light": {
+            "accent": "#007a61",
+            "accentVsCanvas": 5.31,
+            "identity": false,
+            "message": {
+              "bg": "#c6eedb",
+              "fg": "#005c45"
+            },
+            "messageFgVsBg": 6.36,
+            "textPrimaryVsMessageBg": 13.37,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#129a78",
+            "accentVsCanvas": 5.25,
+            "identity": false,
+            "message": {
+              "bg": "#002e1b",
+              "fg": "#72d5ae"
+            },
+            "messageFgVsBg": 8.42,
+            "textPrimaryVsMessageBg": 12.83,
+            "passesGates": true
+          }
+        }
+      ],
+      "modeAvailability": "dual",
+      "rowChips": [
+        "#005c45",
+        "#007a61",
+        "#0bc491",
+        "#98e1c1"
+      ],
+      "provenance": {
+        "dark": "local: compound v10.2.3 (identity mapping, no bundle palette)",
+        "light": "local: compound v10.2.3 (identity mapping, no bundle palette)"
+      },
+      "accentCount": {
+        "light": 2,
+        "dark": 2
+      }
+    },
+    {
+      "id": "github-dark-colorblind",
+      "canvas": {
+        "light": "#ffffff",
+        "dark": "#0d1117"
+      },
+      "textPrimary": {
+        "light": "#1f2328",
+        "dark": "#e6edf3"
+      },
+      "defaultAccentSwatch": "blue",
+      "defaultMessageSwatch": "default",
+      "swatches": [
+        {
+          "id": "default",
+          "name": "Default",
+          "light": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#f6f8fa",
+              "fg": "#1f2328"
+            },
+            "messageFgVsBg": 14.84,
+            "textPrimaryVsMessageBg": 14.84,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#21262d",
+              "fg": "#e6edf3"
+            },
+            "messageFgVsBg": 12.88,
+            "textPrimaryVsMessageBg": 12.88,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "blue",
+          "name": "Blue",
+          "light": {
+            "accent": "#0969da",
+            "accentVsCanvas": 5.19,
+            "identity": false,
+            "message": {
+              "bg": "#ddf4ff",
+              "fg": "#0a3069"
+            },
+            "messageFgVsBg": 11.26,
+            "textPrimaryVsMessageBg": 13.89,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#2f81f7",
+            "accentVsCanvas": 5.05,
+            "identity": false,
+            "message": {
+              "bg": "#0e1b2e",
+              "fg": "#79c0ff"
+            },
+            "messageFgVsBg": 8.89,
+            "textPrimaryVsMessageBg": 14.63,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "red",
+          "name": "Red",
+          "light": {
+            "accent": "#cf222e",
+            "accentVsCanvas": 5.36,
+            "identity": false,
+            "message": {
+              "bg": "#ffebe9",
+              "fg": "#82071e"
+            },
+            "messageFgVsBg": 9.16,
+            "textPrimaryVsMessageBg": 13.78,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#ff7b72",
+            "accentVsCanvas": 7.51,
+            "identity": false,
+            "message": {
+              "bg": "#1e1315",
+              "fg": "#ffa198"
+            },
+            "messageFgVsBg": 9.32,
+            "textPrimaryVsMessageBg": 15.33,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "green",
+          "name": "Green",
+          "light": {
+            "accent": "#116329",
+            "accentVsCanvas": 7.39,
+            "identity": false,
+            "message": {
+              "bg": "#dafbe1",
+              "fg": "#116329"
+            },
+            "messageFgVsBg": 6.64,
+            "textPrimaryVsMessageBg": 14.19,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#3fb950",
+            "accentVsCanvas": 7.45,
+            "identity": false,
+            "message": {
+              "bg": "#0d1c12",
+              "fg": "#56d364"
+            },
+            "messageFgVsBg": 9.14,
+            "textPrimaryVsMessageBg": 14.91,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "yellow",
+          "name": "Yellow",
+          "light": {
+            "accent": "#9a6700",
+            "accentVsCanvas": 4.87,
+            "identity": false,
+            "message": {
+              "bg": "#fff8c5",
+              "fg": "#4d2d00"
+            },
+            "messageFgVsBg": 11.52,
+            "textPrimaryVsMessageBg": 14.66,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#d29922",
+            "accentVsCanvas": 7.5,
+            "identity": false,
+            "message": {
+              "bg": "#1e1a0d",
+              "fg": "#e3b341"
+            },
+            "messageFgVsBg": 8.93,
+            "textPrimaryVsMessageBg": 14.7,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "magenta",
+          "name": "Magenta",
+          "light": {
+            "accent": "#8250df",
+            "accentVsCanvas": 5.05,
+            "identity": false,
+            "message": {
+              "bg": "#fbefff",
+              "fg": "#3e1f79"
+            },
+            "messageFgVsBg": 11.27,
+            "textPrimaryVsMessageBg": 14.21,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#bc8cff",
+            "accentVsCanvas": 7.51,
+            "identity": false,
+            "message": {
+              "bg": "#1a1226",
+              "fg": "#d2a8ff"
+            },
+            "messageFgVsBg": 9.31,
+            "textPrimaryVsMessageBg": 15.34,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "cyan",
+          "name": "Cyan",
+          "light": {
+            "accent": "#1b7c83",
+            "accentVsCanvas": 4.93,
+            "identity": false,
+            "message": {
+              "bg": "#eef8f9",
+              "fg": "#0f4b52"
+            },
+            "messageFgVsBg": 9.04,
+            "textPrimaryVsMessageBg": 14.62,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#39c5cf",
+            "accentVsCanvas": 9.07,
+            "identity": false,
+            "message": {
+              "bg": "#0b1c1f",
+              "fg": "#56d4dd"
+            },
+            "messageFgVsBg": 9.88,
+            "textPrimaryVsMessageBg": 14.81,
+            "passesGates": true
+          }
+        }
+      ],
+      "modeAvailability": "dual",
+      "rowChips": [
+        "#2f81f7",
+        "#3fb950",
+        "#d29922",
+        "#bc8cff",
+        "#ff7b72"
+      ],
+      "provenance": {
+        "dark": "https://superset.sh/marketplace/themes/github-dark-colorblind.json",
+        "light": "https://github.com/primer/github-vscode-theme (themes/github-light-default, ansi16 + tokenColors)"
+      },
+      "accentCount": {
+        "light": 7,
+        "dark": 7
+      }
+    },
+    {
+      "id": "catppuccin-mocha",
+      "canvas": {
+        "light": "#eff1f5",
+        "dark": "#1e1e2e"
+      },
+      "textPrimary": {
+        "light": "#4c4f69",
+        "dark": "#cdd6f4"
+      },
+      "defaultAccentSwatch": "mauve",
+      "defaultMessageSwatch": "default",
+      "swatches": [
+        {
+          "id": "default",
+          "name": "Default",
+          "light": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#ccd0da",
+              "fg": "#4c4f69"
+            },
+            "messageFgVsBg": 5.17,
+            "textPrimaryVsMessageBg": 5.17,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#313244",
+              "fg": "#cdd6f4"
+            },
+            "messageFgVsBg": 8.69,
+            "textPrimaryVsMessageBg": 8.69,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "mauve",
+          "name": "Mauve",
+          "light": {
+            "accent": "#8839ef",
+            "accentVsCanvas": 4.79,
+            "identity": false,
+            "message": {
+              "bg": "#ede7fc",
+              "fg": "#54189f"
+            },
+            "messageFgVsBg": 8.68,
+            "textPrimaryVsMessageBg": 6.63,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#cba6f7",
+            "accentVsCanvas": 8.07,
+            "identity": false,
+            "message": {
+              "bg": "#2b2738",
+              "fg": "#cba6f7"
+            },
+            "messageFgVsBg": 7.13,
+            "textPrimaryVsMessageBg": 10.01,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "red",
+          "name": "Red",
+          "light": {
+            "accent": "#d20f39",
+            "accentVsCanvas": 4.8,
+            "identity": false,
+            "message": {
+              "bg": "#fbe4e8",
+              "fg": "#9c0b2b"
+            },
+            "messageFgVsBg": 6.96,
+            "textPrimaryVsMessageBg": 6.6,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#f38ba8",
+            "accentVsCanvas": 7.08,
+            "identity": false,
+            "message": {
+              "bg": "#3a2830",
+              "fg": "#f38ba8"
+            },
+            "messageFgVsBg": 5.94,
+            "textPrimaryVsMessageBg": 9.51,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "green",
+          "name": "Green",
+          "light": null,
+          "dark": {
+            "accent": "#a6e3a1",
+            "accentVsCanvas": 11.03,
+            "identity": false,
+            "message": {
+              "bg": "#1e2f1a",
+              "fg": "#a6e3a1"
+            },
+            "messageFgVsBg": 9.56,
+            "textPrimaryVsMessageBg": 9.83,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "yellow",
+          "name": "Yellow",
+          "light": null,
+          "dark": {
+            "accent": "#f9e2af",
+            "accentVsCanvas": 12.91,
+            "identity": false,
+            "message": {
+              "bg": "#2f2b1b",
+              "fg": "#f9e2af"
+            },
+            "messageFgVsBg": 11.15,
+            "textPrimaryVsMessageBg": 9.8,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "blue",
+          "name": "Blue",
+          "light": {
+            "accent": "#1e66f5",
+            "accentVsCanvas": 4.34,
+            "identity": false,
+            "message": {
+              "bg": "#e2e9fd",
+              "fg": "#1347b0"
+            },
+            "messageFgVsBg": 6.77,
+            "textPrimaryVsMessageBg": 6.58,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#89b4fa",
+            "accentVsCanvas": 7.79,
+            "identity": false,
+            "message": {
+              "bg": "#202a3b",
+              "fg": "#89b4fa"
+            },
+            "messageFgVsBg": 6.85,
+            "textPrimaryVsMessageBg": 9.97,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "pink",
+          "name": "Pink",
+          "light": null,
+          "dark": {
+            "accent": "#f5c2e7",
+            "accentVsCanvas": 10.74,
+            "identity": false,
+            "message": {
+              "bg": "#31242f",
+              "fg": "#f5c2e7"
+            },
+            "messageFgVsBg": 9.66,
+            "textPrimaryVsMessageBg": 10.2,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "cyan",
+          "name": "Teal",
+          "light": {
+            "accent": "#179299",
+            "accentVsCanvas": 3.31,
+            "identity": false,
+            "message": {
+              "bg": "#d9f0f2",
+              "fg": "#0e5e63"
+            },
+            "messageFgVsBg": 6.32,
+            "textPrimaryVsMessageBg": 6.73,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#89dceb",
+            "accentVsCanvas": 10.54,
+            "identity": false,
+            "message": {
+              "bg": "#1b2c32",
+              "fg": "#89dceb"
+            },
+            "messageFgVsBg": 9.29,
+            "textPrimaryVsMessageBg": 9.99,
+            "passesGates": true
+          }
+        }
+      ],
+      "modeAvailability": "dual",
+      "rowChips": [
+        "#cba6f7",
+        "#f38ba8",
+        "#a6e3a1",
+        "#f9e2af",
+        "#89b4fa"
+      ],
+      "provenance": {
+        "dark": "https://superset.sh/marketplace/themes/catppuccin-mocha.json",
+        "light": "https://raw.githubusercontent.com/catppuccin/palette/main/palette.json (latte, v1.8.0)"
+      },
+      "accentCount": {
+        "light": 5,
+        "dark": 8
+      }
+    },
+    {
+      "id": "one-dark-pro",
+      "canvas": {
+        "light": "#fafafa",
+        "dark": "#282c34"
+      },
+      "textPrimary": {
+        "light": "#383a42",
+        "dark": "#abb2bf"
+      },
+      "defaultAccentSwatch": "blue",
+      "defaultMessageSwatch": "default",
+      "swatches": [
+        {
+          "id": "default",
+          "name": "Default",
+          "light": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#e9eaeb",
+              "fg": "#383a42"
+            },
+            "messageFgVsBg": 9.41,
+            "textPrimaryVsMessageBg": 9.41,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": null,
+            "accentVsCanvas": null,
+            "identity": true,
+            "message": {
+              "bg": "#3e4451",
+              "fg": "#abb2bf"
+            },
+            "messageFgVsBg": 4.58,
+            "textPrimaryVsMessageBg": 4.58,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "blue",
+          "name": "Blue",
+          "light": {
+            "accent": "#4078f2",
+            "accentVsCanvas": 3.88,
+            "identity": false,
+            "message": {
+              "bg": "#e3eafb",
+              "fg": "#1f4a9e"
+            },
+            "messageFgVsBg": 6.88,
+            "textPrimaryVsMessageBg": 9.41,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#61afef",
+            "accentVsCanvas": 5.92,
+            "identity": false,
+            "message": {
+              "bg": "#232e3d",
+              "fg": "#61afef"
+            },
+            "messageFgVsBg": 5.81,
+            "textPrimaryVsMessageBg": 6.44,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "red",
+          "name": "Red",
+          "light": {
+            "accent": "#e45649",
+            "accentVsCanvas": 3.51,
+            "identity": false,
+            "message": {
+              "bg": "#fbe4e3",
+              "fg": "#a3271c"
+            },
+            "messageFgVsBg": 6.04,
+            "textPrimaryVsMessageBg": 9.35,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#e06c75",
+            "accentVsCanvas": 4.38,
+            "identity": false,
+            "message": {
+              "bg": "#2b1e22",
+              "fg": "#e06c75"
+            },
+            "messageFgVsBg": 5.01,
+            "textPrimaryVsMessageBg": 7.51,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "green",
+          "name": "Green",
+          "light": {
+            "accent": "#50a14f",
+            "accentVsCanvas": 3.07,
+            "identity": false,
+            "message": {
+              "bg": "#e5f1df",
+              "fg": "#2f6b2c"
+            },
+            "messageFgVsBg": 5.51,
+            "textPrimaryVsMessageBg": 9.71,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#98c379",
+            "accentVsCanvas": 6.94,
+            "identity": false,
+            "message": {
+              "bg": "#1f2c1c",
+              "fg": "#98c379"
+            },
+            "messageFgVsBg": 7.26,
+            "textPrimaryVsMessageBg": 6.86,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "yellow",
+          "name": "Yellow",
+          "light": {
+            "accent": "#986801",
+            "accentVsCanvas": 4.66,
+            "identity": false,
+            "message": {
+              "bg": "#faeed4",
+              "fg": "#7a5201"
+            },
+            "messageFgVsBg": 6.01,
+            "textPrimaryVsMessageBg": 9.85,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#e5c07b",
+            "accentVsCanvas": 8.1,
+            "identity": false,
+            "message": {
+              "bg": "#2c281a",
+              "fg": "#e5c07b"
+            },
+            "messageFgVsBg": 8.53,
+            "textPrimaryVsMessageBg": 6.91,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "magenta",
+          "name": "Magenta",
+          "light": {
+            "accent": "#a626a4",
+            "accentVsCanvas": 5.86,
+            "identity": false,
+            "message": {
+              "bg": "#f2e2f4",
+              "fg": "#7d1a7f"
+            },
+            "messageFgVsBg": 7.29,
+            "textPrimaryVsMessageBg": 9.16,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#c678dd",
+            "accentVsCanvas": 4.75,
+            "identity": false,
+            "message": {
+              "bg": "#29202f",
+              "fg": "#c678dd"
+            },
+            "messageFgVsBg": 5.31,
+            "textPrimaryVsMessageBg": 7.34,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "cyan",
+          "name": "Cyan",
+          "light": {
+            "accent": "#0184bc",
+            "accentVsCanvas": 4.0,
+            "identity": false,
+            "message": {
+              "bg": "#def0f2",
+              "fg": "#015f87"
+            },
+            "messageFgVsBg": 5.97,
+            "textPrimaryVsMessageBg": 9.64,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#56b6c2",
+            "accentVsCanvas": 5.91,
+            "identity": false,
+            "message": {
+              "bg": "#1a272b",
+              "fg": "#56b6c2"
+            },
+            "messageFgVsBg": 6.48,
+            "textPrimaryVsMessageBg": 7.2,
+            "passesGates": true
+          }
+        }
+      ],
+      "modeAvailability": "dual",
+      "rowChips": [
+        "#61afef",
+        "#98c379",
+        "#e5c07b",
+        "#c678dd",
+        "#e06c75"
+      ],
+      "provenance": {
+        "dark": "https://superset.sh/marketplace/themes/one-dark-pro.json",
+        "light": "https://raw.githubusercontent.com/atom/one-light-syntax/master/styles/colors.less"
+      },
+      "accentCount": {
+        "light": 7,
+        "dark": 7
+      }
+    }
+  ],
+  "padlock": {
+    "light": {
+      "unencrypted": {
+        "disc": "#fbe6d8",
+        "glyph": "#7a3a16",
+        "glyphVsDisc": 7.12,
+        "discVsCanvas": {
+          "stoa": 1.21,
+          "github-dark-colorblind": 1.21,
+          "catppuccin-mocha": 1.07,
+          "one-dark-pro": 1.16
+        },
+        "glyphVsCanvas": {
+          "stoa": 8.59,
+          "github-dark-colorblind": 8.59,
+          "catppuccin-mocha": 7.6,
+          "one-dark-pro": 8.23
+        }
+      },
+      "encrypted": {
+        "disc": "#e2f7ee",
+        "glyph": "#1e6b52",
+        "glyphVsDisc": 5.72,
+        "discVsCanvas": {
+          "stoa": 1.12,
+          "github-dark-colorblind": 1.12,
+          "catppuccin-mocha": 1.01,
+          "one-dark-pro": 1.07
+        },
+        "glyphVsCanvas": {
+          "stoa": 6.4,
+          "github-dark-colorblind": 6.4,
+          "catppuccin-mocha": 5.66,
+          "one-dark-pro": 6.13
+        }
+      }
+    },
+    "dark": {
+      "unencrypted": {
+        "disc": "#3a1c0c",
+        "glyph": "#f0b894",
+        "glyphVsDisc": 8.87,
+        "discVsCanvas": {
+          "stoa": 1.2,
+          "github-dark-colorblind": 1.22,
+          "catppuccin-mocha": 1.06,
+          "one-dark-pro": 1.11
+        },
+        "glyphVsCanvas": {
+          "stoa": 10.63,
+          "github-dark-colorblind": 10.8,
+          "catppuccin-mocha": 9.36,
+          "one-dark-pro": 7.99
+        }
+      },
+      "encrypted": {
+        "disc": "#0e2e23",
+        "glyph": "#b7efda",
+        "glyphVsDisc": 11.42,
+        "discVsCanvas": {
+          "stoa": 1.27,
+          "github-dark-colorblind": 1.29,
+          "catppuccin-mocha": 1.12,
+          "one-dark-pro": 1.05
+        },
+        "glyphVsCanvas": {
+          "stoa": 14.52,
+          "github-dark-colorblind": 14.75,
+          "catppuccin-mocha": 12.79,
+          "one-dark-pro": 10.91
+        }
+      }
+    }
+  },
+  "splash": {
+    "background": "#09664d",
+    "mark": {
+      "structure": "#f6f3ef",
+      "discs": "#ece7df"
+    },
+    "contrast": {
+      "structureVsBackground": 6.29,
+      "discsVsBackground": 5.65
+    },
+    "proposedAlternative": {
+      "hex": "#224d43",
+      "structureVsBackground": 8.59,
+      "discsVsBackground": 7.72
+    },
+    "iconCanvasDp": 288,
+    "iconBoxDp": 192,
+    "iconBoxInsetDp": 48,
+    "markDp": 128,
+    "markInsetInBoxDp": 32,
+    "markInsetFromCanvasDp": 80,
+    "opticalCenterNudgeUpDp": 3.0
+  },
+  "stoaIdentityRamp": {
+    "light": {
+      "bgAccentHovered": {
+        "hex": "#006b52",
+        "token": "LightColorTokens.colorGreen1000"
+      },
+      "bgAccentPressed": {
+        "hex": "#005c45",
+        "token": "LightColorTokens.colorGreen1100"
+      },
+      "bgAccentRest": {
+        "hex": "#007a61",
+        "token": "LightColorTokens.colorGreen900"
+      },
+      "bgAccentSelected": {
+        "hex": "#1c00b85c",
+        "token": "LightColorTokens.colorAlphaGreen300"
+      },
+      "bgAccentSubtle": {
+        "hex": "#f1fbf6",
+        "token": "LightColorTokens.colorGreen200"
+      },
+      "bgBadgeAccent": {
+        "hex": "#c6eedb",
+        "token": "LightColorTokens.colorGreen400"
+      },
+      "borderAccentPrimary": {
+        "hex": "#007a61",
+        "token": "LightColorTokens.colorGreen900"
+      },
+      "borderAccentSubtle": {
+        "hex": "#0bc491",
+        "token": "LightColorTokens.colorGreen700"
+      },
+      "gradientActionStop1": {
+        "hex": "#98e1c1",
+        "token": "LightColorTokens.colorGreen500"
+      },
+      "gradientActionStop2": {
+        "hex": "#0bc491",
+        "token": "LightColorTokens.colorGreen700"
+      },
+      "gradientActionStop3": {
+        "hex": "#007a61",
+        "token": "LightColorTokens.colorGreen900"
+      },
+      "gradientActionStop4": {
+        "hex": "#005c45",
+        "token": "LightColorTokens.colorGreen1100"
+      },
+      "gradientSubtleStop1": {
+        "hex": "#6904b96a",
+        "token": "LightColorTokens.colorAlphaGreen500"
+      },
+      "gradientSubtleStop2": {
+        "hex": "#3b07b661",
+        "token": "LightColorTokens.colorAlphaGreen400"
+      },
+      "gradientSubtleStop3": {
+        "hex": "#1c00b85c",
+        "token": "LightColorTokens.colorAlphaGreen300"
+      },
+      "gradientSubtleStop4": {
+        "hex": "#0f16bb69",
+        "token": "LightColorTokens.colorAlphaGreen200"
+      },
+      "gradientSubtleStop5": {
+        "hex": "#0816bb79",
+        "token": "LightColorTokens.colorAlphaGreen100"
+      },
+      "gradientSubtleStop6": {
+        "hex": "#00000000",
+        "token": "LightColorTokens.colorTransparent"
+      },
+      "iconAccentPrimary": {
+        "hex": "#007a61",
+        "token": "LightColorTokens.colorGreen900"
+      },
+      "iconAccentTertiary": {
+        "hex": "#009b78",
+        "token": "LightColorTokens.colorGreen800"
+      },
+      "textActionAccent": {
+        "hex": "#007a61",
+        "token": "LightColorTokens.colorGreen900"
+      },
+      "textBadgeAccent": {
+        "hex": "#005c45",
+        "token": "LightColorTokens.colorGreen1100"
+      }
+    },
+    "dark": {
+      "bgAccentHovered": {
+        "hex": "#17ac84",
+        "token": "DarkColorTokens.colorGreen1000"
+      },
+      "bgAccentPressed": {
+        "hex": "#1fc090",
+        "token": "DarkColorTokens.colorGreen1100"
+      },
+      "bgAccentRest": {
+        "hex": "#129a78",
+        "token": "DarkColorTokens.colorGreen900"
+      },
+      "bgAccentSelected": {
+        "hex": "#ff002412",
+        "token": "DarkColorTokens.colorAlphaGreen300"
+      },
+      "bgAccentSubtle": {
+        "hex": "#001f0e",
+        "token": "DarkColorTokens.colorGreen200"
+      },
+      "bgBadgeAccent": {
+        "hex": "#002e1b",
+        "token": "DarkColorTokens.colorGreen400"
+      },
+      "borderAccentPrimary": {
+        "hex": "#129a78",
+        "token": "DarkColorTokens.colorGreen900"
+      },
+      "borderAccentSubtle": {
+        "hex": "#005a43",
+        "token": "DarkColorTokens.colorGreen700"
+      },
+      "gradientActionStop1": {
+        "hex": "#1fc090",
+        "token": "DarkColorTokens.colorGreen1100"
+      },
+      "gradientActionStop2": {
+        "hex": "#129a78",
+        "token": "DarkColorTokens.colorGreen900"
+      },
+      "gradientActionStop3": {
+        "hex": "#005a43",
+        "token": "DarkColorTokens.colorGreen700"
+      },
+      "gradientActionStop4": {
+        "hex": "#003d29",
+        "token": "DarkColorTokens.colorGreen500"
+      },
+      "gradientSubtleStop1": {
+        "hex": "#ff003d29",
+        "token": "DarkColorTokens.colorAlphaGreen500"
+      },
+      "gradientSubtleStop2": {
+        "hex": "#ff002e1b",
+        "token": "DarkColorTokens.colorAlphaGreen400"
+      },
+      "gradientSubtleStop3": {
+        "hex": "#ff002412",
+        "token": "DarkColorTokens.colorAlphaGreen300"
+      },
+      "gradientSubtleStop4": {
+        "hex": "#ff001f0e",
+        "token": "DarkColorTokens.colorAlphaGreen200"
+      },
+      "gradientSubtleStop5": {
+        "hex": "#ff001f0c",
+        "token": "DarkColorTokens.colorAlphaGreen100"
+      },
+      "gradientSubtleStop6": {
+        "hex": "#00000000",
+        "token": "DarkColorTokens.colorTransparent"
+      },
+      "iconAccentPrimary": {
+        "hex": "#129a78",
+        "token": "DarkColorTokens.colorGreen900"
+      },
+      "iconAccentTertiary": {
+        "hex": "#007a62",
+        "token": "DarkColorTokens.colorGreen800"
+      },
+      "textActionAccent": {
+        "hex": "#129a78",
+        "token": "DarkColorTokens.colorGreen900"
+      },
+      "textBadgeAccent": {
+        "hex": "#1fc090",
+        "token": "DarkColorTokens.colorGreen1100"
+      }
+    }
+  },
+  "launchOrder": [
+    "stoa",
+    "github-dark-colorblind",
+    "catppuccin-mocha",
+    "one-dark-pro"
+  ],
+  "rejected": [
+    {
+      "theme": "catppuccin-mocha",
+      "swatch": "green",
+      "mode": "light",
+      "value": "#40a02b",
+      "accentVsCanvas": 2.96,
+      "gate": 3.0,
+      "reason": "Latte green reaches only 2.96:1 on #eff1f5. Not offered in light; full side kept in dark."
+    },
+    {
+      "theme": "catppuccin-mocha",
+      "swatch": "yellow",
+      "mode": "light",
+      "value": "#df8e1d",
+      "accentVsCanvas": 2.31,
+      "gate": 3.0,
+      "reason": "Latte yellow reaches 2.31:1 on #eff1f5. Not offered in light."
+    },
+    {
+      "theme": "catppuccin-mocha",
+      "swatch": "pink",
+      "mode": "light",
+      "value": "#ea76cb",
+      "accentVsCanvas": 2.34,
+      "gate": 3.0,
+      "reason": "Latte pink reaches 2.34:1 on #eff1f5. Not offered in light."
+    },
+    {
+      "theme": "github-dark-colorblind",
+      "swatch": "yellow",
+      "mode": "light",
+      "value": "#4d2d00",
+      "accentVsCanvas": 12.6,
+      "gate": 3.0,
+      "reason": "Passes contrast but is Primer's brown-leaning ansiYellow; reads as brown, not yellow, at 16dp. Substituted #9a6700 (the value Primer's light theme uses for attention/warning foreground; same amber hue, accent register, 4.87:1)."
+    },
+    {
+      "theme": "stoa",
+      "swatch": "green",
+      "mode": "light",
+      "value": "#0bc491",
+      "accentVsCanvas": 2.15,
+      "gate": 3.0,
+      "reason": "Compound Green700 is the display/hover step, not the accent step. Accent stays Green900 #007a61 (5.31:1); Green700 is pinned in borderAccentSubtle/gradientActionStop2 where it belongs."
+    },
+    {
+      "theme": "stoa",
+      "swatch": "blue|orange|purple|lime|red|yellow|pink|cyan|fuchsia",
+      "mode": "both",
+      "value": null,
+      "accentVsCanvas": null,
+      "gate": null,
+      "reason": "Compound ships 11 accent ramps and they are available, but a stoa swatch set beyond green would require pinning ~22 ramp fields x 2 modes per hue and would put non-green accents on the default install's identity theme. Deferred to v2; see prose."
+    }
+  ],
+  "sources": {
+    "fetchedOn": "2026-10-21",
+    "marketplaceApi": "https://superset.sh/marketplace/themes/<id>.json",
+    "note": "Marketplace carries the dark halves only (light twins 404 there, per spec correction 3). Light halves are curated from each upstream project's own published palette at build time.",
+    "logoMaster": "design/stoa-logo-final.svg (gradient #39c76d -> #09664d; structure cream #f6f3ef; disc cream #ece7df)"
+  }
+}

@@ -1,0 +1,124 @@
+[
+  {
+    "commit": null,
+    "files": [
+      {
+        "dst": "github-dark-colorblind.json",
+        "sha256": "51fac5f3abe32f9a03c84ba68b950d7892714ad8eb857a82ac183b337665d79e",
+        "src": "https://superset.sh/marketplace/themes/github-dark-colorblind.json"
+      }
+    ],
+    "id": "github-dark-colorblind",
+    "kind": "marketplace",
+    "note": "Superset marketplace dark half",
+    "repo": null,
+    "tag": null,
+    "url": "https://superset.sh/marketplace/themes/github-dark-colorblind.json"
+  },
+  {
+    "commit": null,
+    "files": [
+      {
+        "dst": "catppuccin-mocha.json",
+        "sha256": "e25804e5f1959baa275a433d8c2d7dba2f3c9ad30a4fe6596726f0677da0c63f",
+        "src": "https://superset.sh/marketplace/themes/catppuccin-mocha.json"
+      }
+    ],
+    "id": "catppuccin-mocha",
+    "kind": "marketplace",
+    "note": "Superset marketplace dark half",
+    "repo": null,
+    "tag": null,
+    "url": "https://superset.sh/marketplace/themes/catppuccin-mocha.json"
+  },
+  {
+    "commit": null,
+    "files": [
+      {
+        "dst": "one-dark-pro.json",
+        "sha256": "d114e3b57d58a6b7af1073821c4c2c361d123f6c537aee87311260b6b0751119",
+        "src": "https://superset.sh/marketplace/themes/one-dark-pro.json"
+      }
+    ],
+    "id": "one-dark-pro",
+    "kind": "marketplace",
+    "note": "Superset marketplace dark half",
+    "repo": null,
+    "tag": null,
+    "url": "https://superset.sh/marketplace/themes/one-dark-pro.json"
+  },
+  {
+    "commit": "cd78e5e4e7bcf132a6f428ae0f32264bb1b729cf",
+    "files": [
+      {
+        "dst": "primer-github-light-colors.json",
+        "sha256": "f382edbf5c1707fc21417829fe948ec4d83d1e349fd429ed61b5ed93d1a6f3d4",
+        "src": "https://raw.githubusercontent.com/primer/github-vscode-theme/cd78e5e4e7bcf132a6f428ae0f32264bb1b729cf/src/classic/colors.json"
+      },
+      {
+        "dst": "primer-theme.js",
+        "sha256": "cd05f41e762657a98896d04c2ee8f18c0acffe9d56fa0624c34e5d07d9a1a0fc",
+        "src": "https://raw.githubusercontent.com/primer/github-vscode-theme/cd78e5e4e7bcf132a6f428ae0f32264bb1b729cf/src/classic/theme.js"
+      }
+    ],
+    "id": "github-light",
+    "kind": "github",
+    "note": "GitHub Light (classic) colour scales + theme definition",
+    "repo": "primer/github-vscode-theme",
+    "tag": null,
+    "url": null
+  },
+  {
+    "commit": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
+    "files": [
+      {
+        "dst": "catppuccin-palette.json",
+        "sha256": "4bc114bb6b3c9a9c9e156564aa84625aef32c5da514d9dd431cf1fcad433a05f",
+        "src": "https://raw.githubusercontent.com/catppuccin/palette/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json"
+      }
+    ],
+    "id": "catppuccin-latte",
+    "kind": "github",
+    "note": "Catppuccin Latte flavour (palette.json v1.8.0)",
+    "repo": "catppuccin/palette",
+    "tag": "v1.8.0",
+    "url": null
+  },
+  {
+    "commit": "d84579027410c576086dfca14d934c4bd74b0438",
+    "files": [
+      {
+        "dst": "one-light-colors.less",
+        "sha256": "f22d02919b3986ed73484eb6d6ae706a7d8781244ce71c3a85194d50118b9937",
+        "src": "https://raw.githubusercontent.com/atom/one-light-syntax/d84579027410c576086dfca14d934c4bd74b0438/styles/colors.less"
+      }
+    ],
+    "id": "one-light",
+    "kind": "github",
+    "note": "One Light syntax colours (canvas + accent hues)",
+    "repo": "atom/one-light-syntax",
+    "tag": null,
+    "url": null
+  },
+  {
+    "commit": "a27bce35088ecd323e44f5c2510bcf2d4e9efcf8",
+    "files": [
+      {
+        "dst": "one-light-ui-custom.less",
+        "sha256": "e80776b88f64f8217f2167059fcd6b903e184b1b27238d2eb744030586a4bc8f",
+        "src": "https://raw.githubusercontent.com/atom/one-light-ui/a27bce35088ecd323e44f5c2510bcf2d4e9efcf8/styles/ui-variables-custom.less"
+      },
+      {
+        "dst": "one-light-ui-variables.less",
+        "sha256": "a86f4f5a9ea8f723b90a9ad4a890c9204026d5deb4b7dda8878e801531103baf",
+        "src": "https://raw.githubusercontent.com/atom/one-light-ui/a27bce35088ecd323e44f5c2510bcf2d4e9efcf8/styles/ui-variables.less"
+      }
+    ],
+    "id": "one-light-ui",
+    "kind": "github",
+    "note": "One Light UI level colours (neutral surface derivation)",
+    "repo": "atom/one-light-ui",
+    "tag": null,
+    "url": null
+  }
+]
