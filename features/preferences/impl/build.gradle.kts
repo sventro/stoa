@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.network.okhttp)
 
     testCommonDependencies(libs, true)
+    testImplementation(projects.libraries.appearance.impl)
     testImplementation(projects.libraries.matrix.test)
     testImplementation(projects.libraries.emoji.test)
     testImplementation(projects.libraries.featureflag.test)

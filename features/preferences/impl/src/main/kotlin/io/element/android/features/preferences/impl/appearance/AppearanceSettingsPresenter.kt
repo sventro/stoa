@@ -12,10 +12,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.Inject
+import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
 import io.element.android.compound.theme.mapToTheme
 import io.element.android.libraries.appearance.api.StoaThemeId
 import io.element.android.libraries.appearance.api.StoaThemeRegistry
+import io.element.android.libraries.appearance.api.resolveAccentSwatchId
+import io.element.android.libraries.appearance.api.resolveMessageSwatchId
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -61,11 +64,15 @@ class AppearanceSettingsPresenter(
         val selectedTheme = remember(themes, themeId) {
             themes.firstOrNull { it.id == themeId } ?: themes.first()
         }
-        val selectedAccentId = remember(selectedTheme, accentId) {
-            selectedTheme.swatches.firstOrNull { it.id == accentId }?.id ?: selectedTheme.defaultAccentSwatch
+        // F4: resolve the displayed selection through the same per-mode fallback the mapper uses,
+        // so a swatch with no side in the current mode shows the id that actually renders. The
+        // light/dark side comes from the applied theme (the same source the view filters with).
+        val isLight = ElementTheme.isLightTheme
+        val selectedAccentId = remember(selectedTheme, accentId, isLight) {
+            resolveAccentSwatchId(selectedTheme, accentId, isLight)
         }
-        val selectedMessageId = remember(selectedTheme, messageId) {
-            selectedTheme.swatches.firstOrNull { it.id == messageId }?.id ?: selectedTheme.defaultMessageSwatch
+        val selectedMessageId = remember(selectedTheme, messageId, isLight) {
+            resolveMessageSwatchId(selectedTheme, messageId, isLight)
         }
 
         val availableModeOptions = remember(isBlackThemeAllowed) {

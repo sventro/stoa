@@ -10,9 +10,12 @@ package io.element.android.features.preferences.impl.appearance
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.theme.Theme
 import io.element.android.libraries.appearance.api.BundledSwatch
+import io.element.android.libraries.appearance.api.ColorHex
+import io.element.android.libraries.appearance.api.MessagePair
 import io.element.android.libraries.appearance.api.StoaTheme
 import io.element.android.libraries.appearance.api.StoaThemeId
 import io.element.android.libraries.appearance.api.StoaThemeRegistry
+import io.element.android.libraries.appearance.api.SwatchSide
 import io.element.android.libraries.appearance.api.ThemeModeAvailability
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
@@ -183,5 +186,21 @@ private fun aTestTheme(
     modeAvailability = modeAvailability,
     defaultAccentSwatch = defaultAccent,
     defaultMessageSwatch = defaultMessage,
-    swatches = swatchIds.map { BundledSwatch(id = it, name = it) },
+    swatches = swatchIds.map { sid ->
+        // Give every swatch a light and dark side so the per-mode fallback (F4) can resolve
+        // them; the `default` swatch carries no accent, matching the real bundles.
+        val isDefault = sid == "default"
+        BundledSwatch(
+            id = sid,
+            name = sid,
+            light = SwatchSide(
+                accent = if (isDefault) null else ColorHex.parse("#4078f2"),
+                message = MessagePair(ColorHex.parse("#e1e6ec"), ColorHex.parse("#1b1d22")),
+            ),
+            dark = SwatchSide(
+                accent = if (isDefault) null else ColorHex.parse("#61afef"),
+                message = MessagePair(ColorHex.parse("#323539"), ColorHex.parse("#ebeef2")),
+            ),
+        )
+    },
 )

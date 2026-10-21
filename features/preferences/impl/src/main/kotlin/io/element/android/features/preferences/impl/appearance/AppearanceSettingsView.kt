@@ -9,13 +9,14 @@ package io.element.android.features.preferences.impl.appearance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -47,21 +49,20 @@ import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
 
 // The selection affordance lives OUTSIDE the swatch so it never covers the colour being judged:
-// a 2dp ring offset outside the fill, plus a filled check badge in the trailing corner.
+// a 2dp ring drawn at the chip edge, plus a filled check badge in the trailing corner. Both chip
+// types enforce a 48dp minimum touch target (F5).
 private val SwatchRingWidth = 2.dp
-private val SwatchRingGap = 2.dp
-private val SwatchRingOffset = SwatchRingWidth + SwatchRingGap
 private val SelectionBadgeSize = 14.dp
 private val SelectionBadgeIconSize = 10.dp
 
 // Accent swatches are circles; message swatches are bubble pills.
 private val AccentSwatchSize = 40.dp
-private val AccentChipSize = AccentSwatchSize + SwatchRingOffset * 2
 private val MessageBubbleWidth = 56.dp
 private val MessageBubbleHeight = 28.dp
-private val MessageChipWidth = MessageBubbleWidth + SwatchRingOffset * 2
-private val MessageChipHeight = MessageBubbleHeight + SwatchRingOffset * 2
 private val MessageBubbleShape = RoundedCornerShape(14.dp)
+
+// Minimum interactive touch target for the accent and message chips (F5).
+private val MinTouchTargetSize = 48.dp
 
 // Accent chips: 5 per row (48dp). Message pills: 4 per row (64dp) on a 360dp screen.
 private const val AccentChipColumns = 5
@@ -241,9 +242,9 @@ private fun AccentChip(
 ) {
     Box(
         modifier = modifier
-            .size(AccentChipSize)
+            .sizeIn(minWidth = MinTouchTargetSize, minHeight = MinTouchTargetSize)
             .semantics { contentDescription = name }
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Box(
             modifier = Modifier
@@ -271,9 +272,9 @@ private fun MessageChip(
 ) {
     Box(
         modifier = modifier
-            .size(MessageChipWidth, MessageChipHeight)
+            .sizeIn(minWidth = MinTouchTargetSize, minHeight = MinTouchTargetSize)
             .semantics { contentDescription = name }
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Box(
             modifier = Modifier
