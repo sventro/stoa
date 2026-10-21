@@ -78,7 +78,7 @@ placed or scraping in.
 **Swatch count is the family's distinct hues.** Neutrals (`black`, `white`, `brightBlack`,
 `brightWhite`) are not accents. Bright variants that repeat a hue are not a second swatch —
 One Dark's `brightRed` *is* `red`; Catppuccin's `brightGreen` *is* `green`. Counts below are
-what survived both filters and the gates: stoa 1, GitHub 6, Catppuccin 7, One Dark 6.
+what survived both filters and the gates: stoa 5, GitHub 6, Catppuccin 7, One Dark 6.
 
 ---
 
@@ -112,36 +112,123 @@ Two source notes worth carrying into `THEME_LICENSES.md`:
 Format per row: **accent** (dark value shown for dark rows) — `accent` vs canvas |
 `message.bg` / `message.fg` — fg:bg | textPrimary:bg.
 
-### 3.1 stoa — 1 accent swatch, 2 message swatches
+### 3.1 stoa — `default` + a four-member green family (5 entries)
 
-Identity mapping. Canvas `#ffffff` / `#101317`, textPrimary `#1b1d22` / `#ebeef2`.
+Identity mapping preserved. Canvas `#ffffff` / `#101317`, textPrimary `#1b1d22` / `#ebeef2`.
 
-| Swatch | Mode | Accent | Acc:canvas | msg bg | msg fg | fg:bg | tp:bg |
-|---|---|---|---|---|---|---|---|
-| default | light | — (no override) | — | `#e1e6ec` | `#1b1d22` | 13.43 | 13.43 |
-| default | dark | — (no override) | — | `#323539` | `#ebeef2` | 10.59 | 10.59 |
-| green | light | `#007a61` | 5.31 | `#86e5c8` | `#101317` | 12.47 | 11.29 |
-| green | dark | `#129a78` | 5.25 | `#004332` | `#ffffff` | 11.36 | 9.76 |
+Four measured gates per side, plus the derived-`iconAccentTertiary` margin, because the
+remediation round extends the gate to ramp-derived fields (F2) as well as to links (F3). Two
+columns are new in this table (`link:bg`, `tert:canvas`); the other three themes' tables are
+unchanged, and their link values are the remediation round's to supply.
 
-`default` is the synthetic no-override entry — its two pairs are today's
-`messageFromMeBackground` + `textPrimary` values, byte-for-byte, so selecting `default`
-changes nothing. The `green` pairs are a Compound wash (`colorGreen400` / dark
-`colorGreen400`) with a Compound ink (`colorGreen1100` / dark `colorGreen1200`); both are
-published Compound values, so even the opt-in bubble stays inside the token set.
+| Swatch | Mode | Accent | Acc:canvas | msg bg | msg fg | fg:bg | tp:bg | link | link:bg | tert:canvas |
+|---|---|---|---|---|---|---|---|---|---|---|
+| default | light | — (no override) | — | `#e1e6ec` | `#1b1d22` | 13.43 | 13.43 | `#064ab1` ‡ | 6.38 ‡ | — ‡ |
+| default | dark | — (no override) | — | `#323539` | `#ebeef2` | 10.59 | 10.59 | `#7aacf4` ‡ | 5.30 ‡ | — ‡ |
+| green | light | `#007a61` | 5.31 | `#86e5c8` | `#101317` | 12.47 | 11.29 | `#005846` | 5.66 | 3.20 |
+| green | dark | `#129a78` | 5.25 | `#004332` | `#ffffff` | 11.36 | 9.76 | `#6ddfba` | 6.98 | 3.30 |
+| fern | light | `#00804f` | 5.00 | `#6fecaa` | `#101317` | 12.64 | 11.45 | `#005a36` | 5.67 | 3.05 |
+| fern | dark | `#22b977` | 7.34 | `#004025` | `#ffffff` | 11.93 | 10.25 | `#56de9a` | 6.99 | 5.01 |
+| sage | light | `#5b7a6c` | 4.72 | `#c1e2d2` | `#101317` | 13.37 | 12.11 | `#3e584c` | 5.57 | 3.50 |
+| sage | dark | `#749385` | 5.55 | `#293932` | `#ffffff` | 12.17 | 10.46 | `#abccbc` | 7.01 | 4.15 |
+| forest | light | `#236438` | 7.12 | `#acebba` | `#101317` | 13.61 | 12.32 | `#295d38` | 5.65 | 4.77 |
+| forest | dark | `#4e8e5f` | 4.75 | `#193b23` | `#ffffff` | 12.42 | 10.67 | `#8fd19f` | 6.97 | 3.39 |
 
-**One accent swatch is the correct answer, not an oversight.** Stoa's natural family *is*
-green; "Stoa green is upstream Compound green, byte-identical" (correction 5) is the whole
-point of the theme. Compound ships eleven accent ramps and I could enumerate eight of them
-here, but that means pinning ~22 ramp fields × 2 modes per hue — 350 hand-verified hexes —
-onto an identity theme, and it changes nothing for anyone who never opens the picker. The
-honest v1 is one swatch.
+‡ inherited from Compound, not curated — see "the identity link" below.
 
-**Consequence for Architekton (Phase 3):** the Accent row renders a single chip under the
-default theme. Specify it as conditional — omit the Accent section when
-`swatches.count { it.sidesIn(currentMode) > 0 } <= 1`. A one-item radio group is not a choice;
-it is noise in a settings list. Under stoa the menu reads: Mode, Theme, User message colour.
-Compound's other ten ramps are a v2 conversation, and they want proper Compound-derived ramps,
-not a derivation pass.
+**Nothing that ships today moves.** `default` is still the synthetic no-override entry: its
+pairs are today's `messageFromMeBackground` + `textPrimary`, byte-for-byte. `green` is still
+`colorGreen900` per mode (`#007a61` / `#129a78`) over the same Compound wash (`colorGreen400`
+light, `#004332` dark) with the same ink, and it is still the only swatch that carries
+`rampOverrides`. An install that never opens the picker resolves exactly what it resolved at
+`7b745efe72`.
+
+#### 3.1.1 The family, and why each member exists
+
+**The hue axis is the mark's own gradient, sampled at four stations.** `linearGradient3409` in
+`design/stoa-logo-final.svg` runs `#39c76d` → `#09664d`; in OKLCH that is 151.2° → 168.1°. The
+family's measured hues in light mode are forest 151.1, fern 158.1, sage 165.4, green 171.9.
+Three members are points on that gradient; `green` is Compound's own step, 3.8° past the
+gradient's blue stop. No member introduces a hue the mark does not already own. That is the
+constraint that keeps the family from reading as a different theme wearing Stoa's layout.
+
+**Chroma is the second axis, because lightness is not free.** The 3:1 floor against `#ffffff`
+caps every light accent below `Y` 0.30, so all four land between L 0.450 and 0.551 — a 0.10
+span. Distinction has to come from hue and saturation, so chroma alternates: sage 0.042,
+forest 0.097, green 0.100, fern 0.123. That is a 2.9× spread in light and 3.8× in dark. Adjacent
+chips differ in *character*, not brightness: a ramp asks "how bright", a family asks "which
+green". The tightest pair in the set is `green`/`fern` at ΔE_OK 0.037 (light); the loosest is
+`sage`/`forest` at 0.117.
+
+**Why the family grows warm, and why there is no mint swatch.** My first pass put a fifth member
+on the blue side of the identity — a spearmint at 163°, `#008058`, 4.97:1. Against `green` it
+measures ΔE_OK 0.027: a duplicate with a different label. Constraint 4 settles it — three
+distinct beats four near-identical. The cause is structural, not a taste call: the light-mode
+floor compresses the whole family into L 0.45–0.55 on a ~20° arc, and Compound's identity
+already owns the blue end of that arc; the warm end had room, the cool end did not. The bright
+member is therefore **Fern**, not Mint: at 158° it sits on the warm side, and a name that
+promises the cool side is the kind of label that makes a picker feel unowned (§3.3 makes the
+same correction for `cyan` → `Teal`).
+
+| Swatch | Character | Light / dark accent | Why it is in the family |
+|---|---|---|---|
+| `green` | Sea green, the identity | `#007a61` / `#129a78` | Compound's `colorGreen900`. Not a choice — the theme's own accent, and the reason a family exists at all. Every other member is an override of it. |
+| `fern` | Spring green, saturated | `#00804f` / `#22b977` | The mark's mid-gradient at 158°, chroma 0.123 — the most chromatic member. The one for a user who wants Stoa's green to read as green at 16dp rather than as teal, which is what `colorGreen900` does. |
+| `sage` | Stone green, muted | `#5b7a6c` / `#749385` | The only low-chroma member (0.042). For a user who wants the accent quieter than the brand without leaving its hue. In dark mode it is the quietest accent in the set. |
+| `forest` | Deep leaf, darkest | `#236438` / `#4e8e5f` | The mark's bright-stop hue taken down to 7.12:1 — the legibility member (direct sun, projector, an unread dot on a white list). In dark mode it is the deepest accent that still clears 3:1 (4.75); depth below that is not available on a dark canvas. |
+
+**Ink is mode-constant.** Light bubbles carry `#101317` on the wash; dark bubbles carry
+`#ffffff` on the plane — identical to the pinned `green` pair. A hue-tinted ink would make
+`green` an outlier or force an ink per member, and buys nothing the gates do not already give
+(12.64–13.72 light, 11.93–12.42 dark on their own bubbles).
+
+**Bubble bands.** Light washes sit at `Y` 0.663–0.717, 1.37–1.47:1 against the white canvas —
+the pinned band (`#86e5c8` is 1.49), and at L 0.854–0.885, the bottom of rule 4's 0.85–0.93.
+Dark planes sit at `Y` 0.0346–0.0390, 5.4–6.1× the canvas — again the pinned band (`#004332` is
+6.6×), and deeper than rule 3's 1.5–4× for the marketplace themes. That is deliberate: stoa's
+canvas is deeper and its shipped bubble was already 6.6×. The family inherits stoa's band
+instead of re-deriving a shallower one, because moving it would move `green` — which constraint
+1 forbids.
+
+**Every member survives F2's fix without a ramp override.** Light accents are held at ≥4.72:1
+and dark accents at ≥4.75:1, so the `+8%` / `−8%` HSL lightness shift in `deriveRamp` still
+clears 3:1. Thinnest measured margin in the family: `fern` light, 3.05:1. That is why no member
+needs `rampOverrides` for `iconAccentTertiary` — the alternative F2 fix was pinning, which for a
+family would have meant hundreds of hand-verified hexes.
+
+**The identity link — and why `ModePalette.link` cannot carry this family.** On the untouched
+install the link is Compound's own `textLinkExternal`: `LightColorTokens.colorBlue1100`
+`#064ab1` / `DarkColorTokens.colorBlue1100` `#7aacf4`. It is a *blue*, and it clears the new gate
+on the stock bubble (6.38 / 5.30), so `default` needs no override and constraint 1 holds.
+Nobody should "fix" that blue to green; it is the identity, not a gap. Second fact: stoa's mode
+palettes are `null` (the identity short-circuit), so a mode-level `link` would recolour the
+untouched install — the one thing this round may not do. The family's links must therefore be
+carried per swatch, `swatch[mode].link`, which is a bundle-schema addition for the remediation
+round, not a `ModePalette.link` value.
+
+**Caveat, stated plainly.** `curate.py:_swatch_side()` copies only `accent` and `message` into
+the bundle, so the `link` / `linkVsMessageBg` keys in §10 are inert today — this document reads
+them, the emitter drops them. They do not make F3 go away; they are the values the gate needs
+once it is wired. The keys are additive (the emitter builds a fresh dict from named fields and
+never validates palette-side keys), so re-running `scripts/stoa-themes/` is safe and yields the
+same four bundles with three extra stoa swatches.
+
+Verified, not asserted: `build_bundle` / `validate_bundle` / `check_gates` were run in memory
+over this exact block (nothing written) — validation clean, gates clean, output
+byte-deterministic, `rampOverrides` still attaching to `green` alone, and the emitted swatch
+sides carrying exactly `accent` + `message` (which is the caveat above, confirmed). One
+operational note: `palette.json` currently mirrors §10 for stoa byte-for-byte, so it must be
+re-synced from this block before the next `curate.py build`. Re-running against the stale mirror
+would emit the old one-swatch bundle and no error.
+
+**Consequence for Architekton (Phase 3) — replaces the Round B v1 instruction.** The Accent row
+now renders under stoa: five entries, four of them accent-bearing, so the `size <= 1` guard no
+longer fires and F8 is closed by data rather than by a UI change. Two follow-ons: (a) every
+entry is dual-mode, so `fern` selected in light still renders a ring after a mode toggle — the
+F4 class of bug cannot occur on this theme; (b) the settings list now shows four accent chips
+and five message chips where it showed one and two, so the row height needs checking at F5's
+48dp target. Compound's other ten ramps remain a v2 conversation and still want
+Compound-derived ramps, not a derivation pass.
 
 ### 3.2 github-dark-colorblind — 6 accent swatches
 
@@ -296,7 +383,9 @@ The light and dark accent *swatch* values also differ — `#007a61` light, `#129
 | catppuccin-mocha | pink | light | `#ea76cb` | 2.34 | Fails 3:1. Dark-only. |
 | github-dark-colorblind | yellow | light | `#4d2d00` | 12.6 | Passes but reads brown at 16dp. Substituted `attention.fg` `#9a6700` (4.87:1). |
 | stoa | green | light | `#0bc491` | 2.15 | Compound Green700 is the hover/display step, not the accent step. Stays pinned in `borderAccentSubtle` / `gradientActionStop2`. |
-| stoa | 9 non-green Compound ramps | both | — | — | Available, in-family, and deliberately not shipped in v1 (Section 3.1). Deferred to v2. |
+| stoa | mint (spearmint) | light | `#008058` | 4.97 | Passes every gate but measures ΔE_OK 0.027 against `green` `#007a61` in light mode — a fifth chip that is a duplicate of the first. Dropped; the family grows warm instead (§3.1.1). |
+| stoa | lighter members on the warm side | light | — | — | Any member light enough (≥3.6:1) to separate from the set by lightness drops its derived `iconAccentTertiary` below 3:1 at the +8% L shift. The family holds a 4.72 floor so no member needs a ramp override. |
+| stoa | 9 non-green Compound ramps | both | — | — | Available and in-family by provenance, still deliberately not shipped: the owner's ruling is a *green family*, not eleven accents. They remain a v2 conversation and want Compound-derived ramps, not a derivation pass (§3.1). |
 
 Also considered and not used: **Catppuccin `peach` `#fab387` / Latte `#fe640b`** as an eighth
 swatch. It is an official Catppuccin accent and absent from the ANSI-16 block the spec names
@@ -416,15 +505,15 @@ Chips per row (3–5, rendered against the theme's own `bgCanvasDefault`):
 
 | # | Theme | Chips |
 |---|---|---|
-| 1 | stoa | `#005c45` `#007a61` `#0bc491` `#98e1c1` |
+| 1 | stoa | `#129a78` `#22b977` `#749385` `#4e8e5f` |
 | 2 | github-dark-colorblind | `#2f81f7` `#3fb950` `#d29922` `#bc8cff` `#ff7b72` |
 | 3 | catppuccin-mocha | `#cba6f7` `#f38ba8` `#a6e3a1` `#f9e2af` `#89b4fa` |
 | 4 | one-dark-pro | `#61afef` `#98c379` `#e5c07b` `#c678dd` `#e06c75` |
 
-Stoa's row shows its green ramp rather than a hue set, because a single-hue theme previewed as
-a single chip looks broken. Four steps of `colorGreen1100 → 500` reads as "this theme is green,
-here is its range," which is exactly what the row is for. The other three rows lead with the
-default accent so the chip strip doubles as a preview of what picking the theme will do.
+Stoa's row now leads with its default accent (`green`) followed by the three family members, so
+all four rows work the same way: the strip previews the accents a user can actually pick under
+that theme. The earlier "four steps of one ramp" fill existed only because the theme had one
+accent, and a one-chip strip looks broken.
 
 Chip colours are the **dark-side** values for the three dark themes, since that is the mode
 most installs will land in and the mode the row is most likely rendered in. The strip is a
@@ -469,6 +558,8 @@ list. `scripts/stoa-themes/` consumes this block directly — no prose parsing.
             },
             "messageFgVsBg": 13.43,
             "textPrimaryVsMessageBg": 13.43,
+            "link": "#064ab1",
+            "linkVsMessageBg": 6.38,
             "passesGates": true
           },
           "dark": {
@@ -481,6 +572,8 @@ list. `scripts/stoa-themes/` consumes this block directly — no prose parsing.
             },
             "messageFgVsBg": 10.59,
             "textPrimaryVsMessageBg": 10.59,
+            "link": "#7aacf4",
+            "linkVsMessageBg": 5.3,
             "passesGates": true
           }
         },
@@ -497,6 +590,8 @@ list. `scripts/stoa-themes/` consumes this block directly — no prose parsing.
             },
             "messageFgVsBg": 12.47,
             "textPrimaryVsMessageBg": 11.29,
+            "link": "#005846",
+            "linkVsMessageBg": 5.66,
             "passesGates": true
           },
           "dark": {
@@ -509,24 +604,122 @@ list. `scripts/stoa-themes/` consumes this block directly — no prose parsing.
             },
             "messageFgVsBg": 11.36,
             "textPrimaryVsMessageBg": 9.76,
+            "link": "#6ddfba",
+            "linkVsMessageBg": 6.98,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "fern",
+          "name": "Fern",
+          "light": {
+            "accent": "#00804f",
+            "accentVsCanvas": 5.0,
+            "identity": false,
+            "message": {
+              "bg": "#6fecaa",
+              "fg": "#101317"
+            },
+            "messageFgVsBg": 12.64,
+            "textPrimaryVsMessageBg": 11.45,
+            "link": "#005a36",
+            "linkVsMessageBg": 5.67,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#22b977",
+            "accentVsCanvas": 7.34,
+            "identity": false,
+            "message": {
+              "bg": "#004025",
+              "fg": "#ffffff"
+            },
+            "messageFgVsBg": 11.93,
+            "textPrimaryVsMessageBg": 10.25,
+            "link": "#56de9a",
+            "linkVsMessageBg": 6.99,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "sage",
+          "name": "Sage",
+          "light": {
+            "accent": "#5b7a6c",
+            "accentVsCanvas": 4.72,
+            "identity": false,
+            "message": {
+              "bg": "#c1e2d2",
+              "fg": "#101317"
+            },
+            "messageFgVsBg": 13.37,
+            "textPrimaryVsMessageBg": 12.11,
+            "link": "#3e584c",
+            "linkVsMessageBg": 5.57,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#749385",
+            "accentVsCanvas": 5.55,
+            "identity": false,
+            "message": {
+              "bg": "#293932",
+              "fg": "#ffffff"
+            },
+            "messageFgVsBg": 12.17,
+            "textPrimaryVsMessageBg": 10.46,
+            "link": "#abccbc",
+            "linkVsMessageBg": 7.01,
+            "passesGates": true
+          }
+        },
+        {
+          "id": "forest",
+          "name": "Forest",
+          "light": {
+            "accent": "#236438",
+            "accentVsCanvas": 7.12,
+            "identity": false,
+            "message": {
+              "bg": "#acebba",
+              "fg": "#101317"
+            },
+            "messageFgVsBg": 13.61,
+            "textPrimaryVsMessageBg": 12.32,
+            "link": "#295d38",
+            "linkVsMessageBg": 5.65,
+            "passesGates": true
+          },
+          "dark": {
+            "accent": "#4e8e5f",
+            "accentVsCanvas": 4.75,
+            "identity": false,
+            "message": {
+              "bg": "#193b23",
+              "fg": "#ffffff"
+            },
+            "messageFgVsBg": 12.42,
+            "textPrimaryVsMessageBg": 10.67,
+            "link": "#8fd19f",
+            "linkVsMessageBg": 6.97,
             "passesGates": true
           }
         }
       ],
       "modeAvailability": "dual",
       "rowChips": [
-        "#005c45",
-        "#007a61",
-        "#0bc491",
-        "#98e1c1"
+        "#129a78",
+        "#22b977",
+        "#749385",
+        "#4e8e5f"
       ],
       "provenance": {
         "dark": "local: compound v10.2.3 (identity mapping, no bundle palette)",
         "light": "local: compound v10.2.3 (identity mapping, no bundle palette)"
       },
       "accentCount": {
-        "light": 2,
-        "dark": 2
+        "light": 5,
+        "dark": 5
       }
     },
     {

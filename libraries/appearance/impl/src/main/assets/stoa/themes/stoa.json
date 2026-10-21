@@ -93,6 +93,60 @@
         }
       },
       "name": "Green"
+    },
+    {
+      "dark": {
+        "accent": "#22b977",
+        "message": {
+          "bg": "#004025",
+          "fg": "#ffffff"
+        }
+      },
+      "id": "fern",
+      "light": {
+        "accent": "#00804f",
+        "message": {
+          "bg": "#6fecaa",
+          "fg": "#101317"
+        }
+      },
+      "name": "Fern"
+    },
+    {
+      "dark": {
+        "accent": "#749385",
+        "message": {
+          "bg": "#293932",
+          "fg": "#ffffff"
+        }
+      },
+      "id": "sage",
+      "light": {
+        "accent": "#5b7a6c",
+        "message": {
+          "bg": "#c1e2d2",
+          "fg": "#101317"
+        }
+      },
+      "name": "Sage"
+    },
+    {
+      "dark": {
+        "accent": "#4e8e5f",
+        "message": {
+          "bg": "#193b23",
+          "fg": "#ffffff"
+        }
+      },
+      "id": "forest",
+      "light": {
+        "accent": "#236438",
+        "message": {
+          "bg": "#acebba",
+          "fg": "#101317"
+        }
+      },
+      "name": "Forest"
     }
   ]
 }

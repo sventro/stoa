@@ -35,7 +35,7 @@ class BundledStoaThemeRegistryTest : RobolectricTest() {
     @Test
     fun `swatch counts match the palette`() {
         val byId = registry.themes().associateBy { it.id }
-        assertThat(byId.getValue("stoa").swatches).hasSize(2)
+        assertThat(byId.getValue("stoa").swatches).hasSize(5)
         assertThat(byId.getValue("github-dark-colorblind").swatches).hasSize(7)
         assertThat(byId.getValue("catppuccin-mocha").swatches).hasSize(8)
         assertThat(byId.getValue("one-dark-pro").swatches).hasSize(7)
