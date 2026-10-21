@@ -34,6 +34,7 @@ baseline yourself with:  git stash && python scripts/verify
 import os
 import sys
 import glob
+import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -155,6 +156,51 @@ def collect_results(modules):
     return total, failures, parse_errors
 
 
+def check_splash_brand():
+    """Structural gate: the branded splash (amendment 12A) is wired correctly.
+
+    values/themes.xml must point `windowSplashScreenBackground` at
+    @color/splashscreen_bg_brand, that colour must be #09664d (the stoa logo
+    master's dark stop — NOT #224d43), `windowSplashScreenAnimatedIcon` must be a
+    real mark (not @drawable/transparent), and values-night/themes.xml must carry
+    no `windowSplashScreenBackground` override (the splash must not vary by mode).
+    Returns a list of problem strings; empty means the check passes.
+    """
+    problems = []
+    paths = {
+        "values/themes.xml": ROOT / "app/src/main/res/values/themes.xml",
+        "values/colors.xml": ROOT / "app/src/main/res/values/colors.xml",
+        "values-night/themes.xml": ROOT / "app/src/main/res/values-night/themes.xml",
+    }
+    for label, path in paths.items():
+        if not path.is_file():
+            problems.append("missing %s" % label)
+    if problems:
+        return problems
+
+    vt = paths["values/themes.xml"].read_text(encoding="utf-8")
+    co = paths["values/colors.xml"].read_text(encoding="utf-8")
+    nt = paths["values-night/themes.xml"].read_text(encoding="utf-8")
+
+    m = re.search(r'name="windowSplashScreenBackground">([^<]+)<', vt)
+    if not m or m.group(1).strip() != "@color/splashscreen_bg_brand":
+        problems.append("windowSplashScreenBackground is not @color/splashscreen_bg_brand")
+
+    m = re.search(r'name="splashscreen_bg_brand">([^<]+)<', co)
+    brand = m.group(1).strip().lower() if m else ""
+    if not re.fullmatch(r"#(?:ff)?09664d", brand):
+        problems.append("splashscreen_bg_brand is %r, expected #09664d" % (brand or "<missing>"))
+
+    m = re.search(r'name="windowSplashScreenAnimatedIcon">([^<]+)<', vt)
+    if not m or m.group(1).strip() == "@drawable/transparent":
+        problems.append("windowSplashScreenAnimatedIcon is still @drawable/transparent")
+
+    if "windowSplashScreenBackground" in nt:
+        problems.append("values-night/themes.xml still overrides windowSplashScreenBackground")
+
+    return problems
+
+
 def main():
     args = sys.argv[1:]
     if "--list" in args:
@@ -176,6 +222,15 @@ def main():
     if "gradlew" not in " ".join(os.listdir(ROOT)):
         print(f"{RED}  ✗ gradlew not found — cannot run the gate{RESET}")
         sys.exit(1)
+
+    splash_problems = check_splash_brand()
+    if splash_problems:
+        print(f"\n  {RED}{BOLD}✗ splash-brand{RESET} structural check failed:")
+        for p in splash_problems:
+            print(f"      {p}")
+        print(f"\n{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
+        sys.exit(1)
+    print(f"  {GREEN}✓ splash-brand{RESET} (brand #09664d, mark icon, no night override)")
 
     if no_tests:
         print(f"\n  {YEL}Tests skipped (--no-tests){RESET}")

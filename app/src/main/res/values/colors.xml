@@ -10,4 +10,6 @@
     <color name="splashscreen_bg_dark">#FF101317</color>
     <!-- Must be equal to LightColorTokens.colorThemeBg -->
     <color name="splashscreen_bg_light">#FFFFFFFF</color>
+    <!-- Brand splash background (amendment 12A): the stoa logo master's dark stop. -->
+    <color name="splashscreen_bg_brand">#09664D</color>
 </resources>
