@@ -41,6 +41,7 @@ class PreferencesRootNode(
         fun navigateToLockScreenSettings()
         fun navigateToMediaSettings()
         fun navigateToLocationSettings()
+        fun navigateToAppearance()
         fun navigateToLabs()
     }
 
@@ -77,6 +78,7 @@ class PreferencesRootNode(
             onOpenDeveloperSettings = callback::navigateToDeveloperSettings,
             onOpenMediaSettings = callback::navigateToMediaSettings,
             onOpenLocationSettings = callback::navigateToLocationSettings,
+            onOpenAppearance = callback::navigateToAppearance,
             onOpenLabs = callback::navigateToLabs,
             onOpenLockScreenSettings = callback::navigateToLockScreenSettings,
             onOpenRageShake = callback::navigateToBugReport,

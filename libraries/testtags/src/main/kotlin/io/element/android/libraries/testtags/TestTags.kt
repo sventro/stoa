@@ -54,6 +54,18 @@ object TestTags {
     val settingsUserProfile = TestTag("settings-user_profile")
 
     /**
+     * Appearance settings screen.
+     */
+    val appearanceScreen = TestTag("appearance-screen")
+    val appearanceMode = TestTag("appearance-mode")
+    val appearanceThemeItem = TestTag("appearance-theme_item")
+    fun appearanceThemeItem(id: String) = TestTag("appearance-theme_item-$id")
+    val appearanceAccentChip = TestTag("appearance-accent_chip")
+    fun appearanceAccentChip(id: String) = TestTag("appearance-accent_chip-$id")
+    val appearanceMessageChip = TestTag("appearance-message_chip")
+    fun appearanceMessageChip(id: String) = TestTag("appearance-message_chip-$id")
+
+    /**
      * Room detail screen.
      */
     val roomDetailAvatar = TestTag("room_detail-avatar")

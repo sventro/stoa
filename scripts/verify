@@ -55,6 +55,7 @@ DEFAULT_MODULES = [
     "features/enterprise/impl-foss",
     "features/invitepeople/impl",
     "features/licenses/impl",
+    "features/preferences/impl",
     "features/home/impl",
     "appnav",
 ]

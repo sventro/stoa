@@ -27,6 +27,7 @@ import io.element.android.features.logout.api.LogoutEntryPoint
 import io.element.android.features.preferences.api.PreferencesEntryPoint
 import io.element.android.features.preferences.impl.about.AboutNode
 import io.element.android.features.preferences.impl.analytics.AnalyticsSettingsNode
+import io.element.android.features.preferences.impl.appearance.AppearanceSettingsNode
 import io.element.android.features.preferences.impl.blockedusers.BlockedUsersNode
 import io.element.android.features.preferences.impl.developer.DeveloperSettingsNode
 import io.element.android.features.preferences.impl.labs.LabsNode
@@ -84,6 +85,9 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object LocationSettings : NavTarget
+
+        @Parcelize
+        data object Appearance : NavTarget
 
         @Parcelize
         data object Labs : NavTarget
@@ -165,6 +169,10 @@ class PreferencesFlowNode(
                         backstack.push(NavTarget.LocationSettings)
                     }
 
+                    override fun navigateToAppearance() {
+                        backstack.push(NavTarget.Appearance)
+                    }
+
                     override fun navigateToLabs() {
                         backstack.push(NavTarget.Labs)
                     }
@@ -241,6 +249,9 @@ class PreferencesFlowNode(
             }
             NavTarget.LocationSettings -> {
                 createNode<LocationSettingsNode>(buildContext)
+            }
+            NavTarget.Appearance -> {
+                createNode<AppearanceSettingsNode>(buildContext)
             }
             NavTarget.About -> {
                 val callback = object : AboutNode.Callback {

@@ -34,7 +34,6 @@ import io.element.android.tests.testutils.ensureCalledOnce
 import io.element.android.tests.testutils.ensureCalledOnceWithParam
 import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
-import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 
 class PreferencesRootViewTest : RobolectricTest() {
@@ -179,45 +178,18 @@ class PreferencesRootViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking on another theme emits the expected event`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<PreferencesRootEvent>()
-        setView(
-            aPreferencesRootState(
-                eventSink = eventsRecorder,
-            ),
-        )
-        val appearance = activity!!.getString(CommonStrings.common_appearance)
-        onNode(hasText(appearance) and hasClickAction()).performScrollTo().performClick()
-        clickOn(R.string.theme_dark)
-        eventsRecorder.assertSingle(PreferencesRootEvent.SetTheme(ThemeOption.Dark))
-    }
-
-    @Test
-    fun `black theme is shown when available`() = runAndroidComposeUiTest {
+    fun `click on Appearance invokes the expected callback`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
-        setView(
-            aPreferencesRootState(
-                availableThemeOptions = ThemeOption.entries.toImmutableList(),
-                eventSink = eventsRecorder,
-            ),
-        )
-        val appearance = activity!!.getString(CommonStrings.common_appearance)
-        onNode(hasText(appearance) and hasClickAction()).performScrollTo().performClick()
-        assertNodeWithTextIsDisplayed(R.string.theme_black)
-    }
-
-    @Test
-    fun `black theme is hidden when unavailable`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<PreferencesRootEvent>(expectEvents = false)
-        setView(
-            aPreferencesRootState(
-                availableThemeOptions = ThemeOption.entries.filterNot { it == ThemeOption.Black }.toImmutableList(),
-                eventSink = eventsRecorder,
-            ),
-        )
-        val appearance = activity!!.getString(CommonStrings.common_appearance)
-        onNode(hasText(appearance) and hasClickAction()).performScrollTo().performClick()
-        assertNoNodeWithText(R.string.theme_black)
+        ensureCalledOnce { callback ->
+            setView(
+                aPreferencesRootState(
+                    eventSink = eventsRecorder,
+                ),
+                onOpenAppearance = callback,
+            )
+            val text = activity!!.getString(CommonStrings.common_appearance)
+            onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        }
     }
 
     @Test
@@ -401,6 +373,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onOpenDeveloperSettings: () -> Unit = EnsureNeverCalled(),
     onOpenMediaSettings: () -> Unit = EnsureNeverCalled(),
     onOpenLocationSettings: () -> Unit = EnsureNeverCalled(),
+    onOpenAppearance: () -> Unit = EnsureNeverCalled(),
     onOpenLabs: () -> Unit = EnsureNeverCalled(),
     onEditProfileClick: (MatrixUser) -> Unit = EnsureNeverCalledWithParam(),
     onSecureBackupClick: () -> Unit = EnsureNeverCalled(),
@@ -424,6 +397,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onOpenDeveloperSettings = onOpenDeveloperSettings,
             onOpenMediaSettings = onOpenMediaSettings,
             onOpenLocationSettings = onOpenLocationSettings,
+            onOpenAppearance = onOpenAppearance,
             onOpenLabs = onOpenLabs,
             onEditProfileClick = onEditProfileClick,
             onSecureBackupClick = onSecureBackupClick,

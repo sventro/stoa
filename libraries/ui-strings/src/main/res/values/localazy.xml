@@ -530,6 +530,10 @@ Are you sure you want to continue?"</string>
   <string name="live_location_sharing_foreground_service_title_android">"%1$s Live Location"</string>
   <string name="login_initial_device_name_android">"%1$s Android"</string>
   <string name="preference_rageshake">"Rageshake to report bug"</string>
+  <string name="screen_appearance_accent">"Accent colour"</string>
+  <string name="screen_appearance_message_color">"User message colour"</string>
+  <string name="screen_appearance_mode">"Mode"</string>
+  <string name="screen_appearance_theme">"Theme"</string>
   <string name="screen_bug_report_a11y_screenshot">"Screenshot"</string>
   <string name="screen_create_poll_option_accessibility_label">"%1$s: %2$s"</string>
   <string name="screen_create_poll_options_section_title">"Options"</string>

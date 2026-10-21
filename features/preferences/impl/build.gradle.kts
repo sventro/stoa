@@ -48,6 +48,7 @@ setupDependencyInjection()
 
 dependencies {
     implementation(projects.libraries.androidutils)
+    implementation(projects.libraries.appearance.api)
     implementation(projects.appconfig)
     implementation(projects.libraries.core)
     implementation(projects.libraries.architecture)

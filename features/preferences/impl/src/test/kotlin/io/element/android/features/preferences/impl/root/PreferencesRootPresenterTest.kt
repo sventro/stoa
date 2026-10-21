@@ -12,7 +12,6 @@ package io.element.android.features.preferences.impl.root
 
 import app.cash.turbine.ReceiveTurbine
 import com.google.common.truth.Truth.assertThat
-import io.element.android.compound.theme.Theme
 import io.element.android.features.preferences.impl.account.aPreferencesAccountState
 import io.element.android.features.preferences.impl.userstatus.aUserStatusState
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
@@ -40,7 +39,6 @@ import io.element.android.tests.testutils.consumeItemsUntilPredicate
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -70,10 +68,6 @@ class PreferencesRootPresenterTest {
             assertThat(initialState.otherSessions).isEmpty()
             assertThat(initialState.preferencesAccountState).isEqualTo(aPreferencesAccountState())
             val loadedState = awaitItem()
-            assertThat(loadedState.theme).isEqualTo(ThemeOption.System)
-            assertThat(loadedState.availableThemeOptions).isEqualTo(
-                listOf(ThemeOption.System, ThemeOption.Light, ThemeOption.Dark).toImmutableList()
-            )
             assertThat(loadedState.userStatusState).isNotNull()
             assertThat(loadedState.showAnalyticsSettings).isFalse()
             assertThat(loadedState.showDeveloperSettings).isTrue()
@@ -90,54 +84,6 @@ class PreferencesRootPresenterTest {
             },
         ).test {
             consumeItemsUntilPredicate { it.userStatusState == null }
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `present - change theme`() = runTest {
-        createPreferencesRootPresenter().test {
-            // Skip until the initial data is loaded
-            skipItems(1)
-
-            with(awaitItem()) {
-                assertThat(theme).isEqualTo(ThemeOption.System)
-                eventSink(PreferencesRootEvent.SetTheme(ThemeOption.Dark))
-            }
-            with(awaitItem()) {
-                assertThat(theme).isEqualTo(ThemeOption.Dark)
-                eventSink(PreferencesRootEvent.SetTheme(ThemeOption.Light))
-            }
-            with(awaitItem()) {
-                assertThat(theme).isEqualTo(ThemeOption.Light)
-                eventSink(PreferencesRootEvent.SetTheme(ThemeOption.System))
-            }
-            with(awaitItem()) {
-                assertThat(theme).isEqualTo(ThemeOption.System)
-            }
-        }
-    }
-
-    @Test
-    fun `present - black theme option shown when feature flag enabled`() = runTest {
-        createPreferencesRootPresenter(
-            featureFlagService = FakeFeatureFlagService().apply {
-                setFeatureEnabled(FeatureFlags.AllowBlackTheme, true)
-            }
-        ).test {
-            val state = consumeItemsUntilPredicate { it.availableThemeOptions.contains(ThemeOption.Black) }.last()
-            assertThat(state.availableThemeOptions).isEqualTo(ThemeOption.entries.toImmutableList())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `present - stored black theme falls back to dark when feature flag disabled`() = runTest {
-        val appPreferencesStore = InMemoryAppPreferencesStore().apply {
-            setTheme(Theme.Black.name)
-        }
-        createPreferencesRootPresenter(appPreferencesStore = appPreferencesStore).test {
-            consumeItemsUntilPredicate { it.theme == ThemeOption.Dark }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -302,6 +248,5 @@ class PreferencesRootPresenterTest {
         appPreferencesStore = appPreferencesStore,
         userStatusPresenter = { aUserStatusState() },
         preferencesAccountPresenter = { aPreferencesAccountState() },
-        sessionCoroutineScope = this,
     )
 }
