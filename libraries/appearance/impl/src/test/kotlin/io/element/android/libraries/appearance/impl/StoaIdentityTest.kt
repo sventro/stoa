@@ -47,11 +47,10 @@ class StoaIdentityTest : RobolectricTest() {
     }
 
     /**
-     * The pinned ramp must equal Compound's own accent fields. Six fields carry alpha
-     * (`bgAccentSelected` + `gradientSubtleStop1-5`) and are excluded here: the curation palette
-     * writes them in `#AARRGGBB` (Compound's `Color(0xAARRGGBB)` convention) while the parser reads
-     * 8-digit hex as `#RRGGBBAA` (spec B1). The remaining sixteen 6-digit fields are byte-identical.
-     * The exact hexes to fix in the palette are listed in the commit body.
+     * The pinned ramp must equal Compound's own accent fields, all 22 of them. The curation
+     * pipeline emits 8-digit hex in the parser's alpha-LAST `#RRGGBBAA` convention (F6), so the
+     * alpha-carrying fields (`bgAccentSelected` + `gradientSubtleStop1-5`) are verified
+     * field-for-field too.
      */
     @Test
     fun `stoa green pinned ramp equals compound accent fields`() {
@@ -67,7 +66,6 @@ class StoaIdentityTest : RobolectricTest() {
 
     private fun assertRampMatches(ramp: Map<String, Color>, compound: Map<String, Color>) {
         for ((field, color) in ramp) {
-            if (field in ALPHA_RAMP_FIELDS) continue
             assertThat(color).isEqualTo(compound[field])
         }
     }
@@ -121,15 +119,4 @@ class StoaIdentityTest : RobolectricTest() {
         "textActionAccent" to textActionAccent,
         "textBadgeAccent" to textBadgeAccent,
     )
-
-    private companion object {
-        val ALPHA_RAMP_FIELDS = setOf(
-            "bgAccentSelected",
-            "gradientSubtleStop1",
-            "gradientSubtleStop2",
-            "gradientSubtleStop3",
-            "gradientSubtleStop4",
-            "gradientSubtleStop5",
-        )
-    }
 }

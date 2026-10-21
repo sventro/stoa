@@ -26,6 +26,11 @@ import kotlinx.serialization.encoding.Encoder
  * rules: `#RGB`, `#RRGGBB`, `#RRGGBBAA`, and `rgba(r,g,b,a)` where `a` is a float in
  * `0..1` (CSS convention; an `a` above 1 is treated as a `0..255` byte). Formatting
  * emits canonical lowercase `#rrggbb` / `#rrggbbaa` so regeneration is byte-identical.
+ *
+ * 8-digit hex is alpha-LAST (`#RRGGBBAA`), the one convention enforced end to end (F6).
+ * Compound's token sources spell 8-digit colours alpha-FIRST (`Color(0xAARRGGBB)`); the
+ * curation pipeline converts that form to `#RRGGBBAA` before the bundle is emitted, so
+ * this parser never sees alpha-first input. See `color.py::normalize_compound_color`.
  */
 @JvmInline
 @Serializable(with = ColorHexSerializer::class)

@@ -10,6 +10,7 @@ from color import (  # noqa: E402
     contrast_hex,
     format_color,
     normalize_color,
+    normalize_compound_color,
     parse_color,
 )
 
@@ -39,10 +40,19 @@ class TestColorParser(unittest.TestCase):
         self.assertEqual(normalize_color("#1c00b85c"), "#1c00b85c")
 
     def test_alpha_round_trip(self):
-        # The stoa identity pin carries 8-digit alpha hexes; they must survive
-        # parse -> format unchanged (spec B3 / palette doc section 5).
-        for h in ("#1c00b85c", "#ff002412", "#00000000", "#6904b96a", "#3b07b661"):
+        # Canonical 8-digit hex is alpha-LAST (#rrggbbaa); parse -> format must be identity.
+        for h in ("#00b85c1c", "#16bb690f", "#00000000", "#04b96a69", "#07b6613b"):
             self.assertEqual(format_color(parse_color(h)), h)
+
+    def test_compound_argb_is_converted_to_rrgbaa(self):
+        # Compound's `Color(0xAARRGGBB)` literals are alpha-FIRST; the pipeline's canonical form
+        # is alpha-LAST (#rrggbbaa). normalize_compound_color bridges the two (F6).
+        self.assertEqual(normalize_compound_color("#1c00b85c"), "#00b85c1c")
+        self.assertEqual(normalize_compound_color("#6904b96a"), "#04b96a69")
+        self.assertEqual(normalize_compound_color("#3b07b661"), "#07b6613b")
+        self.assertEqual(normalize_compound_color("#ff002412"), "#002412")  # opaque collapses
+        self.assertEqual(normalize_compound_color("#00000000"), "#00000000")
+        self.assertEqual(normalize_compound_color("#09664d"), "#09664d")  # 6-digit untouched
 
     def test_invalid(self):
         for bad in ("#12", "#12345", "red", "rgb(1,2,3)", "", "#gggggg"):

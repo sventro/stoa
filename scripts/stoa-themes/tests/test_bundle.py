@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import curate  # noqa: E402
+from color import format_color, normalize_compound_color, parse_color  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSETS_DIR = REPO_ROOT / "libraries/appearance/impl/src/main/assets/stoa/themes"
@@ -72,7 +73,7 @@ class TestStoaIdentity(unittest.TestCase):
             self.assertEqual(set(overrides), set(pinned[mode]),
                              "%s ramp field set differs from the pin" % mode)
             for field, entry in pinned[mode].items():
-                self.assertEqual(overrides[field], entry["hex"],
+                self.assertEqual(overrides[field], normalize_compound_color(entry["hex"]),
                                  "%s.%s != pinned Compound value" % (mode, field))
 
     def test_stoa_is_identity_palette(self):
@@ -81,6 +82,29 @@ class TestStoaIdentity(unittest.TestCase):
         self.assertIsNone(stoa["light"])
         self.assertIsNone(stoa["dark"])
         self.assertEqual(stoa["modeAvailability"], "dual")
+
+
+def _iter_colours(node):
+    if isinstance(node, str) and node.startswith("#"):
+        yield node
+    elif isinstance(node, dict):
+        for v in node.values():
+            yield from _iter_colours(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _iter_colours(v)
+
+
+class TestColorRoundTrip(unittest.TestCase):
+    def test_every_bundle_colour_round_trips(self):
+        # F6: the single 8-digit convention (alpha-LAST #rrggbbaa) is enforced end to end —
+        # every colour literal in every emitted bundle must be canonical, so parse -> format is
+        # identity. This is what lets the Kotlin identity test cover all 22 accent fields.
+        bundles = curate.build_all_bundles()
+        for tid, bundle in bundles.items():
+            for value in _iter_colours(bundle):
+                self.assertEqual(format_color(parse_color(value)), value,
+                                 "%s: %s does not round-trip" % (tid, value))
 
 
 if __name__ == "__main__":
