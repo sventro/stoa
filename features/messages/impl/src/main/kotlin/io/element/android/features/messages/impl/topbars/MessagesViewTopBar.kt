@@ -305,7 +305,7 @@ private fun TypingSubtitle(
                 Text(
                     text = computeTypingNotificationText(state.typingMembers),
                     style = ElementTheme.typography.fontBodySmRegular,
-                    color = ElementTheme.colors.textSecondary,
+                    color = ElementTheme.colors.textActionAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
