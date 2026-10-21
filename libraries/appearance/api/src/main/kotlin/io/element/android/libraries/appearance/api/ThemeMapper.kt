@@ -67,6 +67,38 @@ fun resolveMessageColors(theme: BundledTheme, messageId: StoaSwatchId): StoaMess
 }
 
 /**
+ * The accent swatch id that actually renders for [accentId] in the given mode, mirroring the
+ * mapper's per-mode side fallback (F4): a swatch with no accent side in [isLight]'s mode (e.g. a
+ * dark-only Catppuccin hue in light mode) resolves to the theme's default accent, so the
+ * selection indicator always points at the swatch that is drawn.
+ */
+fun resolveAccentSwatchId(theme: BundledTheme, accentId: String?, isLight: Boolean): String {
+    val defaultId = theme.defaultAccentSwatch
+    val swatch = accentId?.let { id -> theme.swatches.firstOrNull { it.id == id } }
+        ?: theme.swatches.firstOrNull { it.id == defaultId }
+    return when {
+        swatch == null -> defaultId
+        (if (isLight) swatch.light else swatch.dark)?.accent != null -> swatch.id
+        else -> defaultId
+    }
+}
+
+/**
+ * The message swatch id that actually renders for [messageId] in the given mode (F4). Same
+ * per-mode fallback as [resolveAccentSwatchId], but keyed on the message pair.
+ */
+fun resolveMessageSwatchId(theme: BundledTheme, messageId: String?, isLight: Boolean): String {
+    val defaultId = theme.defaultMessageSwatch
+    val swatch = messageId?.let { id -> theme.swatches.firstOrNull { it.id == id } }
+        ?: theme.swatches.firstOrNull { it.id == defaultId }
+    return when {
+        swatch == null -> defaultId
+        (if (isLight) swatch.light else swatch.dark)?.message != null -> swatch.id
+        else -> defaultId
+    }
+}
+
+/**
  * The 22 accent-family fields for one swatch side (spec B5).
  *
  * Pinned fields in [SwatchSide.rampOverrides] are used verbatim; every other field is derived
@@ -239,7 +271,10 @@ private fun deriveRamp(accent: Color, canvas: Color, isLight: Boolean): AccentRa
     val hover = if (isLight) -0.08f else 0.08f
     val press = if (isLight) -0.16f else 0.16f
     val badgeText = if (isLight) -0.20f else 0.20f
-    val tertiary = if (isLight) 0.08f else -0.08f
+    // F2: tertiary moves away from the canvas in BOTH modes. In light mode a +0.08 shift moves
+    // the accent toward the white canvas and drops the unread/typing dot (iconAccentTertiary)
+    // below its own 3:1 floor; -0.08 (darker) clears it. Dark mode already used -0.08.
+    val tertiary = -0.08f
     return AccentRamp(
         bgAccentHovered = shiftLightness(accent, hover),
         bgAccentPressed = shiftLightness(accent, press),

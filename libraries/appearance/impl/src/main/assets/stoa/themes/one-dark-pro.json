@@ -3,7 +3,7 @@
   "dark": {
     "accentSource": "primary",
     "info": "#61afef",
-    "link": null,
+    "link": "#78bbf1",
     "success": "#98c379",
     "surfaces": {
       "background": "#282c34",
@@ -30,7 +30,7 @@
   "light": {
     "accentSource": "primary",
     "info": "#4078f2",
-    "link": null,
+    "link": "#0d45bf",
     "success": "#50a14f",
     "surfaces": {
       "background": "#fafafa",

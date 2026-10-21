@@ -30,7 +30,7 @@
   "light": {
     "accentSource": "primary",
     "info": "#1e66f5",
-    "link": null,
+    "link": "#5a0ed0",
     "success": "#40a02b",
     "surfaces": {
       "background": "#eff1f5",

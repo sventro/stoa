@@ -15,6 +15,7 @@ import io.element.android.libraries.androidutils.assets.AssetReader
 import io.element.android.libraries.androidutils.json.DefaultJsonProvider
 import io.element.android.libraries.appearance.api.BundledTheme
 import io.element.android.libraries.appearance.api.contrastRatio
+import io.element.android.libraries.appearance.api.resolveRamp
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
@@ -58,6 +59,55 @@ class ContrastGateTest : RobolectricTest() {
             // primaryForeground >= 4.5:1 vs primary (surfaces only; identity theme N/A)
             theme.light?.surfaces?.let { assertThat(contrastRatio(it.primaryForeground.toColor(), it.primary.toColor())).isAtLeast(4.5f) }
             theme.dark?.surfaces?.let { assertThat(contrastRatio(it.primaryForeground.toColor(), it.primary.toColor())).isAtLeast(4.5f) }
+        }
+    }
+
+    @Test
+    fun `derived accent fields keep 3 to 1 against the canvas`() {
+        for (theme in registry.themes()) {
+            for (isLight in listOf(true, false)) {
+                for (sw in theme.swatches) {
+                    val side = (if (isLight) sw.light else sw.dark) ?: continue
+                    val canvas = canvas(theme, isLight)
+                    if (side.accent == null) continue
+                    val ramp = resolveRamp(side, canvas, isLight)
+                    assertThat(contrastRatio(ramp.iconAccentTertiary, canvas))
+                        .isAtLeast(3.0f)
+                    assertThat(contrastRatio(ramp.textBadgeAccent, canvas))
+                        .isAtLeast(3.0f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `link clears 4 point 5 to 1 against the message background`() {
+        for (theme in registry.themes()) {
+            theme.light?.let { mode ->
+                val link = mode.link?.toColor() ?: mode.surfaces.primary.toColor()
+                for (sw in theme.swatches) {
+                    sw.light?.message?.let { assertThat(contrastRatio(link, it.bg.toColor())).isAtLeast(4.5f) }
+                }
+            }
+            theme.dark?.let { mode ->
+                val link = mode.link?.toColor() ?: mode.surfaces.primary.toColor()
+                for (sw in theme.swatches) {
+                    sw.dark?.message?.let { assertThat(contrastRatio(link, it.bg.toColor())).isAtLeast(4.5f) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `message foreground clears 4 point 5 to 1 against the incoming bubble background`() {
+        // messageFromOtherBackground (ColorAliases.kt): LightColorTokens.colorGray300 / DarkColorTokens.colorGray400.
+        val otherLightBg = Color(0xFFF0F2F5)
+        val otherDarkBg = Color(0xFF26282D)
+        for (theme in registry.themes()) {
+            for (sw in theme.swatches) {
+                sw.light?.message?.let { assertThat(contrastRatio(it.fg.toColor(), otherLightBg)).isAtLeast(4.5f) }
+                sw.dark?.message?.let { assertThat(contrastRatio(it.fg.toColor(), otherDarkBg)).isAtLeast(4.5f) }
+            }
         }
     }
 

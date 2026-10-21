@@ -25,7 +25,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from color import contrast_hex, normalize_color
+from color import contrast_hex, normalize_color, normalize_compound_color, shift_lightness
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
@@ -222,6 +222,16 @@ def _on_primary_dark(primary, foreground, ui):
     return "#000000"
 
 
+def _palette_link(theme, mode):
+    """The curated per-mode link colour from palette.json, or None (mapper falls back to primary).
+
+    Links are gated against the own-bubble background at >= 4.5:1 (F3), so the values here are
+    hand-tuned per theme family to clear every swatch's message background in that mode.
+    """
+    v = (theme.get("link") or {}).get(mode)
+    return normalize_color(v) if v else None
+
+
 # --- Light-twin surface derivation ------------------------------------------
 
 def _github_light(theme):
@@ -249,7 +259,7 @@ def _github_light(theme):
         "accentSource": "primary",
         "success": _swatch(theme, "green")["light"]["accent"],
         "info": accent,
-        "link": None,
+        "link": _palette_link(theme, "light"),
     }
     return surfaces, meta
 
@@ -284,7 +294,7 @@ def _catppuccin_light(theme):
         "accentSource": "primary",
         "success": c("green"),
         "info": c("blue"),
-        "link": None,
+        "link": _palette_link(theme, "light"),
     }
     return surfaces, meta
 
@@ -324,7 +334,7 @@ def _one_light(theme):
         "accentSource": "primary",
         "success": _swatch(theme, "green")["light"]["accent"],
         "info": accent,
-        "link": None,
+        "link": _palette_link(theme, "light"),
     }
     return surfaces, meta
 
@@ -336,7 +346,7 @@ LIGHT_DERIVERS = {
 }
 
 
-def _dark_palette(mkt):
+def _dark_palette(mkt, theme):
     ui = mkt["ui"]
     term = mkt["terminal"]
     surfaces = {f: ui[f] for f in SURFACE_FIELDS}
@@ -347,7 +357,7 @@ def _dark_palette(mkt):
         "accentSource": "primary",
         "success": term["green"],
         "info": term["blue"],
-        "link": None,
+        "link": _palette_link(theme, "dark"),
     }
     return surfaces, meta
 
@@ -381,7 +391,9 @@ def _build_swatches(theme, ramp=None):
         for mode in ("light", "dark"):
             side = _swatch_side(sw.get(mode))
             if side is not None and ramp is not None and sw["id"] == "green":
-                side["rampOverrides"] = {k: v["hex"] for k, v in ramp[mode].items()}
+                # The identity ramp hexes are Compound's `Color(0xAARRGGBB)` form; convert to the
+                # pipeline's canonical `#rrggbbaa` so the Kotlin parser reads them correctly (F6).
+                side["rampOverrides"] = {k: normalize_compound_color(v["hex"]) for k, v in ramp[mode].items()}
             entry[mode] = side
         out.append(entry)
     return out
@@ -414,7 +426,7 @@ def build_bundle(theme, palette, manifest):
         }
 
     mkt = load_marketplace(tid)
-    dark_surfaces, dark_meta = _dark_palette(mkt)
+    dark_surfaces, dark_meta = _dark_palette(mkt, theme)
     light_surfaces, light_meta = LIGHT_DERIVERS[tid](theme)
 
     return {
@@ -466,6 +478,23 @@ def check_gates(bundle, theme):
             if r < 3.0:
                 failures.append("%s/%s/%s accent %.2f < 3.0 vs canvas" % (bundle["id"], mode, sw["id"], r))
 
+        # (F2) derived accent ramp fields >= 3:1 vs canvas — the fields the app actually
+        # draws with (unread dot / typing dot = iconAccentTertiary). Pinned rampOverrides win;
+        # otherwise the field is a lightness step of the curated accent.
+        for sw in bundle["swatches"]:
+            side = sw.get(mode)
+            if not side or side.get("accent") is None:
+                continue
+            ro = side.get("rampOverrides") or {}
+            tertiary = ro.get("iconAccentTertiary") or shift_lightness(side["accent"], -0.08)
+            badge = ro.get("textBadgeAccent") or shift_lightness(side["accent"], -0.20 if mode == "light" else 0.20)
+            r = contrast_hex(tertiary, canvas)
+            if r < 3.0:
+                failures.append("%s/%s/%s iconAccentTertiary %.2f < 3.0 vs canvas" % (bundle["id"], mode, sw["id"], r))
+            r2 = contrast_hex(badge, canvas)
+            if r2 < 3.0:
+                failures.append("%s/%s/%s textBadgeAccent %.2f < 3.0 vs canvas" % (bundle["id"], mode, sw["id"], r2))
+
         # message fg >= 4.5:1 vs message bg ; textPrimary >= 4.5:1 vs bg
         for sw in theme["swatches"]:
             side = sw.get(mode)
@@ -484,13 +513,22 @@ def check_gates(bundle, theme):
         if r < 4.5:
             failures.append("%s/%s textPrimary:background %.2f < 4.5" % (bundle["id"], mode, r))
 
-        # primaryForeground >= 4.5:1 vs primary (surfaces only; identity theme N/A)
+        # primaryForeground >= 4.5:1 vs primary ; link >= 4.5:1 vs message bg
+        # (surfaces only; identity theme N/A — it keeps Compound's own link tokens).
         mp = bundle.get(mode)
         if mp and mp.get("surfaces"):
             sf = mp["surfaces"]
             r = contrast_hex(sf["primaryForeground"], sf["primary"])
             if r < 4.5:
                 failures.append("%s/%s primaryForeground:primary %.2f < 4.5" % (bundle["id"], mode, r))
+            link = mp.get("link") or sf["primary"]
+            for sw in theme["swatches"]:
+                side = sw.get(mode)
+                if not side or not side.get("message"):
+                    continue
+                rl = contrast_hex(link, side["message"]["bg"])
+                if rl < 4.5:
+                    failures.append("%s/%s/%s link %.2f < 4.5 vs message bg" % (bundle["id"], mode, sw["id"], rl))
     return failures
 
 

@@ -89,6 +89,10 @@
     },
     {
       "id": "github-dark-colorblind",
+      "link": {
+        "light": "#0751a9",
+        "dark": "#79aefa"
+      },
       "canvas": {
         "light": "#ffffff",
         "dark": "#0d1117"
@@ -316,6 +320,9 @@
     },
     {
       "id": "catppuccin-mocha",
+      "link": {
+        "light": "#5a0ed0"
+      },
       "canvas": {
         "light": "#eff1f5",
         "dark": "#1e1e2e"
@@ -538,6 +545,10 @@
     },
     {
       "id": "one-dark-pro",
+      "link": {
+        "light": "#0d45bf",
+        "dark": "#78bbf1"
+      },
       "canvas": {
         "light": "#fafafa",
         "dark": "#282c34"
