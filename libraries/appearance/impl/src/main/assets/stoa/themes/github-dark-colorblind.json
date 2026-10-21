@@ -76,16 +76,16 @@
       "dark": {
         "accent": "#2f81f7",
         "message": {
-          "bg": "#0e1b2e",
-          "fg": "#79c0ff"
+          "bg": "#053474",
+          "fg": "#ffffff"
         }
       },
       "id": "blue",
       "light": {
         "accent": "#0969da",
         "message": {
-          "bg": "#ddf4ff",
-          "fg": "#0a3069"
+          "bg": "#b2d2ff",
+          "fg": "#101317"
         }
       },
       "name": "Blue"
@@ -94,16 +94,16 @@
       "dark": {
         "accent": "#ff7b72",
         "message": {
-          "bg": "#1e1315",
-          "fg": "#ffa198"
+          "bg": "#691213",
+          "fg": "#ffffff"
         }
       },
       "id": "red",
       "light": {
         "accent": "#cf222e",
         "message": {
-          "bg": "#ffebe9",
-          "fg": "#82071e"
+          "bg": "#ffbcb6",
+          "fg": "#101317"
         }
       },
       "name": "Red"
@@ -112,16 +112,16 @@
       "dark": {
         "accent": "#3fb950",
         "message": {
-          "bg": "#0d1c12",
-          "fg": "#56d364"
+          "bg": "#00450f",
+          "fg": "#ffffff"
         }
       },
       "id": "green",
       "light": {
         "accent": "#116329",
         "message": {
-          "bg": "#dafbe1",
-          "fg": "#116329"
+          "bg": "#a2e2ab",
+          "fg": "#101317"
         }
       },
       "name": "Green"
@@ -130,16 +130,16 @@
       "dark": {
         "accent": "#d29922",
         "message": {
-          "bg": "#1e1a0d",
-          "fg": "#e3b341"
+          "bg": "#4b3300",
+          "fg": "#ffffff"
         }
       },
       "id": "yellow",
       "light": {
         "accent": "#9a6700",
         "message": {
-          "bg": "#fff8c5",
-          "fg": "#4d2d00"
+          "bg": "#f6c684",
+          "fg": "#101317"
         }
       },
       "name": "Yellow"
@@ -148,16 +148,16 @@
       "dark": {
         "accent": "#bc8cff",
         "message": {
-          "bg": "#1a1226",
-          "fg": "#d2a8ff"
+          "bg": "#44236a",
+          "fg": "#ffffff"
         }
       },
       "id": "magenta",
       "light": {
         "accent": "#8250df",
         "message": {
-          "bg": "#fbefff",
-          "fg": "#3e1f79"
+          "bg": "#d3c6ff",
+          "fg": "#101317"
         }
       },
       "name": "Magenta"
@@ -166,16 +166,16 @@
       "dark": {
         "accent": "#39c5cf",
         "message": {
-          "bg": "#0b1c1f",
-          "fg": "#56d4dd"
+          "bg": "#004145",
+          "fg": "#ffffff"
         }
       },
       "id": "cyan",
       "light": {
         "accent": "#1b7c83",
         "message": {
-          "bg": "#eef8f9",
-          "fg": "#0f4b52"
+          "bg": "#77e3ec",
+          "fg": "#101317"
         }
       },
       "name": "Cyan"

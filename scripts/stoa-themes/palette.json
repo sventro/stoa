@@ -50,11 +50,11 @@
             "accentVsCanvas": 5.31,
             "identity": false,
             "message": {
-              "bg": "#c6eedb",
-              "fg": "#005c45"
+              "bg": "#86e5c8",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.36,
-            "textPrimaryVsMessageBg": 13.37,
+            "messageFgVsBg": 12.47,
+            "textPrimaryVsMessageBg": 11.29,
             "passesGates": true
           },
           "dark": {
@@ -62,11 +62,11 @@
             "accentVsCanvas": 5.25,
             "identity": false,
             "message": {
-              "bg": "#002e1b",
-              "fg": "#72d5ae"
+              "bg": "#004332",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 8.42,
-            "textPrimaryVsMessageBg": 12.83,
+            "messageFgVsBg": 11.36,
+            "textPrimaryVsMessageBg": 9.76,
             "passesGates": true
           }
         }
@@ -136,11 +136,11 @@
             "accentVsCanvas": 5.19,
             "identity": false,
             "message": {
-              "bg": "#ddf4ff",
-              "fg": "#0a3069"
+              "bg": "#b2d2ff",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 11.26,
-            "textPrimaryVsMessageBg": 13.89,
+            "messageFgVsBg": 12.02,
+            "textPrimaryVsMessageBg": 10.2,
             "passesGates": true
           },
           "dark": {
@@ -148,11 +148,11 @@
             "accentVsCanvas": 5.05,
             "identity": false,
             "message": {
-              "bg": "#0e1b2e",
-              "fg": "#79c0ff"
+              "bg": "#053474",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 8.89,
-            "textPrimaryVsMessageBg": 14.63,
+            "messageFgVsBg": 12.0,
+            "textPrimaryVsMessageBg": 10.16,
             "passesGates": true
           }
         },
@@ -164,11 +164,11 @@
             "accentVsCanvas": 5.36,
             "identity": false,
             "message": {
-              "bg": "#ffebe9",
-              "fg": "#82071e"
+              "bg": "#ffbcb6",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 9.16,
-            "textPrimaryVsMessageBg": 13.78,
+            "messageFgVsBg": 11.64,
+            "textPrimaryVsMessageBg": 9.87,
             "passesGates": true
           },
           "dark": {
@@ -176,11 +176,11 @@
             "accentVsCanvas": 7.51,
             "identity": false,
             "message": {
-              "bg": "#1e1315",
-              "fg": "#ffa198"
+              "bg": "#691213",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.32,
-            "textPrimaryVsMessageBg": 15.33,
+            "messageFgVsBg": 12.38,
+            "textPrimaryVsMessageBg": 10.48,
             "passesGates": true
           }
         },
@@ -192,11 +192,11 @@
             "accentVsCanvas": 7.39,
             "identity": false,
             "message": {
-              "bg": "#dafbe1",
-              "fg": "#116329"
+              "bg": "#a2e2ab",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.64,
-            "textPrimaryVsMessageBg": 14.19,
+            "messageFgVsBg": 12.42,
+            "textPrimaryVsMessageBg": 10.53,
             "passesGates": true
           },
           "dark": {
@@ -204,11 +204,11 @@
             "accentVsCanvas": 7.45,
             "identity": false,
             "message": {
-              "bg": "#0d1c12",
-              "fg": "#56d364"
+              "bg": "#00450f",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.14,
-            "textPrimaryVsMessageBg": 14.91,
+            "messageFgVsBg": 11.3,
+            "textPrimaryVsMessageBg": 9.56,
             "passesGates": true
           }
         },
@@ -220,11 +220,11 @@
             "accentVsCanvas": 4.87,
             "identity": false,
             "message": {
-              "bg": "#fff8c5",
-              "fg": "#4d2d00"
+              "bg": "#f6c684",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 11.52,
-            "textPrimaryVsMessageBg": 14.66,
+            "messageFgVsBg": 11.82,
+            "textPrimaryVsMessageBg": 10.03,
             "passesGates": true
           },
           "dark": {
@@ -232,11 +232,11 @@
             "accentVsCanvas": 7.5,
             "identity": false,
             "message": {
-              "bg": "#1e1a0d",
-              "fg": "#e3b341"
+              "bg": "#4b3300",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 8.93,
-            "textPrimaryVsMessageBg": 14.7,
+            "messageFgVsBg": 11.85,
+            "textPrimaryVsMessageBg": 10.03,
             "passesGates": true
           }
         },
@@ -248,11 +248,11 @@
             "accentVsCanvas": 5.05,
             "identity": false,
             "message": {
-              "bg": "#fbefff",
-              "fg": "#3e1f79"
+              "bg": "#d3c6ff",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 11.27,
-            "textPrimaryVsMessageBg": 14.21,
+            "messageFgVsBg": 11.79,
+            "textPrimaryVsMessageBg": 10.0,
             "passesGates": true
           },
           "dark": {
@@ -260,11 +260,11 @@
             "accentVsCanvas": 7.51,
             "identity": false,
             "message": {
-              "bg": "#1a1226",
-              "fg": "#d2a8ff"
+              "bg": "#44236a",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.31,
-            "textPrimaryVsMessageBg": 15.34,
+            "messageFgVsBg": 12.39,
+            "textPrimaryVsMessageBg": 10.49,
             "passesGates": true
           }
         },
@@ -276,11 +276,11 @@
             "accentVsCanvas": 4.93,
             "identity": false,
             "message": {
-              "bg": "#eef8f9",
-              "fg": "#0f4b52"
+              "bg": "#77e3ec",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 9.04,
-            "textPrimaryVsMessageBg": 14.62,
+            "messageFgVsBg": 12.4,
+            "textPrimaryVsMessageBg": 10.52,
             "passesGates": true
           },
           "dark": {
@@ -288,11 +288,11 @@
             "accentVsCanvas": 9.07,
             "identity": false,
             "message": {
-              "bg": "#0b1c1f",
-              "fg": "#56d4dd"
+              "bg": "#004145",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.88,
-            "textPrimaryVsMessageBg": 14.81,
+            "messageFgVsBg": 11.4,
+            "textPrimaryVsMessageBg": 9.65,
             "passesGates": true
           }
         }
@@ -363,11 +363,11 @@
             "accentVsCanvas": 4.79,
             "identity": false,
             "message": {
-              "bg": "#ede7fc",
-              "fg": "#54189f"
+              "bg": "#d4c5ff",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 8.68,
-            "textPrimaryVsMessageBg": 6.63,
+            "messageFgVsBg": 11.73,
+            "textPrimaryVsMessageBg": 5.03,
             "passesGates": true
           },
           "dark": {
@@ -375,11 +375,11 @@
             "accentVsCanvas": 8.07,
             "identity": false,
             "message": {
-              "bg": "#2b2738",
-              "fg": "#cba6f7"
+              "bg": "#472269",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 7.13,
-            "textPrimaryVsMessageBg": 10.01,
+            "messageFgVsBg": 12.35,
+            "textPrimaryVsMessageBg": 8.54,
             "passesGates": true
           }
         },
@@ -391,11 +391,11 @@
             "accentVsCanvas": 4.8,
             "identity": false,
             "message": {
-              "bg": "#fbe4e8",
-              "fg": "#9c0b2b"
+              "bg": "#ffbbba",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.96,
-            "textPrimaryVsMessageBg": 6.6,
+            "messageFgVsBg": 11.59,
+            "textPrimaryVsMessageBg": 4.97,
             "passesGates": true
           },
           "dark": {
@@ -403,11 +403,11 @@
             "accentVsCanvas": 7.08,
             "identity": false,
             "message": {
-              "bg": "#3a2830",
-              "fg": "#f38ba8"
+              "bg": "#661032",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 5.94,
-            "textPrimaryVsMessageBg": 9.51,
+            "messageFgVsBg": 12.46,
+            "textPrimaryVsMessageBg": 8.62,
             "passesGates": true
           }
         },
@@ -420,11 +420,11 @@
             "accentVsCanvas": 11.03,
             "identity": false,
             "message": {
-              "bg": "#1e2f1a",
-              "fg": "#a6e3a1"
+              "bg": "#004601",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.56,
-            "textPrimaryVsMessageBg": 9.83,
+            "messageFgVsBg": 11.19,
+            "textPrimaryVsMessageBg": 7.74,
             "passesGates": true
           }
         },
@@ -437,11 +437,11 @@
             "accentVsCanvas": 12.91,
             "identity": false,
             "message": {
-              "bg": "#2f2b1b",
-              "fg": "#f9e2af"
+              "bg": "#483500",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 11.15,
-            "textPrimaryVsMessageBg": 9.8,
+            "messageFgVsBg": 11.77,
+            "textPrimaryVsMessageBg": 8.14,
             "passesGates": true
           }
         },
@@ -453,11 +453,11 @@
             "accentVsCanvas": 4.34,
             "identity": false,
             "message": {
-              "bg": "#e2e9fd",
-              "fg": "#1347b0"
+              "bg": "#b6d0ff",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.77,
-            "textPrimaryVsMessageBg": 6.58,
+            "messageFgVsBg": 11.93,
+            "textPrimaryVsMessageBg": 5.12,
             "passesGates": true
           },
           "dark": {
@@ -465,11 +465,11 @@
             "accentVsCanvas": 7.79,
             "identity": false,
             "message": {
-              "bg": "#202a3b",
-              "fg": "#89b4fa"
+              "bg": "#0b3474",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 6.85,
-            "textPrimaryVsMessageBg": 9.97,
+            "messageFgVsBg": 11.95,
+            "textPrimaryVsMessageBg": 8.26,
             "passesGates": true
           }
         },
@@ -482,11 +482,11 @@
             "accentVsCanvas": 10.74,
             "identity": false,
             "message": {
-              "bg": "#31242f",
-              "fg": "#f5c2e7"
+              "bg": "#5b174f",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.66,
-            "textPrimaryVsMessageBg": 10.2,
+            "messageFgVsBg": 12.5,
+            "textPrimaryVsMessageBg": 8.64,
             "passesGates": true
           }
         },
@@ -498,11 +498,11 @@
             "accentVsCanvas": 3.31,
             "identity": false,
             "message": {
-              "bg": "#d9f0f2",
-              "fg": "#0e5e63"
+              "bg": "#77e3ea",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.32,
-            "textPrimaryVsMessageBg": 6.73,
+            "messageFgVsBg": 12.38,
+            "textPrimaryVsMessageBg": 5.31,
             "passesGates": true
           },
           "dark": {
@@ -510,11 +510,11 @@
             "accentVsCanvas": 10.54,
             "identity": false,
             "message": {
-              "bg": "#1b2c32",
-              "fg": "#89dceb"
+              "bg": "#004049",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 9.29,
-            "textPrimaryVsMessageBg": 9.99,
+            "messageFgVsBg": 11.48,
+            "textPrimaryVsMessageBg": 7.94,
             "passesGates": true
           }
         }
@@ -585,11 +585,11 @@
             "accentVsCanvas": 3.88,
             "identity": false,
             "message": {
-              "bg": "#e3eafb",
-              "fg": "#1f4a9e"
+              "bg": "#b7d0ff",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.88,
-            "textPrimaryVsMessageBg": 9.41,
+            "messageFgVsBg": 11.95,
+            "textPrimaryVsMessageBg": 7.28,
             "passesGates": true
           },
           "dark": {
@@ -597,11 +597,11 @@
             "accentVsCanvas": 5.92,
             "identity": false,
             "message": {
-              "bg": "#232e3d",
-              "fg": "#61afef"
+              "bg": "#003b61",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 5.81,
-            "textPrimaryVsMessageBg": 6.44,
+            "messageFgVsBg": 11.68,
+            "textPrimaryVsMessageBg": 5.48,
             "passesGates": true
           }
         },
@@ -613,11 +613,11 @@
             "accentVsCanvas": 3.51,
             "identity": false,
             "message": {
-              "bg": "#fbe4e3",
-              "fg": "#a3271c"
+              "bg": "#ffbcb3",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.04,
-            "textPrimaryVsMessageBg": 9.35,
+            "messageFgVsBg": 11.61,
+            "textPrimaryVsMessageBg": 7.07,
             "passesGates": true
           },
           "dark": {
@@ -625,11 +625,11 @@
             "accentVsCanvas": 4.38,
             "identity": false,
             "message": {
-              "bg": "#2b1e22",
-              "fg": "#e06c75"
+              "bg": "#681020",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 5.01,
-            "textPrimaryVsMessageBg": 7.51,
+            "messageFgVsBg": 12.47,
+            "textPrimaryVsMessageBg": 5.85,
             "passesGates": true
           }
         },
@@ -641,11 +641,11 @@
             "accentVsCanvas": 3.07,
             "identity": false,
             "message": {
-              "bg": "#e5f1df",
-              "fg": "#2f6b2c"
+              "bg": "#a8e1a5",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 5.51,
-            "textPrimaryVsMessageBg": 9.71,
+            "messageFgVsBg": 12.4,
+            "textPrimaryVsMessageBg": 7.55,
             "passesGates": true
           },
           "dark": {
@@ -653,11 +653,11 @@
             "accentVsCanvas": 6.94,
             "identity": false,
             "message": {
-              "bg": "#1f2c1c",
-              "fg": "#98c379"
+              "bg": "#234200",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 7.26,
-            "textPrimaryVsMessageBg": 6.86,
+            "messageFgVsBg": 11.35,
+            "textPrimaryVsMessageBg": 5.32,
             "passesGates": true
           }
         },
@@ -669,11 +669,11 @@
             "accentVsCanvas": 4.66,
             "identity": false,
             "message": {
-              "bg": "#faeed4",
-              "fg": "#7a5201"
+              "bg": "#f4c783",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 6.01,
-            "textPrimaryVsMessageBg": 9.85,
+            "messageFgVsBg": 11.83,
+            "textPrimaryVsMessageBg": 7.2,
             "passesGates": true
           },
           "dark": {
@@ -681,11 +681,11 @@
             "accentVsCanvas": 8.1,
             "identity": false,
             "message": {
-              "bg": "#2c281a",
-              "fg": "#e5c07b"
+              "bg": "#4a3400",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 8.53,
-            "textPrimaryVsMessageBg": 6.91,
+            "messageFgVsBg": 11.78,
+            "textPrimaryVsMessageBg": 5.53,
             "passesGates": true
           }
         },
@@ -697,11 +697,11 @@
             "accentVsCanvas": 5.86,
             "identity": false,
             "message": {
-              "bg": "#f2e2f4",
-              "fg": "#7d1a7f"
+              "bg": "#f4b8f0",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 7.29,
-            "textPrimaryVsMessageBg": 9.16,
+            "messageFgVsBg": 11.49,
+            "textPrimaryVsMessageBg": 7.0,
             "passesGates": true
           },
           "dark": {
@@ -709,11 +709,11 @@
             "accentVsCanvas": 4.75,
             "identity": false,
             "message": {
-              "bg": "#29202f",
-              "fg": "#c678dd"
+              "bg": "#511d5f",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 5.31,
-            "textPrimaryVsMessageBg": 7.34,
+            "messageFgVsBg": 12.42,
+            "textPrimaryVsMessageBg": 5.83,
             "passesGates": true
           }
         },
@@ -725,11 +725,11 @@
             "accentVsCanvas": 4.0,
             "identity": false,
             "message": {
-              "bg": "#def0f2",
-              "fg": "#015f87"
+              "bg": "#9cd8ff",
+              "fg": "#101317"
             },
-            "messageFgVsBg": 5.97,
-            "textPrimaryVsMessageBg": 9.64,
+            "messageFgVsBg": 12.13,
+            "textPrimaryVsMessageBg": 7.39,
             "passesGates": true
           },
           "dark": {
@@ -737,11 +737,11 @@
             "accentVsCanvas": 5.91,
             "identity": false,
             "message": {
-              "bg": "#1a272b",
-              "fg": "#56b6c2"
+              "bg": "#004047",
+              "fg": "#ffffff"
             },
-            "messageFgVsBg": 6.48,
-            "textPrimaryVsMessageBg": 7.2,
+            "messageFgVsBg": 11.51,
+            "textPrimaryVsMessageBg": 5.4,
             "passesGates": true
           }
         }

@@ -32,8 +32,8 @@
       "dark": {
         "accent": "#129a78",
         "message": {
-          "bg": "#002e1b",
-          "fg": "#72d5ae"
+          "bg": "#004332",
+          "fg": "#ffffff"
         },
         "rampOverrides": {
           "bgAccentHovered": "#17ac84",
@@ -64,8 +64,8 @@
       "light": {
         "accent": "#007a61",
         "message": {
-          "bg": "#c6eedb",
-          "fg": "#005c45"
+          "bg": "#86e5c8",
+          "fg": "#101317"
         },
         "rampOverrides": {
           "bgAccentHovered": "#006b52",
