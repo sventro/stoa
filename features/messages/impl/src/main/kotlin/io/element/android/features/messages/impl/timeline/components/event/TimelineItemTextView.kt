@@ -32,6 +32,7 @@ import io.element.android.features.messages.impl.utils.containsOnlyEmojis
 import io.element.android.libraries.androidutils.text.LinkifyHelper
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.messageFromMeForeground
 import io.element.android.libraries.designsystem.utils.LocalUiTestMode
 import io.element.android.libraries.htmlrenderer.api.ui.HtmlMessageContent
 import io.element.android.libraries.textcomposer.ElementRichTextEditorStyle
@@ -89,7 +90,7 @@ fun TimelineItemTextView(
         else -> ElementTheme.typography.fontBodyLgRegular
     }
     CompositionLocalProvider(
-        LocalContentColor provides ElementTheme.colors.textPrimary,
+        LocalContentColor provides ElementTheme.colors.messageFromMeForeground,
         LocalTextStyle provides textStyle
     ) {
         val text = getTextWithResolvedMentions(content)

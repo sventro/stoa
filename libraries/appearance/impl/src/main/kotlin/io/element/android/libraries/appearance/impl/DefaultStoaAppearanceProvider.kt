@@ -9,6 +9,7 @@ package io.element.android.libraries.appearance.impl
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import io.element.android.compound.theme.Theme
 import io.element.android.libraries.appearance.api.BundledSwatch
 import io.element.android.libraries.appearance.api.StoaAppearance
 import io.element.android.libraries.appearance.api.StoaAppearanceProvider
@@ -16,6 +17,7 @@ import io.element.android.libraries.appearance.api.StoaSwatchId
 import io.element.android.libraries.appearance.api.StoaTheme
 import io.element.android.libraries.appearance.api.StoaThemeId
 import io.element.android.libraries.appearance.api.StoaThemeRegistry
+import io.element.android.libraries.appearance.api.effectiveTheme
 import io.element.android.libraries.appearance.api.mapTheme
 import io.element.android.libraries.appearance.api.resolveMessageColors
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -48,6 +50,17 @@ class DefaultStoaAppearanceProvider(
         appPreferencesStore.getAppearanceMessageColorFlow(),
     ) { themeId, accentId, messageId ->
         resolve(themeId, accentId, messageId)
+    }
+
+    override fun effectiveThemeFlow(): Flow<Theme> = combine(
+        appPreferencesStore.getThemeFlow(),
+        appearance(),
+    ) { stored, resolved ->
+        val theme = when (stored) {
+            null -> Theme.System
+            else -> Theme.valueOf(stored)
+        }
+        effectiveTheme(theme, resolved.modeAvailability)
     }
 
     private fun resolve(themeId: String?, accentId: String?, messageId: String?): StoaAppearance {

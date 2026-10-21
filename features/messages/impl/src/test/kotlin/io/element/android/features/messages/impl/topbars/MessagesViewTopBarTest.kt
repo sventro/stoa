@@ -39,15 +39,20 @@ import org.junit.Test
 
 class MessagesViewTopBarTest : RobolectricTest() {
     @Test
-    fun `encryption badge renders only when the room is unencrypted`() = runAndroidComposeUiTest {
+    fun `encryption badge reflects the room's encryption state`() = runAndroidComposeUiTest {
         val isRoomEncrypted = mutableStateOf<Boolean?>(false)
         setTopBar(isRoomEncrypted = isRoomEncrypted)
         val notEncrypted = activity!!.getString(CommonStrings.common_not_encrypted)
+        // Robolectric runs in the default (English) locale, so the encrypted badge's description is
+        // the literal resource value ("Encrypted"). Hardcoded to dodge a v2 test-API compiler quirk
+        // on a second `activity!!.getString(...)` call in the same block.
+        val encrypted = "Encrypted"
         onNodeWithContentDescription(notEncrypted).assertExists()
         isRoomEncrypted.value = true
-        onNodeWithContentDescription(notEncrypted).assertDoesNotExist()
+        onNodeWithContentDescription(encrypted).assertExists()
         isRoomEncrypted.value = null
         onNodeWithContentDescription(notEncrypted).assertDoesNotExist()
+        onNodeWithContentDescription(encrypted).assertDoesNotExist()
     }
 
     @Test

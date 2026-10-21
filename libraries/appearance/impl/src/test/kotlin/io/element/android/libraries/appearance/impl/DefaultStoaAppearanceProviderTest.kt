@@ -8,10 +8,16 @@
 package io.element.android.libraries.appearance.impl
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.compound.theme.Theme
 import io.element.android.compound.tokens.generated.compoundColorsDark
 import io.element.android.compound.tokens.generated.compoundColorsLight
 import io.element.android.libraries.androidutils.assets.AssetReader
 import io.element.android.libraries.androidutils.json.DefaultJsonProvider
+import io.element.android.libraries.appearance.api.BundledSwatch
+import io.element.android.libraries.appearance.api.BundledTheme
+import io.element.android.libraries.appearance.api.StoaThemeId
+import io.element.android.libraries.appearance.api.StoaThemeRegistry
+import io.element.android.libraries.appearance.api.ThemeModeAvailability
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.mockk.every
@@ -63,5 +69,54 @@ class DefaultStoaAppearanceProviderTest : RobolectricTest() {
         assertThat(appearance.theme.id).isEqualTo("stoa")
         assertThat(appearance.colors.light).isEqualTo(compoundColorsLight)
         assertThat(appearance.colors.dark).isEqualTo(compoundColorsDark)
+    }
+
+    @Test
+    fun `effectiveThemeFlow passes the stored mode through for a dual theme`() = runTest {
+        val store = mockk<AppPreferencesStore> {
+            every { getAppearanceThemeFlow() } returns flowOf(null)
+            every { getAppearanceAccentFlow() } returns flowOf(null)
+            every { getAppearanceMessageColorFlow() } returns flowOf(null)
+            every { getThemeFlow() } returns flowOf("Light")
+        }
+        val theme = DefaultStoaAppearanceProvider(store, registry).effectiveThemeFlow().first()
+        assertThat(theme).isEqualTo(Theme.Light)
+    }
+
+    @Test
+    fun `effectiveThemeFlow defaults to system when no mode is stored`() = runTest {
+        val store = mockk<AppPreferencesStore> {
+            every { getAppearanceThemeFlow() } returns flowOf(null)
+            every { getAppearanceAccentFlow() } returns flowOf(null)
+            every { getAppearanceMessageColorFlow() } returns flowOf(null)
+            every { getThemeFlow() } returns flowOf(null)
+        }
+        val theme = DefaultStoaAppearanceProvider(store, registry).effectiveThemeFlow().first()
+        assertThat(theme).isEqualTo(Theme.System)
+    }
+
+    @Test
+    fun `effectiveThemeFlow coerces a single-dark theme onto dark`() = runTest {
+        val singleDark = BundledTheme(
+            id = "single-dark",
+            name = "Single Dark",
+            author = "Test",
+            modeAvailability = ThemeModeAvailability.SingleDark,
+            swatches = listOf(BundledSwatch("default", "Default")),
+            defaultAccentSwatch = "default",
+            defaultMessageSwatch = "default",
+        )
+        val fakeRegistry = mockk<StoaThemeRegistry> {
+            every { byId(StoaThemeId("single-dark")) } returns singleDark
+            every { themes() } returns listOf(singleDark)
+        }
+        val store = mockk<AppPreferencesStore> {
+            every { getAppearanceThemeFlow() } returns flowOf("single-dark")
+            every { getAppearanceAccentFlow() } returns flowOf(null)
+            every { getAppearanceMessageColorFlow() } returns flowOf(null)
+            every { getThemeFlow() } returns flowOf("Light")
+        }
+        val theme = DefaultStoaAppearanceProvider(store, fakeRegistry).effectiveThemeFlow().first()
+        assertThat(theme).isEqualTo(Theme.Dark)
     }
 }

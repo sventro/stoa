@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.appearance.api
 
+import io.element.android.compound.theme.Theme
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,4 +18,12 @@ import kotlinx.coroutines.flow.Flow
  */
 interface StoaAppearanceProvider {
     fun appearance(): Flow<StoaAppearance>
+
+    /**
+     * The effective [Theme] for the current appearance: the stored mode preference coerced onto the
+     * selected theme's available side (spec A7). Single-mode themes force their native mode;
+     * dual-mode themes pass the stored value through. The black-mode coercion is applied downstream
+     * by `ElementThemeApp`, not here.
+     */
+    fun effectiveThemeFlow(): Flow<Theme>
 }

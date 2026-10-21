@@ -30,6 +30,7 @@ android {
 dependencies {
     api(projects.libraries.compound)
 
+    implementation(projects.libraries.appearance.api)
     implementation(libs.androidx.compose.material3.windowsizeclass)
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.coil.compose)

@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -234,8 +236,9 @@ private fun RoomAvatarWithEncryptionBadge(
                 isTombstoned = isTombstoned,
             ),
         )
-        if (isRoomEncrypted == false) {
+        if (isRoomEncrypted != null) {
             RoomEncryptionBadge(
+                isRoomEncrypted = isRoomEncrypted,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = (-2).dp, y = (-2).dp),
@@ -245,19 +248,40 @@ private fun RoomAvatarWithEncryptionBadge(
 }
 
 @Composable
-private fun RoomEncryptionBadge(modifier: Modifier = Modifier) {
+private fun RoomEncryptionBadge(
+    isRoomEncrypted: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // Fixed, theme-independent colours (palette §7): the padlock does not follow the accent or the
+    // selected theme — only the light/dark mode picks the variant. The glyph reflects the state.
+    val isLight = ElementTheme.colors.isLight
+    val discColor: Color
+    val glyphColor: Color
+    val glyph: ImageVector
+    val description: String
+    if (isRoomEncrypted) {
+        discColor = if (isLight) Color(0xFFE2F7EE) else Color(0xFF0E2E23)
+        glyphColor = if (isLight) Color(0xFF1E6B52) else Color(0xFFB7EFDA)
+        glyph = CompoundIcons.Lock()
+        description = stringResource(CommonStrings.common_encrypted)
+    } else {
+        discColor = if (isLight) Color(0xFFFBE6D8) else Color(0xFF3A1C0C)
+        glyphColor = if (isLight) Color(0xFF7A3A16) else Color(0xFFF0B894)
+        glyph = CompoundIcons.LockOff()
+        description = stringResource(CommonStrings.common_not_encrypted)
+    }
     Box(
         modifier = modifier
             .size(16.dp)
             .border(2.dp, ElementTheme.colors.bgCanvasDefault, CircleShape)
-            .background(ElementTheme.colors.bgBadgeInfo, CircleShape),
+            .background(discColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             modifier = Modifier.size(11.dp),
-            imageVector = CompoundIcons.LockOff(),
-            tint = ElementTheme.colors.iconInfoPrimary,
-            contentDescription = stringResource(CommonStrings.common_not_encrypted),
+            imageVector = glyph,
+            tint = glyphColor,
+            contentDescription = description,
         )
     }
 }

@@ -11,8 +11,11 @@ package io.element.android.features.enterprise.impl
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.colors.SemanticColorsLightDark
+import io.element.android.compound.tokens.generated.compoundColorsLight
 import io.element.android.features.enterprise.api.BugReportUrl
 import io.element.android.libraries.androidutils.json.JsonProvider
+import io.element.android.libraries.appearance.api.StoaAppearance
+import io.element.android.libraries.appearance.api.StoaAppearanceProvider
 import io.element.android.libraries.core.uri.ensureProtocol
 import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
 import io.element.android.libraries.matrix.test.A_SESSION_ID
@@ -22,6 +25,9 @@ import io.element.android.libraries.matrix.test.accountprovider.anAccountProvide
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -83,6 +89,18 @@ class DefaultEnterpriseServiceTest {
     }
 
     @Test
+    fun `semanticColorsFlow composes the appearance provider colours instead of the stock default`() = runTest {
+        // A deliberately non-default pair proves the service maps the provider's colours through
+        // rather than hardcoding SemanticColorsLightDark.default.
+        val distinct = SemanticColorsLightDark(light = compoundColorsLight, dark = compoundColorsLight)
+        val service = createDefaultEnterpriseService(appearanceProvider = aStoaAppearanceProvider(distinct))
+        service.semanticColorsFlow(null).test {
+            assertThat(awaitItem()).isEqualTo(distinct)
+            awaitComplete()
+        }
+    }
+
+    @Test
     fun `overrideBrandColor has no effect`() = runTest {
         val defaultEnterpriseService = createDefaultEnterpriseService()
         defaultEnterpriseService.overrideBrandColor(A_SESSION_ID, "aColor")
@@ -136,10 +154,23 @@ class DefaultEnterpriseServiceTest {
 
     private fun TestScope.createDefaultEnterpriseService(
         client: FakeTemporaryMatrixClient = FakeTemporaryMatrixClient(),
-        jsonProvider: JsonProvider = { Json }
+        jsonProvider: JsonProvider = { Json },
+        appearanceProvider: StoaAppearanceProvider = aStoaAppearanceProvider(),
     ) = DefaultEnterpriseService(
         temporaryMatrixClientFactory = FakeTemporaryMatrixClientFactory(createResult = { Result.success(client) }),
         jsonProvider = jsonProvider,
         dispatchers = testCoroutineDispatchers(),
+        appearanceProvider = appearanceProvider,
     )
+
+    private fun aStoaAppearanceProvider(
+        emittedColors: SemanticColorsLightDark = SemanticColorsLightDark.default,
+    ): StoaAppearanceProvider {
+        val appearance = mockk<StoaAppearance> {
+            every { colors } returns emittedColors
+        }
+        return mockk {
+            every { appearance() } returns flowOf(appearance)
+        }
+    }
 }

@@ -58,3 +58,13 @@ fun Flow<String?>.mapToTheme(allowBlackTheme: Boolean): Flow<Theme> = map {
         else -> Theme.valueOf(it)
     }.coerceBlackTheme(allowBlackTheme)
 }
+
+/**
+ * Applies [Theme.coerceBlackTheme] to an already-resolved [Flow] of [Theme]s.
+ *
+ * [ElementThemeApp] uses this for its optional `themeFlow` parameter: a caller-supplied theme flow
+ * (single-mode coercion already applied upstream) still passes through the black-mode coercion.
+ */
+fun Flow<Theme>.coerceBlackTheme(allowBlackTheme: Boolean): Flow<Theme> = map {
+    it.coerceBlackTheme(allowBlackTheme)
+}

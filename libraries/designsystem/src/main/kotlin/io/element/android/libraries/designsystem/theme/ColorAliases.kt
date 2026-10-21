@@ -9,6 +9,7 @@
 package io.element.android.libraries.designsystem.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import io.element.android.compound.annotations.CoreColorToken
 import io.element.android.compound.previews.ColorListPreview
@@ -16,6 +17,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.SemanticColors
 import io.element.android.compound.tokens.generated.internal.DarkColorTokens
 import io.element.android.compound.tokens.generated.internal.LightColorTokens
+import io.element.android.libraries.appearance.api.StoaMessageColorsLightDark
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import kotlinx.collections.immutable.persistentMapOf
@@ -38,10 +40,25 @@ val SemanticColors.unreadIndicator
 val SemanticColors.placeholderBackground
     get() = bgSubtleSecondary
 
+/**
+ * The own-message bubble colour pair, provided at the app root from the resolved appearance.
+ * `null` (the default, and the state in previews/tests) means "today's static colours".
+ */
+val LocalStoaMessageColors = staticCompositionLocalOf<StoaMessageColorsLightDark?> { null }
+
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)
-val SemanticColors.messageFromMeBackground
-    get() = if (isLight) LightColorTokens.colorGray400 else DarkColorTokens.colorGray500
+val SemanticColors.messageFromMeBackground: Color
+    @Composable
+    get() = LocalStoaMessageColors.current?.let { if (isLight) it.fromMeLight else it.fromMeDark }
+        ?: if (isLight) LightColorTokens.colorGray400 else DarkColorTokens.colorGray500
+
+// The bubble text colour, paired with messageFromMeBackground; falls back to textPrimary when no
+// appearance provider is present, so a default install renders exactly as it does today.
+val SemanticColors.messageFromMeForeground: Color
+    @Composable
+    get() = LocalStoaMessageColors.current?.let { if (isLight) it.onFromMeLight else it.onFromMeDark }
+        ?: textPrimary
 
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)

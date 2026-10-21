@@ -22,6 +22,7 @@ setupDependencyInjection()
 dependencies {
     implementation(projects.libraries.compound)
     api(projects.features.enterprise.api)
+    implementation(projects.libraries.appearance.api)
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.androidutils)
     implementation(projects.libraries.matrix.api)
