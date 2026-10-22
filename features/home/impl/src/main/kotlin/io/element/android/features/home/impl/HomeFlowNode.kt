@@ -184,8 +184,12 @@ class HomeFlowNode(
                 roomId: RoomId,
                 eventId: EventId?,
             ) {
+                callback.navigateToRoom(roomId = roomId, eventId = eventId, joinedRoom = null)
+            }
+
+            fun navigateToRoomAfterAcceptInvite(roomId: RoomId) {
                 if (!loadingJoinedRoomJob.value.isUninitialized()) {
-                    Timber.w("Already loading a room, ignoring navigateToRoom for $roomId")
+                    Timber.w("Already loading a room, ignoring navigateToRoomAfterAcceptInvite for $roomId")
                     return
                 }
 
@@ -195,7 +199,7 @@ class HomeFlowNode(
                     }.fold(
                         onSuccess = { joinedRoom ->
                             if (isActive) {
-                                callback.navigateToRoom(roomId = roomId, eventId = eventId, joinedRoom = joinedRoom)
+                                callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = joinedRoom)
                                 loadingJoinedRoomJob.value = AsyncData.Success(coroutineContext.job)
                                 // Wait a bit before resetting the state to avoid allowing to open several rooms
                                 delay(200.milliseconds)
@@ -233,7 +237,7 @@ class HomeFlowNode(
                 acceptDeclineInviteView = {
                     acceptDeclineInviteView.Render(
                         state = state.roomListState.acceptDeclineInviteState,
-                        onAcceptInviteSuccess = { navigateToRoom(roomId = it, eventId = null) },
+                        onAcceptInviteSuccess = { navigateToRoomAfterAcceptInvite(roomId = it) },
                         onDeclineInviteSuccess = { },
                         modifier = Modifier
                     )
