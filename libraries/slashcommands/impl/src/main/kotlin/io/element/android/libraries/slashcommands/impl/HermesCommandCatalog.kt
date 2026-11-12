@@ -23,7 +23,7 @@ internal data class HermesCommand(
 )
 
 /**
- * The owner-ruled seed: the 39 gateway commands WITHOUT the rewriter tranche (/plan /learn /review
+ * The owner-ruled seed: the 40 gateway commands WITHOUT the rewriter tranche (/plan /learn /review
  * /refine /loop /subgoal — held for v2). `/topic` is deliberately absent: it collides with the
  * client's own `/topic` command (`Command.TOPIC`), which transforms it into an `m.room.topic` state
  * event and never lets it reach the gateway. The no-collision contract is enforced by
@@ -46,6 +46,7 @@ internal object HermesCommandCatalog {
         HermesCommand("/approve", "[session|always]", "Approve a pending dangerous command"),
         HermesCommand("/deny", "[all] [reason]", "Deny a pending dangerous command (optionally with a reason)"),
         HermesCommand("/pause", "[reason | off]", "Pause new work globally (emergency stop); '/pause off' resumes"),
+        HermesCommand("/restart", null, "Gracefully restart the gateway after draining active runs"),
         HermesCommand("/commands", "[page]", "Browse all commands and skills (paginated)"),
         HermesCommand("/queue", "<prompt>", "Queue a prompt for the next turn (doesn't interrupt)"),
         HermesCommand("/steer", "<prompt>", "Inject a message after the next tool call without interrupting"),
