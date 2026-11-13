@@ -269,16 +269,23 @@ private fun TextBlock(
         text.linkify(SpanStyle(color = linkColor))
             .applyLinkStyles(linkColor = linkColor)
     }
+    val formulaContent = rememberFormulaContent(styledText, textStyle)
     val resolvedInlineContent = rememberMentionInlineContent(inlineContent, context)
+    val finalText = formulaContent?.text ?: styledText
+    val finalInlineContent = if (formulaContent == null) {
+        resolvedInlineContent
+    } else {
+        (resolvedInlineContent + formulaContent.inlineContent).toImmutableMap()
+    }
     val layoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
-        text = styledText,
+        text = finalText,
         modifier = modifier
-            .drawInlineCodeBackgrounds(styledText, layoutResult, codeBackgroundColor, codeBorderColor, LocalDensity.current)
-            .linkTapHandler(styledText, layoutResult, context),
+            .drawInlineCodeBackgrounds(finalText, layoutResult, codeBackgroundColor, codeBorderColor, LocalDensity.current)
+            .linkTapHandler(finalText, layoutResult, context),
         style = textStyle,
         color = ElementTheme.colors.textPrimary,
-        inlineContent = resolvedInlineContent,
+        inlineContent = finalInlineContent,
         onTextLayout = { result ->
             layoutResult.value = result
             onTextLayout(result)

@@ -44,6 +44,8 @@ coil = "3.6.3"
 appyx = "1.7.1"
 sqldelight = "2.4.0"
 wysiwyg = "2.42.1"
+# Math rendering ($$...$$ display formulas in message text)
+jlatexmath = "0.2.0"
 telephoto = "0.19.0"
 maplibre-compose = "0.17.0"
 
@@ -202,6 +204,7 @@ datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "d
 serialization_json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization_json" }
 kotlinx_collections_immutable = "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2"
 jsoup = "org.jsoup:jsoup:1.23.2"
+jlatexmath_android = { module = "ru.noties:jlatexmath-android", version.ref = "jlatexmath" }
 appyx_core = { module = "com.bumble.appyx:core", version.ref = "appyx" }
 molecule-runtime = "app.cash.molecule:molecule-runtime:2.2.0"
 timber = "com.jakewharton.timber:timber:5.0.1"

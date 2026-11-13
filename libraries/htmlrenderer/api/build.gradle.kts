@@ -20,4 +20,9 @@ dependencies {
     implementation(projects.libraries.uiStrings)
 
     api(libs.jsoup)
+
+    implementation(libs.jlatexmath.android)
+
+    testImplementation(libs.test.junit)
+    testImplementation(libs.test.truth)
 }
