@@ -160,7 +160,17 @@ allprojects {
         val isScreenshotTest = project.gradle.startParameter.taskNames.any { it.contains("paparazzi", ignoreCase = true) }
         if (isScreenshotTest) {
             // Paparazzi tests benefit from parallelisation, so we can use half the available cores to run them in parallel.
-            maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+            // The :tests:uitests module is the exception: its four PreviewShard*Test classes run across several test
+            // JVMs, all of which write the same Paparazzi HTML report file
+            // (build/reports/paparazzi/<variant>/index.js.tmp). Parallel forks race on that file and the loser throws
+            // FileNotFoundException at the Paparazzi rule's field initialiser. Paparazzi 2.0.0-alpha05.1 cannot point
+            // the HTML report elsewhere per fork (paparazzi.report.dir is a single system property) and cannot disable
+            // the report (ReportType is only LEGACY or NATIVE), so run this module single-forked.
+            maxParallelForks = if (project.path == ":tests:uitests") {
+                1
+            } else {
+                (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+            }
             // Increase heap size for screenshot tests
             maxHeapSize = "2g"
             // Record all the languages?
