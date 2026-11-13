@@ -36,6 +36,7 @@ internal fun MessageComposerView(
     state: MessageComposerState,
     voiceMessageState: VoiceMessageComposerState,
     modifier: Modifier = Modifier,
+    fillAvailableHeight: Boolean = false,
 ) {
     val view = LocalView.current
     fun sendMessage() {
@@ -65,6 +66,10 @@ internal fun MessageComposerView(
 
     fun onOpenCommandMenu() {
         state.eventSink(MessageComposerEvent.OpenCommandMenu)
+    }
+
+    fun onToggleFullScreen() {
+        state.eventSink(MessageComposerEvent.ToggleFullScreenState)
     }
 
     fun onError(error: Throwable) {
@@ -123,6 +128,8 @@ internal fun MessageComposerView(
         onSelectRichContent = ::sendUri,
         showCommandMenuButton = state.showCommandMenuButton,
         onOpenCommandMenu = ::onOpenCommandMenu,
+        onExpandClick = if (state.isFullScreen) null else ::onToggleFullScreen,
+        fillAvailableHeight = fillAvailableHeight,
     )
 
     AsyncActionView(

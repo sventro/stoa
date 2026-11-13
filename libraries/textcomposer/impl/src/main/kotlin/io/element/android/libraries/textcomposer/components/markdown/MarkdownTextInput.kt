@@ -55,6 +55,7 @@ fun MarkdownTextInput(
     onReceiveSuggestion: (Suggestion?) -> Unit,
     richTextEditorStyle: RichTextEditorStyle,
     onSelectRichContent: ((Uri) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     // Copied from io.element.android.wysiwyg.internal.utils.UriContentListener
     class ReceiveUriContentListener(
@@ -84,7 +85,8 @@ fun MarkdownTextInput(
     AndroidView(
         modifier = Modifier
             .padding(top = 5.dp, bottom = 6.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .then(modifier),
         factory = { context ->
             MarkdownEditText(context).apply {
                 tag = TestTags.plainTextEditor.value // Needed for UI tests

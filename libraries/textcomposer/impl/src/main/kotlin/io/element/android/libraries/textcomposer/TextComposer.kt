@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +94,7 @@ import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.libraries.textcomposer.model.aTextEditorStateRich
+import io.element.android.libraries.textcomposer.model.hasPassedTwoLines
 import io.element.android.libraries.textcomposer.model.showCaptionCompatibilityWarning
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.compose.RichTextEditor
@@ -131,11 +133,17 @@ fun TextComposer(
     isInThreadTimeline: Boolean = false,
     showCommandMenuButton: Boolean = false,
     onOpenCommandMenu: () -> Unit = {},
+    onExpandClick: (() -> Unit)? = null,
+    fillAvailableHeight: Boolean = false,
 ) {
     val markdown = when (state) {
         is TextEditorState.Markdown -> state.state.text.value()
         is TextEditorState.Rich -> state.richTextEditorState.messageMarkdown
     }
+
+    // The full-screen expand affordance only appears when the draft has passed two lines AND the
+    // parent has wired an expand action (it is null while already full-screen).
+    val showExpandButton = onExpandClick != null && hasPassedTwoLines(markdown)
 
     val onPlayVoiceMessageClick = {
         onVoicePlayerEvent(VoiceMessagePlayerEvent.Play)
@@ -149,9 +157,11 @@ fun TextComposer(
         onVoicePlayerEvent(VoiceMessagePlayerEvent.Seek(position))
     }
 
+    // The inline composer sizes to its content's min intrinsic height; the full-screen container
+    // instead fills the height it is given (fillAvailableHeight) so the text area grows.
     val layoutModifier = modifier
         .fillMaxSize()
-        .height(IntrinsicSize.Min)
+        .let { if (fillAvailableHeight) it else it.height(IntrinsicSize.Min) }
 
     val placeholder = if (composerMode.inThread || composerMode is MessageComposerMode.Normal && isInThreadTimeline) {
         stringResource(id = CommonStrings.action_reply_in_thread)
@@ -211,6 +221,7 @@ fun TextComposer(
                     composerMode = composerMode,
                     onResetComposerMode = onResetComposerMode,
                     isTextEmpty = state.state.text.value().isEmpty(),
+                    fillAvailableHeight = fillAvailableHeight,
                 ) {
                     MarkdownTextInput(
                         state = state.state,
@@ -221,6 +232,7 @@ fun TextComposer(
                         onReceiveSuggestion = onReceiveSuggestion,
                         richTextEditorStyle = style,
                         onSelectRichContent = onSelectRichContent,
+                        modifier = if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier,
                     )
                 }
             }
@@ -413,6 +425,9 @@ fun TextComposer(
             onResetComposerMode = onResetComposerMode,
             showCommandMenuButton = showCommandMenuButton,
             onOpenCommandMenu = onOpenCommandMenu,
+            showExpandButton = showExpandButton,
+            onExpandClick = onExpandClick ?: {},
+            fillAvailableHeight = fillAvailableHeight,
         )
     }
 
@@ -464,10 +479,16 @@ private fun StandardLayout(
     onResetComposerMode: () -> Unit,
     showCommandMenuButton: Boolean = false,
     onOpenCommandMenu: () -> Unit = {},
+    showExpandButton: Boolean = false,
+    onExpandClick: () -> Unit = {},
+    fillAvailableHeight: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            modifier = if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier,
+        ) {
             when (composerMode) {
                 is MessageComposerMode.Attachment -> {
                     Spacer(modifier = Modifier.width(12.dp))
@@ -537,6 +558,7 @@ private fun StandardLayout(
                 modifier = Modifier
                     .padding(bottom = 8.dp, top = 8.dp)
                     .weight(1f)
+                    .then(if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier)
             ) {
                 val movableVoiceRecording = remember { movableContentOf { voiceRecording() } }
                 if (voiceMessageState is VoiceMessageState.Idle) {
@@ -551,6 +573,22 @@ private fun StandardLayout(
                     }
                 } else {
                     movableVoiceRecording()
+                }
+            }
+            // Quiet full-screen expand affordance: a small chevron in the trailing cluster, shown
+            // only once the draft has passed two lines. It opens the full-screen editor and nothing else.
+            if (showExpandButton) {
+                IconButton(
+                    modifier = Modifier
+                        .padding(bottom = 5.dp, top = 5.dp)
+                        .size(32.dp),
+                    onClick = onExpandClick,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(20.dp),
+                        imageVector = CompoundIcons.ChevronUp(),
+                        contentDescription = stringResource(CommonStrings.a11y_expand_message_text_field),
+                    )
                 }
             }
             // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
@@ -628,6 +666,7 @@ private fun TextInputBox(
     onResetComposerMode: () -> Unit,
     isTextEmpty: Boolean,
     modifier: Modifier = Modifier,
+    fillAvailableHeight: Boolean = false,
     textInput: @Composable () -> Unit,
 ) {
     val bgColor = ElementTheme.colors.bgSubtleSecondary
@@ -656,6 +695,7 @@ private fun TextInputBox(
         Box(
             modifier = Modifier
                 .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = 12.dp)
+                .then(if (fillAvailableHeight) Modifier.fillMaxSize() else Modifier)
                 .then(Modifier.testTag(TestTags.textEditor)),
             contentAlignment = Alignment.CenterStart,
         ) {

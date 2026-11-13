@@ -187,6 +187,25 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - toggle fullscreen preserves the draft`() = runTest {
+        val presenter = createPresenter()
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.textEditorState.setHtml(A_MESSAGE)
+            initialState.eventSink.invoke(MessageComposerEvent.ToggleFullScreenState)
+            val fullscreenState = awaitItem()
+            assertThat(fullscreenState.isFullScreen).isTrue()
+            // The draft lives on the one editor state instance; expanding must not copy it into a
+            // second object, so the content survives both directions.
+            assertThat(fullscreenState.textEditorState.messageHtml()).isEqualTo(A_MESSAGE)
+            fullscreenState.eventSink.invoke(MessageComposerEvent.ToggleFullScreenState)
+            val notFullscreenState = awaitItem()
+            assertThat(notFullscreenState.isFullScreen).isFalse()
+            assertThat(notFullscreenState.textEditorState.messageHtml()).isEqualTo(A_MESSAGE)
+        }
+    }
+
+    @Test
     fun `present - change message`() = runTest {
         val presenter = createPresenter()
         presenter.test {

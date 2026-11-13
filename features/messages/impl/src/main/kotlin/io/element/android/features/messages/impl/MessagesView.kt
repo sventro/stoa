@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -112,6 +113,7 @@ import io.element.android.libraries.designsystem.text.toAnnotatedString
 import io.element.android.libraries.designsystem.text.toDp
 import io.element.android.libraries.designsystem.theme.components.BottomSheetDragHandle
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.utils.HideKeyboardWhenDisposed
@@ -322,6 +324,16 @@ fun MessagesView(
                             knockRequestsBannerView = knockRequestsBannerView,
                         )
 
+                        if (state.composerState.isFullScreen) {
+                            FullScreenComposerOverlay(
+                                state = state,
+                                onLinkClick = onLinkClick,
+                                onRoomSuccessorClick = { roomId ->
+                                    state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                                },
+                            )
+                        }
+
                         SuggestionsPickerView(
                             modifier = Modifier
                                 .shadow(10.dp)
@@ -347,13 +359,17 @@ fun MessagesView(
             )
         },
         bottomSheetContent = {
-            MessagesViewComposerBottomSheetContents(
-                state = state,
-                onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
-                onRoomSuccessorClick = { roomId ->
-                    state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
-                },
-            )
+            // The inline composer is hidden while the full-screen container is showing, so only one
+            // composer (and one TextEditorState instance) is composed at a time.
+            if (!state.composerState.isFullScreen) {
+                MessagesViewComposerBottomSheetContents(
+                    state = state,
+                    onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
+                    onRoomSuccessorClick = { roomId ->
+                        state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                    },
+                )
+            }
         },
         sheetDragHandle = @Composable { toggleAction ->
             if (state.composerState.showTextFormatting) {
@@ -646,6 +662,7 @@ private fun MessagesViewComposerBottomSheetContents(
     state: MessagesState,
     onRoomSuccessorClick: (RoomId) -> Unit,
     onLinkClick: (String, Boolean) -> Unit,
+    fillAvailableHeight: Boolean = false,
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     when {
@@ -662,6 +679,7 @@ private fun MessagesViewComposerBottomSheetContents(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier)
                     .padding(contentPadding)
             ) {
                 // Do not show the identity change if user is composing a Rich message or is seeing suggestion(s).
@@ -681,13 +699,55 @@ private fun MessagesViewComposerBottomSheetContents(
                     MessageComposerView(
                         state = state.composerState,
                         voiceMessageState = state.voiceMessageComposerState,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (fillAvailableHeight) Modifier.weight(1f) else Modifier),
+                        fillAvailableHeight = fillAvailableHeight,
                     )
                 }
             }
         }
         else -> {
             CantSendMessageBanner(Modifier.padding(contentPadding))
+        }
+    }
+}
+
+@Composable
+private fun FullScreenComposerOverlay(
+    state: MessagesState,
+    onLinkClick: (String, Boolean) -> Unit,
+    onRoomSuccessorClick: (RoomId) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ElementTheme.colors.bgCanvasDefault),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { state.composerState.eventSink(MessageComposerEvent.ToggleFullScreenState) },
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.ChevronDown(),
+                    contentDescription = stringResource(CommonStrings.a11y_collapse_message_text_field),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            MessagesViewComposerBottomSheetContents(
+                state = state,
+                onLinkClick = onLinkClick,
+                onRoomSuccessorClick = onRoomSuccessorClick,
+                fillAvailableHeight = true,
+            )
         }
     }
 }

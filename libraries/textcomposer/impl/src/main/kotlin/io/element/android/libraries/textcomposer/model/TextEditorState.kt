@@ -75,3 +75,15 @@ sealed interface TextEditorState {
         is Rich -> richTextEditorState.lineCount
     }
 }
+
+/**
+ * True when a composer draft spans two or more lines — i.e. it contains at least one hard line
+ * break (newline).
+ *
+ * Derived from the raw text in a mode-agnostic way (newline count) rather than from the visual
+ * [TextEditorState.lineCount]: a long single line that only wraps in the editor reports a visual
+ * line count >= 2 but has zero newlines, and must NOT trigger the full-screen expand affordance.
+ * Newline count behaves identically for the Markdown and Rich editors because it inspects the
+ * text, not the editor's measured line count.
+ */
+internal fun hasPassedTwoLines(text: CharSequence): Boolean = text.count { it == '\n' } >= 1
