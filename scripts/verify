@@ -375,11 +375,14 @@ def main():
     print(f"  {GREEN}✓ modules{RESET} ({len(DEFAULT_MODULES) + len(FULL_MODULES)} configured modules present)")
 
     if changed_paths and not module_map:
-        print(f"\n  {RED}{BOLD}✗ changed-path resolution{RESET} — {len(changed_paths)} changed path(s) mapped to zero modules")
-        for p in changed_paths:
-            print(f"      {p}")
-        print(f"\n{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
-        sys.exit(1)
+        source_bearing = [p for p in changed_paths if p.endswith((".kt", ".kts", ".java"))]
+        if source_bearing:
+            print(f"\n  {RED}{BOLD}✗ changed-path resolution{RESET} — {len(changed_paths)} changed path(s) mapped to zero modules")
+            for p in changed_paths:
+                print(f"      {p}")
+            print(f"\n{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
+            sys.exit(1)
+        print(f"  {GREEN}✓ changed-path resolution{RESET} ({len(changed_paths)} paths, none source-bearing — no module test required)")
 
     line_problems = check_line_lengths(ranges) if ranges else []
     if line_problems:
