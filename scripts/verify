@@ -2,8 +2,9 @@
 """
 Test Gate — scripts/verify  (elementx-fork / stoa)
 
-Deterministic pre-push gate for this Android/Gradle project. It runs the
-touched-module Gradle unit-test suites, parses the JUnit XML results, and
+Deterministic pre-push gate for this Android/Gradle project. It resolves the
+modules touched by the pushed commits (via --changed-from), unions them with a
+fixed safety set, runs those Gradle unit-test suites, parses the JUnit XML results, and
 exits non-zero if ANY non-quarantined test fails — so `git push` is blocked
 until the gate is green.
 
@@ -16,6 +17,8 @@ Usage:
     python scripts/verify --full     # add the wider retention/related modules
     python scripts/verify --no-tests # structure-only (skips Gradle)
     python scripts/verify --list    # print the module set and exit
+    python scripts/verify --changed-from <range>           # resolve touched modules from a git range (repeatable)
+    python scripts/verify --list --changed-from <range>    # print the changed->module mapping and exit
 
 Baseline quarantine
 --------------------
@@ -41,6 +44,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+MAX_LINE_LENGTH = 160
 
 GREEN = "\033[92m"; RED = "\033[91m"; YEL = "\033[93m"; CYAN = "\033[96m"
 BOLD = "\033[1m"; RESET = "\033[0m"
@@ -201,16 +206,153 @@ def check_splash_brand():
     return problems
 
 
+# --- change -> module resolution ------------------------------------------------
+
+def changed_paths_for_ranges(ranges):
+    """Union of changed paths across git ranges (Added/Copied/Modified/Renamed).
+
+    Uses `git diff --name-only --diff-filter=ACMR <range>` so deleted files are
+    already excluded. Paths are returned in first-seen order, deduplicated.
+    """
+    seen = set()
+    paths = []
+    for r in ranges:
+        proc = subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=ACMR", r],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            err = (proc.stderr or "").strip().splitlines()
+            msg = err[-1] if err else "unknown error"
+            print(f"  {RED}✗ git diff {r} failed:{RESET} {msg}", file=sys.stderr)
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if line and line not in seen:
+                seen.add(line)
+                paths.append(line)
+    return paths
+
+
+def module_for_path(path):
+    """Nearest ancestor directory of `path` that contains build.gradle.kts.
+
+    `path` is a repo-relative file path (git diff output). Returns a module path
+    relative to ROOT (e.g. 'services/appnavstate/impl'), or None when the path
+    has no module ancestor (repo-root files) or lives under build/ or .gradle/.
+    The repo ROOT itself is never returned as a module — it is the multi-project
+    container, not a test module.
+    """
+    parts = Path(path).parts
+    if any(p in ("build", ".gradle") for p in parts):
+        return None
+    cur = ROOT / path
+    if not cur.is_dir():
+        cur = cur.parent
+    while cur != ROOT:
+        if (cur / "build.gradle.kts").is_file():
+            return cur.relative_to(ROOT).as_posix()
+        cur = cur.parent
+    return None
+
+
+def resolve_changed_modules(changed_paths):
+    """Map changed paths to Gradle modules. Returns an insertion-ordered
+    {module: [paths]} dict holding only modules actually touched by a change."""
+    module_map = {}
+    for p in changed_paths:
+        m = module_for_path(p)
+        if m is not None:
+            module_map.setdefault(m, []).append(p)
+    return module_map
+
+
+def check_modules_exist(modules):
+    """Return the subset of `modules` whose directory has no build.gradle.kts.
+
+    A typo or a renamed module in DEFAULT_MODULES/FULL_MODULES currently fails
+    silently; this makes it a hard gate failure.
+    """
+    return [m for m in modules if not (ROOT / m / "build.gradle.kts").is_file()]
+
+
+def check_line_lengths(ranges):
+    """Return [(path, length, snippet)] for added Kotlin lines over MAX_LINE_LENGTH.
+
+    Scoped to the changed lines of the same diff (added lines only, Kotlin files
+    only) so pre-existing repo-wide violations do not fail the gate.
+    """
+    problems = []
+    for r in ranges:
+        proc = subprocess.run(
+            ["git", "diff", "--unified=0", "--diff-filter=ACMR", r],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        current = None
+        for line in proc.stdout.splitlines():
+            if line.startswith("+++ b/"):
+                current = line[len("+++ b/"):]
+            elif line.startswith("+") and not line.startswith("+++"):
+                if current and current.endswith(".kt"):
+                    n = len(line) - 1  # strip the leading '+'
+                    if n > MAX_LINE_LENGTH:
+                        problems.append((current, n, line[1:].strip()))
+    return problems
+
+
+def print_list_mode(modules, module_map, changed_paths, full):
+    """Print the module set (and the changed->module mapping) and exit."""
+    print("default modules:", *DEFAULT_MODULES, sep="\n  ")
+    print("full modules:", *FULL_MODULES, sep="\n  ")
+    if changed_paths:
+        print(f"\nchanged paths ({len(changed_paths)}):")
+        for p in changed_paths:
+            print(f"  {p}")
+        print("\nchanged path -> module:")
+        if module_map:
+            for m in sorted(module_map):
+                print(f"  {m}  ({gradle_task(m)})")
+                for p in module_map[m]:
+                    print(f"    <- {p}")
+        else:
+            print("  (no changed path mapped to a module)")
+    else:
+        print("\nchanged paths: (none — no --changed-from range given)")
+    print(f"\nfinal module set ({len(modules)} modules; default{' + full' if full else ''} + resolved):")
+    for m in modules:
+        print(f"  {gradle_task(m)}")
+    sys.exit(0)
+
+
 def main():
     args = sys.argv[1:]
-    if "--list" in args:
-        print("default modules:", *DEFAULT_MODULES, sep="\n  ")
-        print("full modules:", *FULL_MODULES, sep="\n  ")
-        sys.exit(0)
-
+    list_mode = "--list" in args
     no_tests = "--no-tests" in args
     full = "--full" in args
-    modules = DEFAULT_MODULES + (FULL_MODULES if full else [])
+
+    # --changed-from <range> may repeat (one per pushed ref).
+    ranges = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--changed-from":
+            if i + 1 < len(args):
+                ranges.append(args[i + 1])
+                i += 2
+                continue
+            print(f"{RED}--changed-from requires a <git-rev-or-range> argument{RESET}", file=sys.stderr)
+            sys.exit(2)
+        i += 1
+
+    changed_paths = changed_paths_for_ranges(ranges)
+    module_map = resolve_changed_modules(changed_paths)
+    resolved = sorted(module_map)
+
+    modules = list(DEFAULT_MODULES)
+    if full:
+        modules += [m for m in FULL_MODULES if m not in modules]
+    modules += [m for m in resolved if m not in modules]
+
+    if list_mode:
+        print_list_mode(modules, module_map, changed_paths, full)
 
     print(f"\n{BOLD}═══════════════════════════════════════════════{RESET}")
     print(f"{BOLD}  Test Gate — Pre-Push Verification{RESET}")
@@ -222,6 +364,33 @@ def main():
     if "gradlew" not in " ".join(os.listdir(ROOT)):
         print(f"{RED}  ✗ gradlew not found — cannot run the gate{RESET}")
         sys.exit(1)
+
+    missing = check_modules_exist(DEFAULT_MODULES + FULL_MODULES)
+    if missing:
+        print(f"\n  {RED}{BOLD}✗ module-existence{RESET} — configured modules missing build.gradle.kts:")
+        for m in missing:
+            print(f"      {m}")
+        print(f"\n{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
+        sys.exit(1)
+    print(f"  {GREEN}✓ modules{RESET} ({len(DEFAULT_MODULES) + len(FULL_MODULES)} configured modules present)")
+
+    if changed_paths and not module_map:
+        print(f"\n  {RED}{BOLD}✗ changed-path resolution{RESET} — {len(changed_paths)} changed path(s) mapped to zero modules")
+        for p in changed_paths:
+            print(f"      {p}")
+        print(f"\n{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
+        sys.exit(1)
+
+    line_problems = check_line_lengths(ranges) if ranges else []
+    if line_problems:
+        print(f"\n  {RED}{BOLD}✗ line-length{RESET} — added Kotlin lines over {MAX_LINE_LENGTH} chars:")
+        for path, n, snip in line_problems:
+            show = snip if len(snip) <= 70 else snip[:70] + "…"
+            print(f"      {path}: {n} chars  {show}")
+        print(f"\n{RED}{BOLD}  GATE FAILED — PUSH BLOCKED{RESET}")
+        sys.exit(1)
+    if ranges:
+        print(f"  {GREEN}✓ line-length{RESET} (added Kotlin lines, {len(changed_paths)} changed paths)")
 
     splash_problems = check_splash_brand()
     if splash_problems:

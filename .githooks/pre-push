@@ -11,10 +11,27 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
+# Collect one range per pushed ref. git writes each ref to stdin as:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# For a new branch (remote sha all-zeros) the base is the merge-base with the
+# upstream default branch. NOTE: this repo's default branch is develop, so the
+# base ref is origin/develop (the brief assumed origin/main, which does not
+# exist here).
+args=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "$local_ref" ] || continue
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        base="$(git merge-base HEAD origin/develop 2>/dev/null || echo origin/develop)"
+        args+=("--changed-from" "${base}..${local_sha}")
+    else
+        args+=("--changed-from" "${remote_sha}..${local_sha}")
+    fi
+done
+
 echo ""
 echo "── test-gate: scripts/verify (pre-push) ──"
 if [ -x "$ROOT/scripts/verify" ]; then
-    if python "$ROOT/scripts/verify"; then
+    if python "$ROOT/scripts/verify" "${args[@]}"; then
         echo "── test-gate: PASSED ──"
     else
         echo ""
