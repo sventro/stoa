@@ -15,6 +15,7 @@ import android.net.Uri
 import android.text.Editable
 import android.text.InputType
 import android.text.Selection
+import android.view.Gravity
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,6 +57,7 @@ fun MarkdownTextInput(
     richTextEditorStyle: RichTextEditorStyle,
     onSelectRichContent: ((Uri) -> Unit)?,
     modifier: Modifier = Modifier,
+    topAligned: Boolean = false,
 ) {
     // Copied from io.element.android.wysiwyg.internal.utils.UriContentListener
     class ReceiveUriContentListener(
@@ -92,6 +94,12 @@ fun MarkdownTextInput(
                 tag = TestTags.plainTextEditor.value // Needed for UI tests
                 setPadding(0)
                 setBackgroundColor(Color.TRANSPARENT)
+                if (topAligned) {
+                    // FORK (Stoa): in the expanded composer the draft starts at the top-left of the
+                    // field. An EditText left to its own devices keeps its one-line resting geometry,
+                    // which is what made the text sit low in a tall empty box.
+                    gravity = Gravity.TOP or Gravity.START
+                }
                 val text = state.text.value()
                 setText(text)
                 setHint(placeholder)

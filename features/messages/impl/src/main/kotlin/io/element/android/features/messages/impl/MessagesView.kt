@@ -730,18 +730,25 @@ private fun FullScreenComposerOverlay(
     onLinkClick: (String, Boolean) -> Unit,
     onRoomSuccessorClick: (RoomId) -> Unit,
 ) {
+    // Resolve the insets to concrete dp rather than handing the PaddingValues to the modifier: the
+    // PaddingValues form reported the right numbers at composition time and applied none of them.
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val bottomInsetDp = insets.calculateBottomPadding()
+    val topInsetDp = insets.calculateTopPadding()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(ElementTheme.colors.bgCanvasDefault)
-            // Full screen minus the system bars and the soft keyboard: the field grows/shrinks as
-            // the IME appears and disappears instead of sliding under it.
-            .systemBarsPadding()
-            .imePadding(),
+            // safeDrawing is the combined status bar / navigation bar / IME inset.
+            .padding(top = topInsetDp, bottom = bottomInsetDp),
     ) {
-        // Back arrow at the top-left collapses to the inline composer (draft + cursor intact).
+        // Top bar: the back arrow collapses to the inline composer (draft + cursor intact). Padding
+        // rather than an explicit height keeps this a real bar without hard-coding a size that
+        // fights font scaling.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
@@ -783,6 +790,33 @@ private fun FullScreenComposerOverlay(
                     state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
                 }
             )
+        }
+        // Control bar: attachment on the left, send on the right. It is drawn here, by the overlay,
+        // rather than inside the composer — the composer's surface extends past its allotted height
+        // in full screen, so any bar it owns gets pushed under the keyboard and never shows.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { state.composerState.eventSink(MessageComposerEvent.AddAttachment) },
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.Plus(),
+                    contentDescription = stringResource(io.element.android.libraries.textcomposer.R.string.rich_text_editor_a11y_add_attachment),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            IconButton(
+                onClick = { state.composerState.eventSink(MessageComposerEvent.SendMessage) },
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.Send(),
+                    contentDescription = stringResource(CommonStrings.action_send_message),
+                )
+            }
         }
     }
 }

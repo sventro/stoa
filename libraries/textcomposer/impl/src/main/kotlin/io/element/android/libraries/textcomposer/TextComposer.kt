@@ -236,6 +236,7 @@ fun TextComposer(
                         richTextEditorStyle = style,
                         onSelectRichContent = onSelectRichContent,
                         modifier = if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier,
+                        topAligned = fillAvailableHeight,
                     )
                 }
             }
@@ -398,7 +399,20 @@ fun TextComposer(
         }
     }
 
-    if (showTextFormatting && textFormattingOptions != null) {
+    if (fillAvailableHeight) {
+        // FORK (Stoa): the expanded composer gets its own layout instead of the inline row
+        // stretched to window height. The inline row reserves 48dp for the attachment button and
+        // 48dp for the send column, so asking that row to fill the window still leaves the field at
+        // ~65% of the width and vertically offset — the "small and centred" complaint.
+        val endButtonParams = rememberEndButtonParamsFormatting()
+        FullScreenLayout(
+            modifier = layoutModifier,
+            textInput = textInput,
+            endButtonParams = endButtonParams,
+            onAddAttachment = onAddAttachment,
+            textFormatting = textFormattingOptions?.takeIf { showTextFormatting },
+        )
+    } else if (showTextFormatting && textFormattingOptions != null) {
         val endButtonParams = rememberEndButtonParamsFormatting()
         TextFormattingLayout(
             modifier = layoutModifier,
@@ -667,6 +681,34 @@ private fun TextFormattingLayout(
     }
 }
 
+/**
+ * FORK (Stoa): the expanded composer. The caller that hoists this surface over the window owns the
+ * top chrome (back arrow); this layout owns the field and the bottom control bar, so the field gets
+ * the full window width instead of the inline row's leftover space.
+ */
+@Composable
+private fun FullScreenLayout(
+    textInput: @Composable () -> Unit,
+    endButtonParams: EndButtonParams,
+    onAddAttachment: () -> Unit,
+    textFormatting: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                // Leave room so the draft never runs underneath the control bar.
+                .padding(bottom = 64.dp),
+        ) {
+            textInput()
+        }
+        // The control bar lives in the full-screen overlay (MessagesView), which lays out its own
+        // children correctly. A bar emitted here was being dragged past the composer's allotted
+        // height and ended up underneath the keyboard, so none of it ever showed.
+    }
+}
+
 @Composable
 private fun TextInputBox(
     composerMode: MessageComposerMode,
@@ -682,11 +724,21 @@ private fun TextInputBox(
 
     Column(
         modifier = Modifier
-            .clip(roundedCorners)
-            .border(0.5.dp, borderColor, roundedCorners)
-            .background(color = bgColor)
-            .requiredHeightIn(min = 42.dp)
-            .fillMaxSize()
+            .then(
+                if (fillAvailableHeight) {
+                    // FORK (Stoa) full-screen: the window IS the composer. A rounded card with a
+                    // border, inset from the edges, is what made the expanded surface read as the
+                    // old small box with margins around it.
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .clip(roundedCorners)
+                        .border(0.5.dp, borderColor, roundedCorners)
+                        .background(color = bgColor)
+                        .requiredHeightIn(min = 42.dp)
+                        .fillMaxSize()
+                }
+            )
             .then(modifier),
     ) {
         if (composerMode is MessageComposerMode.Special) {
@@ -701,7 +753,12 @@ private fun TextInputBox(
 
         Box(
             modifier = Modifier
-                .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = 12.dp)
+                .padding(
+                    top = 1.dp,
+                    bottom = 4.dp,
+                    start = if (fillAvailableHeight) 16.dp else 12.dp,
+                    end = if (fillAvailableHeight) 16.dp else 12.dp,
+                )
                 .then(if (fillAvailableHeight) Modifier.fillMaxSize() else Modifier)
                 .then(Modifier.testTag(TestTags.textEditor)),
             // In the expanded (full-screen) state the field fills the whole slot, so its content is
