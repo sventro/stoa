@@ -231,6 +231,14 @@ class DefaultHtmlMessageParser(
         }
 
         private fun appendElement(element: Element) {
+            // A `<span>` or `<div>` carrying `data-mx-maths` renders the attribute as a `$$…$$` formula
+            // and drops its fallback children. Checked before tag dispatch so a maths `<div>` nested
+            // inside a `<p>` (the gateway's wire shape) is handled identically to an inline `<span>`.
+            val maths = element.attr(ATTR_MX_MATHS)
+            if (maths.isNotEmpty()) {
+                builder.append("$$" + maths + "$$")
+                return
+            }
             when (element.tagName()) {
                 TAG_BR -> builder.append("\n")
                 TAG_B, TAG_STRONG -> withStyle(SpanStyle(fontWeight = FontWeight.Bold), element)
@@ -240,14 +248,6 @@ class DefaultHtmlMessageParser(
                 TAG_CODE -> appendInlineCode(element)
                 TAG_A -> appendLink(element)
                 TAG_MX_REPLY -> Unit
-                TAG_SPAN -> {
-                    val maths = element.attr(ATTR_MX_MATHS)
-                    if (maths.isNotEmpty()) {
-                        builder.append("$$" + maths + "$$")
-                    } else {
-                        appendChildren(element)
-                    }
-                }
                 // Unknown inline wrapper: keep its text so nothing is dropped.
                 else -> appendChildren(element)
             }
@@ -365,7 +365,6 @@ private const val TAG_STRIKE_SHORT = "s"
 private const val TAG_STRIKE = "strike"
 private const val TAG_CODE = "code"
 private const val TAG_A = "a"
-private const val TAG_SPAN = "span"
 private const val TAG_DIV = "div"
 private const val TAG_MX_REPLY = "mx-reply"
 private const val ATTR_MX_MATHS = "data-mx-maths"

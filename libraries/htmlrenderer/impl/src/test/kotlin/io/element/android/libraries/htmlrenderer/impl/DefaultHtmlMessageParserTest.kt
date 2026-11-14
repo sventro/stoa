@@ -30,6 +30,7 @@ import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 import org.junit.Test
 
 class DefaultHtmlMessageParserTest : RobolectricTest() {
@@ -255,6 +256,42 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
     }
 
     @Test
+    fun `a maths div inside a paragraph renders the attribute value`() {
+        val document = parseParagraphWithMathsDiv("x^2") { text("x^2") }
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("\$\$x^2\$\$")
+    }
+
+    @Test
+    fun `a maths div inside a paragraph prefers the attribute over its fallback text`() {
+        val document = parseParagraphWithMathsDiv("a+b") { text("WRONG") }
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("\$\$a+b\$\$")
+        assertThat(paragraph.text.text).doesNotContain("WRONG")
+    }
+
+    @Test
+    fun `a maths span inside a paragraph still renders the attribute value`() {
+        val document = parse("""<p><span data-mx-maths="x^2">x^2</span></p>""")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("\$\$x^2\$\$")
+    }
+
+    @Test
+    fun `a plain div inside a paragraph still flattens its text`() {
+        val document = parseParagraphWithMathsDiv(null) { text("plain") }
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("plain")
+    }
+
+    @Test
+    fun `a maths div containing a nested span does not duplicate its content`() {
+        val document = parseParagraphWithMathsDiv("x^2") { appendElement("span").text("x^2") }
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("\$\$x^2\$\$")
+    }
+
+    @Test
     fun `a well-formed table becomes a TableNode with header and body rows`() {
         val document = parse(
             """
@@ -370,6 +407,22 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
 
     private fun TableCellNode.paragraphText(): String =
         (blocks.single() as ParagraphNode).text.text
+
+    /**
+     * Builds a `<p>` holding a `<div data-mx-maths="…">…</div>` by hand. jsoup's HTML parser
+     * auto-closes a `<p>` when it meets a block-level `<div>`, so the gateway's wire shape — a maths
+     * `<div>` nested inside a paragraph — can only be reproduced by appending the div directly.
+     */
+    private fun parseParagraphWithMathsDiv(
+        maths: String?,
+        configure: Element.() -> Unit,
+    ) = DefaultHtmlMessageParser(FakePermalinkParser()).parse(
+        Jsoup.parse("<p></p>").apply {
+            val div = selectFirst("p")!!.appendElement("div")
+            if (maths != null) div.attr("data-mx-maths", maths)
+            div.configure()
+        },
+    )
 
     private fun parse(
         html: String,
