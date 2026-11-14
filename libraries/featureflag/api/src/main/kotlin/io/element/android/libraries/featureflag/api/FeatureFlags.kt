@@ -158,7 +158,10 @@ enum class FeatureFlags(
         key = "feature.new_timeline_event_renderer",
         title = "New timeline event renderer",
         description = "Render formatted message bodies natively with Jetpack Compose instead of the rich text editor view.",
-        defaultValue = { false },
+        // Stoa: enabled by owner decision 2026-11-14. The Compose renderer is the only path that can
+        // draw tables and LaTeX (`data-mx-maths`), which is the fork's reason to exist. Known cost:
+        // text selection is not implemented on this path yet (#13 stage 3).
+        defaultValue = { true },
         isFinished = false,
         isInLabs = false,
     ),
