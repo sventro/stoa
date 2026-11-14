@@ -21,7 +21,8 @@ dependencies {
 
     api(libs.jsoup)
 
-    implementation(libs.jlatexmath.android)
+    implementation(libs.latex.renderer)
+    implementation(libs.latex.fonts.katex)
 
     testImplementation(libs.test.junit)
     testImplementation(libs.test.truth)
