@@ -77,13 +77,16 @@ sealed interface TextEditorState {
 }
 
 /**
- * True when a composer draft spans two or more lines — i.e. it contains at least one hard line
- * break (newline).
+ * True when a composer draft has passed two lines — i.e. it spans at least two visible lines.
  *
- * Derived from the raw text in a mode-agnostic way (newline count) rather than from the visual
- * [TextEditorState.lineCount]: a long single line that only wraps in the editor reports a visual
- * line count >= 2 but has zero newlines, and must NOT trigger the full-screen expand affordance.
- * Newline count behaves identically for the Markdown and Rich editors because it inspects the
- * text, not the editor's measured line count.
+ * Pure predicate over the two counts a caller measures from its editor's layout:
+ *  - [hardLines]: the number of hard line breaks (newlines) in the draft.
+ *  - [visualLines]: the number of visible lines the editor lays out, including soft-wrapped lines.
+ *
+ * A hard break always produces its own visible line, so either signal independently reaches the
+ * threshold; the hard-break branch also keeps a deliberately multi-line draft triggering before an
+ * editor has measured its wrapping. Empty text and a single visible line both stay false, so the
+ * full-screen expand affordance never appears on an empty composer.
  */
-internal fun hasPassedTwoLines(text: CharSequence): Boolean = text.count { it == '\n' } >= 1
+internal fun hasPassedTwoLines(hardLines: Int, visualLines: Int): Boolean =
+    hardLines >= 1 || visualLines >= 2

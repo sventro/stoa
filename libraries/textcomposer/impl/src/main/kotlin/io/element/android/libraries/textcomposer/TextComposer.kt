@@ -141,9 +141,13 @@ fun TextComposer(
         is TextEditorState.Rich -> state.richTextEditorState.messageMarkdown
     }
 
-    // The full-screen expand affordance only appears when the draft has passed two lines AND the
-    // parent has wired an expand action (it is null while already full-screen).
-    val showExpandButton = onExpandClick != null && hasPassedTwoLines(markdown)
+    // The full-screen expand affordance appears once the draft has grown to two visible lines
+    // (measured by the editor's own layout, so soft-wrapped prose counts too) AND the parent has
+    // wired an expand action (it is null while already full-screen).
+    val showExpandButton = onExpandClick != null && hasPassedTwoLines(
+        hardLines = markdown.count { it == '\n' },
+        visualLines = state.lineCount,
+    )
 
     val onPlayVoiceMessageClick = {
         onVoicePlayerEvent(VoiceMessagePlayerEvent.Play)
