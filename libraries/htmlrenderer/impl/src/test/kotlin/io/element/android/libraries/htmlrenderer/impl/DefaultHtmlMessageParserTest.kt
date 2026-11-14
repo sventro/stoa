@@ -10,6 +10,7 @@ package io.element.android.libraries.htmlrenderer.impl
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.htmlrenderer.api.CodeBlockNode
 import io.element.android.libraries.htmlrenderer.api.HeaderNode
@@ -18,6 +19,8 @@ import io.element.android.libraries.htmlrenderer.api.ListNode
 import io.element.android.libraries.htmlrenderer.api.MentionNodeContent
 import io.element.android.libraries.htmlrenderer.api.ParagraphNode
 import io.element.android.libraries.htmlrenderer.api.QuoteNode
+import io.element.android.libraries.htmlrenderer.api.TableCellNode
+import io.element.android.libraries.htmlrenderer.api.TableNode
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -250,6 +253,123 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
         val paragraph = document.children.single() as ParagraphNode
         assertThat(paragraph.text.text).isEqualTo("$$" + "a & b" + "$$")
     }
+
+    @Test
+    fun `a well-formed table becomes a TableNode with header and body rows`() {
+        val document = parse(
+            """
+            <table>
+              <thead><tr><th>Name</th><th>Age</th></tr></thead>
+              <tbody><tr><td>Alice</td><td>30</td></tr></tbody>
+            </table>
+            """.trimIndent(),
+        )
+        val table = document.children.single() as TableNode
+        assertThat(table.hasHeaderRow).isTrue()
+        assertThat(table.rows).hasSize(2)
+        assertThat(table.columnAlignments).containsExactly(TextAlign.Start, TextAlign.Start)
+
+        val headerRow = table.rows[0]
+        assertThat(headerRow.cells).hasSize(2)
+        assertThat(headerRow.cells[0].isHeader).isTrue()
+        assertThat(headerRow.cells[1].isHeader).isTrue()
+        assertThat(headerRow.cells[0].paragraphText()).isEqualTo("Name")
+
+        val bodyRow = table.rows[1]
+        assertThat(bodyRow.cells).hasSize(2)
+        assertThat(bodyRow.cells[0].isHeader).isFalse()
+        assertThat(bodyRow.cells[0].paragraphText()).isEqualTo("Alice")
+        assertThat(bodyRow.cells[1].paragraphText()).isEqualTo("30")
+    }
+
+    @Test
+    fun `a table without a tbody element is parsed`() {
+        // Build a table whose rows sit directly under `<table>` (an implied body), which the HTML
+        // parser never produces — it always inserts a `<tbody>` — so construct it by hand.
+        val document = Jsoup.parse("<table></table>")
+        val table = document.select("table").first()!!
+        table.appendElement("tr").also { row ->
+            row.appendElement("td").text("a")
+            row.appendElement("td").text("b")
+        }
+        val parsed = DefaultHtmlMessageParser(FakePermalinkParser()).parse(document)
+        val tableNode = parsed.children.single() as TableNode
+        assertThat(tableNode.rows).hasSize(1)
+        assertThat(tableNode.rows[0].cells).hasSize(2)
+        assertThat(tableNode.rows[0].cells[0].paragraphText()).isEqualTo("a")
+        assertThat(tableNode.rows[0].cells[1].paragraphText()).isEqualTo("b")
+    }
+
+    @Test
+    fun `the align attribute maps to column alignment`() {
+        val document = parse("""<table><tr><th align="center">A</th><th align="right">B</th></tr><tr><td>1</td><td>2</td></tr></table>""")
+        val table = document.children.single() as TableNode
+        assertThat(table.columnAlignments).containsExactly(TextAlign.Center, TextAlign.End)
+    }
+
+    @Test
+    fun `a text-align style maps to column alignment`() {
+        val document = parse(
+            """<table><tr><th style="text-align: center">A</th><th style="text-align:right">B</th></tr><tr><td>1</td><td>2</td></tr></table>""",
+        )
+        val table = document.children.single() as TableNode
+        assertThat(table.columnAlignments).containsExactly(TextAlign.Center, TextAlign.End)
+    }
+
+    @Test
+    fun `a cell containing a paragraph keeps its inline formatting`() {
+        val document = parse("<table><tr><td><p>Hello <strong>bold</strong></p></td></tr></table>")
+        val cell = (document.children.single() as TableNode).rows[0].cells[0]
+        val paragraph = cell.blocks.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("Hello bold")
+        assertThat(paragraph.text.spanStyles.any { it.item.fontWeight == FontWeight.Bold }).isTrue()
+    }
+
+    @Test
+    fun `a cell containing a formula renders its data-mx-maths value`() {
+        val document = parse("""<table><tr><td><span data-mx-maths="\sin(x)">fallback</span></td></tr></table>""")
+        val cell = (document.children.single() as TableNode).rows[0].cells[0]
+        val paragraph = cell.blocks.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("""$$\sin(x)$$""")
+    }
+
+    @Test
+    fun `ragged rows are tolerated`() {
+        val document = parse("<table><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td></tr></table>")
+        val table = document.children.single() as TableNode
+        assertThat(table.rows).hasSize(2)
+        assertThat(table.rows[0].cells).hasSize(3)
+        assertThat(table.rows[1].cells).hasSize(1)
+        assertThat(table.columnAlignments).hasSize(3)
+    }
+
+    @Test
+    fun `an unclosed cell is tolerated`() {
+        val document = parse("<table><tr><td>a<td>b</tr></table>")
+        val table = document.children.single() as TableNode
+        assertThat(table.rows).hasSize(1)
+        assertThat(table.rows[0].cells).hasSize(2)
+        assertThat(table.rows[0].cells[0].paragraphText()).isEqualTo("a")
+        assertThat(table.rows[0].cells[1].paragraphText()).isEqualTo("b")
+    }
+
+    @Test
+    fun `colspan and rowspan are recorded but ignored by the layout`() {
+        val document = parse("""<table><tr><td colspan="2" rowspan="3">x</td></tr></table>""")
+        val cell = (document.children.single() as TableNode).rows[0].cells[0]
+        assertThat(cell.colSpan).isEqualTo(2)
+        assertThat(cell.rowSpan).isEqualTo(3)
+    }
+
+    @Test
+    fun `a table with no rows degrades to its text content`() {
+        val document = parse("<table><caption>Just a caption</caption></table>")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("Just a caption")
+    }
+
+    private fun TableCellNode.paragraphText(): String =
+        (blocks.single() as ParagraphNode).text.text
 
     private fun parse(
         html: String,

@@ -95,9 +95,19 @@ private object CustomHtmlToDomParser {
             "h4",
             "h5",
             "h6",
+            // Tables (#25): allow the read path to render them instead of dropping the structure.
+            "table",
+            "thead",
+            "tbody",
+            "tfoot",
+            "tr",
+            "th",
+            "td",
             // Add custom `mx-reply` tag, even if it's just to remove its contents from the plain text version of the message
             "mx-reply"
         )
         .addAttributes("a", "href", "data-mention-type", "contenteditable")
         .addAttributes("ol", "start")
+        .addAttributes("th", "align", "colspan", "rowspan")
+        .addAttributes("td", "align", "colspan", "rowspan")
 }

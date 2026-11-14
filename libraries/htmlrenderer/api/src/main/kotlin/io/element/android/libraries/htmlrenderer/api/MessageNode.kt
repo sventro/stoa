@@ -9,6 +9,7 @@ package io.element.android.libraries.htmlrenderer.api
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -104,4 +105,45 @@ data class ListNode(
 @Immutable
 data class ListItemNode(
     val children: ImmutableList<BlockNode>,
+) : MessageNode
+
+/**
+ * A table (`<table>`).
+ *
+ * @param rows the table rows, in document order.
+ * @param hasHeaderRow whether the first row is a header row (it contains `<th>` cells).
+ * @param columnAlignments the horizontal alignment of each column, one entry per column
+ *   (`columnAlignments.size` is the table's column count). Columns without an explicit
+ *   alignment default to [TextAlign.Start].
+ */
+@Immutable
+data class TableNode(
+    val rows: ImmutableList<TableRowNode>,
+    val hasHeaderRow: Boolean,
+    val columnAlignments: ImmutableList<TextAlign>,
+) : BlockNode
+
+/**
+ * A single table row (`<tr>`). A ragged row simply has fewer cells than the table's column count.
+ */
+@Immutable
+data class TableRowNode(
+    val cells: ImmutableList<TableCellNode>,
+) : MessageNode
+
+/**
+ * A single table cell (`<th>` or `<td>`). A cell is a block container, so it can hold
+ * paragraphs, lists, quotes or formula paragraphs like any other block.
+ *
+ * @param blocks the cell's block-level content.
+ * @param isHeader whether this cell was a `<th>` (header) rather than a `<td>`.
+ * @param colSpan the `colspan` attribute, recorded but ignored by the renderer (spanning is out of scope).
+ * @param rowSpan the `rowspan` attribute, recorded but ignored by the renderer (spanning is out of scope).
+ */
+@Immutable
+data class TableCellNode(
+    val blocks: ImmutableList<BlockNode>,
+    val isHeader: Boolean,
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1,
 ) : MessageNode

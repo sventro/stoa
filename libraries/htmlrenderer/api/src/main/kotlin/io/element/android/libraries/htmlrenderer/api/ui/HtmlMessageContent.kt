@@ -18,12 +18,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -33,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -56,11 +59,14 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -71,6 +77,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,6 +95,9 @@ import io.element.android.libraries.htmlrenderer.api.ListNode
 import io.element.android.libraries.htmlrenderer.api.MentionNodeContent
 import io.element.android.libraries.htmlrenderer.api.ParagraphNode
 import io.element.android.libraries.htmlrenderer.api.QuoteNode
+import io.element.android.libraries.htmlrenderer.api.TableCellNode
+import io.element.android.libraries.htmlrenderer.api.TableNode
+import io.element.android.libraries.htmlrenderer.api.TableRowNode
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayout
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
@@ -165,6 +175,7 @@ internal fun BlockNode.lastBlockNode(): BlockNode? = when (this) {
     is QuoteNode -> this
     is CodeBlockNode -> this
     is HeaderNode -> this
+    is TableNode -> this
 }
 
 @Composable
@@ -200,6 +211,7 @@ private fun BlockNodeView(
         is CodeBlockNode -> CodeBlockView(node = node, modifier = modifier)
         is QuoteNode -> QuoteView(node = node, context = context, modifier = modifier)
         is ListNode -> ListView(node = node, context = context, modifier = modifier)
+        is TableNode -> TableBlockView(node = node, context = context, modifier = modifier)
     }
 }
 
@@ -420,6 +432,209 @@ private fun ListView(
 }
 
 @Composable
+private fun TableBlockView(
+    node: TableNode,
+    context: RenderContext,
+    modifier: Modifier = Modifier,
+) {
+    val borderColor = ElementTheme.colors.borderInteractiveSecondary
+    val headerBackground = ElementTheme.colors.bgSubtleSecondary
+    val bodyTextStyle = ElementTheme.typography.fontBodyMdRegular
+    val headerTextStyle = ElementTheme.typography.fontBodyMdMedium
+    val scrollState = rememberScrollState()
+    val rowCount = node.rows.size
+    val columnCount = node.columnAlignments.size
+
+    BoxWithConstraints(
+        modifier = modifier
+            .semantics { contentDescription = "Table, $rowCount rows by $columnCount columns" }
+            .clip(RoundedCornerShape(TableCornerRadius))
+            .border(1.dp, borderColor, RoundedCornerShape(TableCornerRadius)),
+    ) {
+        val tableAvailableWidth = maxWidth
+        Box(Modifier.horizontalScroll(scrollState)) {
+            TableLayout(
+                node = node,
+                context = context,
+                borderColor = borderColor,
+                headerBackground = headerBackground,
+                bodyTextStyle = bodyTextStyle,
+                headerTextStyle = headerTextStyle,
+                availableWidth = tableAvailableWidth,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TableLayout(
+    node: TableNode,
+    context: RenderContext,
+    borderColor: Color,
+    headerBackground: Color,
+    bodyTextStyle: TextStyle,
+    headerTextStyle: TextStyle,
+    availableWidth: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val maxColumnWidthPx = with(density) { MaxColumnWidth.roundToPx() }
+    val availableWidthPx = with(density) { availableWidth.roundToPx() }
+
+    SubcomposeLayout(modifier = modifier) { constraints ->
+        val rowCount = node.rows.size
+        val columnCount = node.columnAlignments.size
+
+        // Measure each cell's max intrinsic width (its unbroken content width) once.
+        val intrinsicWidths = Array(rowCount) { row ->
+            IntArray(columnCount) { column ->
+                val cell = node.rows.getOrNull(row)?.cells?.getOrNull(column)
+                if (cell == null) {
+                    0
+                } else {
+                    val measurable = subcompose("cell-$row-$column") {
+                        TableCell(
+                            cell = cell,
+                            align = node.columnAlignments.getOrElse(column) { TextAlign.Start },
+                            isHeaderRow = node.hasHeaderRow && row == 0,
+                            borderColor = borderColor,
+                            headerBackground = headerBackground,
+                            bodyTextStyle = bodyTextStyle,
+                            headerTextStyle = headerTextStyle,
+                            context = context,
+                        )
+                    }.first()
+                    measurable.maxIntrinsicWidth(Constraints.Infinity)
+                }
+            }
+        }
+
+        // A column is its widest cell, capped so one long cell can't dwarf the table.
+        val naturalWidths = IntArray(columnCount) { column ->
+            val contentMax = (0 until rowCount).maxOfOrNull { intrinsicWidths[it][column] } ?: 0
+            contentMax.coerceAtMost(maxColumnWidthPx)
+        }
+        val totalNatural = naturalWidths.sum()
+
+        val columnWidths: IntArray
+        val tableWidth: Int
+        if (availableWidth != Dp.Infinity && totalNatural < availableWidthPx) {
+            // A narrow table fills the bubble: distribute the leftover width proportionally.
+            val remainder = availableWidthPx - totalNatural
+            columnWidths = IntArray(columnCount) { column ->
+                naturalWidths[column] + remainder * naturalWidths[column] / totalNatural.coerceAtLeast(1)
+            }
+            columnWidths[columnCount - 1] += availableWidthPx - columnWidths.sum()
+            tableWidth = availableWidthPx
+        } else {
+            // Too wide for the bubble: keep content widths and scroll horizontally.
+            columnWidths = naturalWidths
+            tableWidth = totalNatural
+        }
+
+        val columnWidthsDp = columnWidths.map { with(density) { it.toDp() } }
+
+        val rowPlaceables = (0 until rowCount).map { row ->
+            subcompose("row-$row") {
+                TableRow(
+                    row = node.rows[row],
+                    columnWidths = columnWidthsDp,
+                    isHeaderRow = node.hasHeaderRow && row == 0,
+                    alignments = node.columnAlignments,
+                    borderColor = borderColor,
+                    headerBackground = headerBackground,
+                    bodyTextStyle = bodyTextStyle,
+                    headerTextStyle = headerTextStyle,
+                    context = context,
+                )
+            }.first().measure(Constraints(minWidth = tableWidth, maxWidth = tableWidth))
+        }
+        val totalHeight = rowPlaceables.sumOf { it.height }
+
+        layout(tableWidth, totalHeight) {
+            var y = 0
+            rowPlaceables.forEach { placeable ->
+                placeable.place(0, y)
+                y += placeable.height
+            }
+        }
+    }
+}
+
+@Composable
+private fun TableRow(
+    row: TableRowNode,
+    columnWidths: List<Dp>,
+    isHeaderRow: Boolean,
+    alignments: ImmutableList<TextAlign>,
+    borderColor: Color,
+    headerBackground: Color,
+    bodyTextStyle: TextStyle,
+    headerTextStyle: TextStyle,
+    context: RenderContext,
+) {
+    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        columnWidths.forEachIndexed { column, width ->
+            val cell = row.cells.getOrNull(column)
+            val align = alignments.getOrElse(column) { TextAlign.Start }
+            if (cell == null) {
+                // A ragged row shorter than the table: an empty cell keeps the grid intact.
+                Box(
+                    modifier = Modifier
+                        .width(width)
+                        .fillMaxHeight()
+                        .background(if (isHeaderRow) headerBackground else Color.Transparent)
+                        .border(1.dp, borderColor),
+                )
+            } else {
+                TableCell(
+                    cell = cell,
+                    align = align,
+                    isHeaderRow = isHeaderRow,
+                    borderColor = borderColor,
+                    headerBackground = headerBackground,
+                    bodyTextStyle = bodyTextStyle,
+                    headerTextStyle = headerTextStyle,
+                    context = context,
+                    modifier = Modifier
+                        .width(width)
+                        .fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TableCell(
+    cell: TableCellNode,
+    align: TextAlign,
+    isHeaderRow: Boolean,
+    borderColor: Color,
+    headerBackground: Color,
+    bodyTextStyle: TextStyle,
+    headerTextStyle: TextStyle,
+    context: RenderContext,
+    modifier: Modifier = Modifier,
+) {
+    val textStyle = if (cell.isHeader) headerTextStyle else bodyTextStyle
+    Box(
+        modifier = modifier
+            .background(if (isHeaderRow) headerBackground else Color.Transparent)
+            .border(1.dp, borderColor)
+            .padding(horizontal = TableCellHorizontalPadding, vertical = TableCellVerticalPadding),
+    ) {
+        CompositionLocalProvider(LocalTextStyle provides textStyle.copy(textAlign = align)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                cell.blocks.forEach { block ->
+                    BlockNodeView(node = block, context = context, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MentionPill(
     mention: MentionNodeContent,
     isCurrentUser: Boolean,
@@ -604,6 +819,13 @@ private val ListItemSpacing: Dp = 4.dp
 private val ListMarkerWidth: Dp = 24.dp
 private val PillPaddingHorizontal: Dp = 6.dp
 private val PillPaddingVertical: Dp = 0.dp
+
+// Table rendering (#25). `MaxColumnWidth` caps any single column so one long cell can't dwarf the
+// table; long content wraps inside the cap and the table scrolls horizontally when it still overflows.
+private val TableCornerRadius: Dp = 8.dp
+private val MaxColumnWidth: Dp = 200.dp
+private val TableCellHorizontalPadding: Dp = 8.dp
+private val TableCellVerticalPadding: Dp = 6.dp
 
 /** Rounded, bordered box drawn behind inline code. */
 private val InlineCodeCornerRadius: Dp = 6.dp

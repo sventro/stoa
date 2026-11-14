@@ -12,6 +12,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -27,6 +28,9 @@ import io.element.android.libraries.htmlrenderer.api.ListNode
 import io.element.android.libraries.htmlrenderer.api.MentionNodeContent
 import io.element.android.libraries.htmlrenderer.api.ParagraphNode
 import io.element.android.libraries.htmlrenderer.api.QuoteNode
+import io.element.android.libraries.htmlrenderer.api.TableCellNode
+import io.element.android.libraries.htmlrenderer.api.TableNode
+import io.element.android.libraries.htmlrenderer.api.TableRowNode
 import io.element.android.libraries.htmlrenderer.api.spans.InlineCodeSpanStyle
 import io.element.android.libraries.matrix.api.permalink.PermalinkData
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
@@ -94,6 +98,7 @@ class DefaultHtmlMessageParser(
             val maths = element.attr(ATTR_MX_MATHS)
             if (maths.isNotEmpty()) ParagraphNode(text = AnnotatedString("$$" + maths + "$$")) else null
         }
+        TAG_TABLE -> buildTable(element)
         else -> null
     }
 
@@ -105,6 +110,89 @@ class DefaultHtmlMessageParser(
             .map { ListItemNode(children = parseBlocks(it)) }
             .toImmutableList()
         return ListNode(ordered = ordered, startIndex = startIndex, items = items)
+    }
+
+    /**
+     * Builds a [TableNode] from a `<table>` element, or `null` when it holds no rows (in which case
+     * [parseBlock] falls through and the table's text content degrades to the usual run-together
+     * paragraph — today's behaviour, not a regression).
+     *
+     * Rows are collected from `<tr>` children whether they sit directly under `<table>` or inside a
+     * `<thead>`/`<tbody>`/`<tfoot>` wrapper, so an implied body (no `<tbody>`) parses identically to
+     * an explicit one. `colspan`/`rowspan` are recorded on the cell but not laid out.
+     */
+    private fun buildTable(element: Element): BlockNode? {
+        val rows = mutableListOf<TableRowNode>()
+        var firstRowAlignments: List<TextAlign> = emptyList()
+        var hasHeaderRow = false
+        var isFirstRow = true
+
+        fun buildRow(tr: Element): TableRowNode {
+            val cells = mutableListOf<TableCellNode>()
+            val alignments = mutableListOf<TextAlign>()
+            for (child in tr.childNodes()) {
+                if (child !is Element) continue
+                val isHeader = child.tagName() == TAG_TH
+                if (!isHeader && child.tagName() != TAG_TD) continue
+                alignments.add(cellAlignment(child))
+                cells.add(
+                    TableCellNode(
+                        blocks = parseBlocks(child),
+                        isHeader = isHeader,
+                        colSpan = child.attr(ATTR_COLSPAN).toIntOrNull() ?: 1,
+                        rowSpan = child.attr(ATTR_ROWSPAN).toIntOrNull() ?: 1,
+                    ),
+                )
+            }
+            if (isFirstRow) {
+                isFirstRow = false
+                firstRowAlignments = alignments
+                hasHeaderRow = cells.any { it.isHeader }
+            }
+            return TableRowNode(cells = cells.toImmutableList())
+        }
+
+        for (child in element.childNodes()) {
+            if (child !is Element) continue
+            when (child.tagName()) {
+                TAG_THEAD, TAG_TBODY, TAG_TFOOT -> child.childNodes()
+                    .filterIsInstance<Element>()
+                    .filter { it.tagName() == TAG_TR }
+                    .forEach { rows.add(buildRow(it)) }
+                TAG_TR -> rows.add(buildRow(child))
+                // caption, colgroup, whitespace: ignored
+            }
+        }
+
+        if (rows.isEmpty()) {
+            // Degrade to the table's flattened text content — today's behaviour, not a regression.
+            return buildParagraph(element.childNodes())
+        }
+
+        val columnCount = rows.maxOf { it.cells.size }
+        val columnAlignments = (0 until columnCount).map { column ->
+            firstRowAlignments.getOrNull(column) ?: TextAlign.Start
+        }.toImmutableList()
+        return TableNode(
+            rows = rows.toImmutableList(),
+            hasHeaderRow = hasHeaderRow,
+            columnAlignments = columnAlignments,
+        )
+    }
+
+    /**
+     * Maps a cell's `align` attribute (or a `style="text-align: …"` declaration) to a [TextAlign],
+     * defaulting to [TextAlign.Start]. The gateway strips both attributes on the wire, so this is
+     * defensive: it only kicks in for senders that emit them.
+     */
+    private fun cellAlignment(cell: Element): TextAlign {
+        val align = cell.attr("align").trim().lowercase()
+        val style = cell.attr("style").filterNot(Char::isWhitespace).lowercase()
+        return when {
+            align == "center" || style.contains("text-align:center") -> TextAlign.Center
+            align == "right" || style.contains("text-align:right") -> TextAlign.End
+            else -> TextAlign.Start
+        }
     }
 
     /** Builds a [ParagraphNode] from a run of inline [nodes], or `null` if it holds no content. */
@@ -251,7 +339,7 @@ private fun Element.isBlockLevel(): Boolean =
 
 private val HEADER_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
-private val BLOCK_TAGS = setOf(TAG_P, TAG_PRE, TAG_BLOCKQUOTE, TAG_UL, TAG_OL) + HEADER_TAGS
+private val BLOCK_TAGS = setOf(TAG_P, TAG_PRE, TAG_BLOCKQUOTE, TAG_UL, TAG_OL, TAG_TABLE) + HEADER_TAGS
 
 private const val TAG_P = "p"
 private const val TAG_PRE = "pre"
@@ -259,6 +347,13 @@ private const val TAG_BLOCKQUOTE = "blockquote"
 private const val TAG_UL = "ul"
 private const val TAG_OL = "ol"
 private const val TAG_LI = "li"
+private const val TAG_TABLE = "table"
+private const val TAG_THEAD = "thead"
+private const val TAG_TBODY = "tbody"
+private const val TAG_TFOOT = "tfoot"
+private const val TAG_TR = "tr"
+private const val TAG_TH = "th"
+private const val TAG_TD = "td"
 private const val TAG_BR = "br"
 private const val TAG_B = "b"
 private const val TAG_STRONG = "strong"
@@ -274,5 +369,7 @@ private const val TAG_SPAN = "span"
 private const val TAG_DIV = "div"
 private const val TAG_MX_REPLY = "mx-reply"
 private const val ATTR_MX_MATHS = "data-mx-maths"
+private const val ATTR_COLSPAN = "colspan"
+private const val ATTR_ROWSPAN = "rowspan"
 
 private const val MENTION_ID_PREFIX = "mention_"

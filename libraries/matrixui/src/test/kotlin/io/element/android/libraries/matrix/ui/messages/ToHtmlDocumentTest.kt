@@ -127,4 +127,23 @@ class ToHtmlDocumentTest : RobolectricTest() {
 
         assertThat(document?.text()).isEqualTo("Look at this !")
     }
+
+    @Test
+    fun `toHtmlDocument - a table survives sanitisation with its structure and cell attributes`() {
+        val body = FormattedBody(
+            format = MessageFormat.HTML,
+            body = """<table><thead><tr><th align="center">Name</th><th>Age</th></tr></thead>""" +
+                """<tbody><tr><td colspan="2">Alice, 30</td></tr></tbody></table>""",
+        )
+
+        val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
+
+        assertThat(document).isNotNull()
+        assertThat(document!!.select("table")).hasSize(1)
+        assertThat(document.select("thead")).hasSize(1)
+        assertThat(document.select("th")).hasSize(2)
+        assertThat(document.select("td")).hasSize(1)
+        assertThat(document.select("th")[0].attr("align")).isEqualTo("center")
+        assertThat(document.select("td")[0].attr("colspan")).isEqualTo("2")
+    }
 }

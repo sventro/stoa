@@ -16,6 +16,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -34,6 +35,9 @@ import io.element.android.libraries.htmlrenderer.api.ListNode
 import io.element.android.libraries.htmlrenderer.api.MentionNodeContent
 import io.element.android.libraries.htmlrenderer.api.ParagraphNode
 import io.element.android.libraries.htmlrenderer.api.QuoteNode
+import io.element.android.libraries.htmlrenderer.api.TableCellNode
+import io.element.android.libraries.htmlrenderer.api.TableNode
+import io.element.android.libraries.htmlrenderer.api.TableRowNode
 import io.element.android.libraries.htmlrenderer.api.spans.InlineCodeSpanStyle
 import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.collections.immutable.ImmutableMap
@@ -69,6 +73,7 @@ internal class HtmlMessageContentPreviewParam : PreviewParameterProvider<Documen
             nestedList(),
             nestedListWithComplexContents(),
             linkifiedParagraph(),
+            table(),
         )
 
     private fun richParagraph() = document(
@@ -250,6 +255,43 @@ internal class HtmlMessageContentPreviewParam : PreviewParameterProvider<Documen
     )
 
     private fun document(vararg blocks: BlockNode) = DocumentNode(blocks.toList().toImmutableList())
+
+    private fun table() = document(
+        TableNode(
+            rows = persistentListOf(
+                tableRow(isHeader = true, "Name", "Role", "Status", "Last seen", "Notes", "Contact"),
+                tableRow(
+                    isHeader = false,
+                    "Alice",
+                    "Admin",
+                    "Active",
+                    "today",
+                    "Prefers email, rarely checks Matrix and sometimes goes weeks without responding to pings",
+                    "alice@example.org",
+                ),
+                tableRow(isHeader = false, "Bob", "Member", "Active", "yesterday", "—", "bob@example.org"),
+                tableRow(isHeader = false, "Carol", "Member", "Inactive", "2 weeks ago", "—", "carol@example.org"),
+            ),
+            hasHeaderRow = true,
+            columnAlignments = persistentListOf(
+                TextAlign.Start,
+                TextAlign.Start,
+                TextAlign.Start,
+                TextAlign.Start,
+                TextAlign.Start,
+                TextAlign.Start,
+            ),
+        ),
+    )
+
+    private fun tableRow(isHeader: Boolean, vararg cells: String) = TableRowNode(
+        cells.map { text ->
+            TableCellNode(
+                blocks = persistentListOf(paragraph(AnnotatedString(text))),
+                isHeader = isHeader,
+            )
+        }.toImmutableList(),
+    )
 
     private fun paragraph(
         text: AnnotatedString,
