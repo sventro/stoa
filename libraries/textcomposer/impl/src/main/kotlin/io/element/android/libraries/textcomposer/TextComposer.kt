@@ -66,7 +66,6 @@ import io.element.android.libraries.designsystem.theme.components.HorizontalDivi
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.IconColorButton
-import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
@@ -579,35 +578,39 @@ private fun StandardLayout(
                     movableVoiceRecording()
                 }
             }
-            // Quiet full-screen expand affordance: a small chevron in the trailing cluster, shown
-            // only once the draft has passed two lines. It opens the full-screen editor and nothing else.
-            if (showExpandButton) {
+            // The expand affordance is stacked above the send button in the trailing cluster so it
+            // never consumes horizontal space from the text field (it used to sit inline in this
+            // row, narrowing the field). It appears once the draft has passed two lines and opens
+            // the full-screen editor; the back arrow there collapses it.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (showExpandButton) {
+                    IconButton(
+                        modifier = Modifier.size(32.dp),
+                        onClick = onExpandClick,
+                    ) {
+                        Icon(
+                            modifier = Modifier.size(20.dp),
+                            imageVector = CompoundIcons.FullScreen(),
+                            contentDescription = stringResource(CommonStrings.a11y_expand_message_text_field),
+                        )
+                    }
+                }
+                // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
+                val endButtonContentDescription = stringResource(endButtonParams.endButtonContentDescriptionResId)
                 IconButton(
                     modifier = Modifier
-                        .padding(bottom = 5.dp, top = 5.dp)
-                        .size(32.dp),
-                    onClick = onExpandClick,
-                ) {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        imageVector = CompoundIcons.ChevronUp(),
-                        contentDescription = stringResource(CommonStrings.a11y_expand_message_text_field),
-                    )
-                }
+                        .padding(bottom = 5.dp, top = 5.dp, end = 6.dp, start = 6.dp)
+                        .size(48.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = endButtonContentDescription
+                            onClick(null, null)
+                        },
+                    onClick = endButtonParams.endButtonClick,
+                    content = endButtonParams.endButtonContent,
+                )
             }
-            // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
-            val endButtonContentDescription = stringResource(endButtonParams.endButtonContentDescriptionResId)
-            IconButton(
-                modifier = Modifier
-                    .padding(bottom = 5.dp, top = 5.dp, end = 6.dp, start = 6.dp)
-                    .size(48.dp)
-                    .clearAndSetSemantics {
-                        contentDescription = endButtonContentDescription
-                        onClick(null, null)
-                    },
-                onClick = endButtonParams.endButtonClick,
-                content = endButtonParams.endButtonContent,
-            )
         }
     }
 }
@@ -701,7 +704,10 @@ private fun TextInputBox(
                 .padding(top = 1.dp, bottom = 4.dp, start = 12.dp, end = 12.dp)
                 .then(if (fillAvailableHeight) Modifier.fillMaxSize() else Modifier)
                 .then(Modifier.testTag(TestTags.textEditor)),
-            contentAlignment = Alignment.CenterStart,
+            // In the expanded (full-screen) state the field fills the whole slot, so its content is
+            // top-aligned and text starts at the top-left; inline, the single/two-line field stays
+            // vertically centred within its min-height box.
+            contentAlignment = if (fillAvailableHeight) Alignment.TopStart else Alignment.CenterStart,
         ) {
             textInput()
             if (isTextEmpty && composerMode.showCaptionCompatibilityWarning()) {

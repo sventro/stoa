@@ -73,6 +73,7 @@ import io.element.android.features.messages.impl.messagecomposer.AttachmentsBott
 import io.element.android.features.messages.impl.messagecomposer.DisabledComposerView
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerEvent
 import io.element.android.features.messages.impl.messagecomposer.MessageComposerView
+import io.element.android.features.messages.impl.messagecomposer.aMessageComposerState
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsPickerView
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerView
@@ -133,6 +134,7 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
 import io.element.android.libraries.textcomposer.model.TextEditorState
+import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.libraries.ui.common.layout.LocalRoomSwitcherSlot
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
@@ -225,188 +227,197 @@ fun MessagesView(
     // The session flow's room-switcher slot: the outgoing room's settled composer height seeds
     // this room's bottom sheet so the timeline container's geometry holds across the switch.
     val roomSwitcherSlot = LocalRoomSwitcherSlot.current
-    ExpandableBottomSheetLayout(
-        modifier = modifier
-            .fillMaxSize()
-            .imePadding()
-            .systemBarsPadding()
-            .onSizeChanged { size ->
-                // Let the composer takes at max half of the available height.
-                // The value will be different if the soft keyboard is displayed
-                // or not.
-                maxComposerHeightPx = (size.height * 0.5f).toInt()
-            },
-        initialBottomContentHeightPx = roomSwitcherSlot?.composerHeightHintPx,
-        onBottomContentHeightSettled = roomSwitcherSlot?.onComposerHeightSettled,
-        content = {
-            Scaffold(
-                contentWindowInsets = scaffoldScrollableContentInsets,
-                topBar = {
-                    if (state.timelineState.timelineMode is Timeline.Mode.Thread) {
-                        ThreadTopBar(
-                            roomName = state.roomName,
-                            roomAvatarData = state.roomAvatar,
-                            heroes = state.heroes,
-                            isTombstoned = state.isTombstoned,
-                            onBackClick = onBackClick,
-                        )
-                    } else {
-                        MessagesViewTopBar(
-                            roomName = state.roomName,
-                            roomAvatar = state.roomAvatar,
-                            isTombstoned = state.isTombstoned,
-                            heroes = state.heroes,
-                            dmUserIdentityState = state.dmUserVerificationState,
-                            sharedHistoryIcon = state.topBarSharedHistoryIcon,
-                            isRoomEncrypted = state.isRoomEncrypted,
-                            typingNotificationState = state.typingNotificationState,
-                            dmUserStatus = state.dmUserStatus,
-                            onBackClick = { hidingKeyboard { onBackClick() } },
-                            onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
-                            menuActions = {
-                                MessagesMenuActions(
-                                    displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
-                                    roomCallState = state.roomCallState,
-                                    onJoinCallClick = onJoinCallClick,
-                                    onThreadsListClick = onThreadsListClick
-                                )
-                            }
-                        )
-                    }
+    // The full-screen composer overlay is hoisted out of the Scaffold content slot (where it only
+    // filled the timeline band) to this root Box, so it covers the whole window — timeline, top bar
+    // and composer — as the last child, above everything else.
+    Box(modifier = modifier.fillMaxSize()) {
+        ExpandableBottomSheetLayout(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .systemBarsPadding()
+                .onSizeChanged { size ->
+                    // Let the composer takes at max half of the available height.
+                    // The value will be different if the soft keyboard is displayed
+                    // or not.
+                    maxComposerHeightPx = (size.height * 0.5f).toInt()
                 },
-                content = { padding ->
-                    Box(
-                        modifier = Modifier
-                            .padding(padding)
-                            .consumeWindowInsets(padding)
-                    ) {
-                        MessagesViewContent(
-                            state = state,
-                            onContentClick = ::onContentClick,
-                            onGalleryItemClick = { event, index ->
-                                val hideKeyboard = onGalleryEventItemClick(
-                                    state.timelineState.isLive,
-                                    event,
-                                    index,
-                                )
-                                if (hideKeyboard) {
-                                    localView.hideKeyboard()
+            initialBottomContentHeightPx = roomSwitcherSlot?.composerHeightHintPx,
+            onBottomContentHeightSettled = roomSwitcherSlot?.onComposerHeightSettled,
+            content = {
+                Scaffold(
+                    contentWindowInsets = scaffoldScrollableContentInsets,
+                    topBar = {
+                        if (state.timelineState.timelineMode is Timeline.Mode.Thread) {
+                            ThreadTopBar(
+                                roomName = state.roomName,
+                                roomAvatarData = state.roomAvatar,
+                                heroes = state.heroes,
+                                isTombstoned = state.isTombstoned,
+                                onBackClick = onBackClick,
+                            )
+                        } else {
+                            MessagesViewTopBar(
+                                roomName = state.roomName,
+                                roomAvatar = state.roomAvatar,
+                                isTombstoned = state.isTombstoned,
+                                heroes = state.heroes,
+                                dmUserIdentityState = state.dmUserVerificationState,
+                                sharedHistoryIcon = state.topBarSharedHistoryIcon,
+                                isRoomEncrypted = state.isRoomEncrypted,
+                                typingNotificationState = state.typingNotificationState,
+                                dmUserStatus = state.dmUserStatus,
+                                onBackClick = { hidingKeyboard { onBackClick() } },
+                                onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
+                                menuActions = {
+                                    MessagesMenuActions(
+                                        displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
+                                        roomCallState = state.roomCallState,
+                                        onJoinCallClick = onJoinCallClick,
+                                        onThreadsListClick = onThreadsListClick
+                                    )
                                 }
-                            },
-                            onMessageLongClick = ::onMessageLongClick,
-                            onUserDataClick = {
-                                hidingKeyboard {
-                                    state.eventSink(MessagesEvent.OnUserClicked(it))
-                                }
-                            },
-                            onLinkClick = { link, customTab ->
-                                if (customTab) {
-                                    onLinkClick(link.url, true)
-                                    // Do not check those links, they are internal link only
-                                } else {
-                                    state.linkState.eventSink(LinkEvent.OnLinkClick(link))
-                                }
-                            },
-                            onReactionClick = ::onEmojiReactionClick,
-                            onReactionLongClick = ::onEmojiReactionLongClick,
-                            onMoreReactionsClick = ::onMoreReactionsClick,
-                            onReadReceiptClick = { event ->
-                                state.readReceiptBottomSheetState.eventSink(ReadReceiptBottomSheetEvent.EventSelected(event))
-                            },
-                            onSendLocationClick = onSendLocationClick,
-                            onCreatePollClick = onCreatePollClick,
-                            onSwipeToReply = { targetEvent ->
-                                state.eventSink(MessagesEvent.HandleAction(TimelineItemAction.Reply, targetEvent))
-                            },
-                            onJoinCallClick = onJoinCallClick,
-                            forceJumpToBottomVisibility = forceJumpToBottomVisibility,
-                            onViewAllPinnedMessagesClick = onViewAllPinnedMessagesClick,
-                            knockRequestsBannerView = knockRequestsBannerView,
-                        )
-
-                        if (state.composerState.isFullScreen) {
-                            FullScreenComposerOverlay(
-                                state = state,
-                                onLinkClick = onLinkClick,
-                                onRoomSuccessorClick = { roomId ->
-                                    state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
-                                },
                             )
                         }
-
-                        SuggestionsPickerView(
+                    },
+                    content = { padding ->
+                        Box(
                             modifier = Modifier
-                                .shadow(10.dp)
-                                .background(ElementTheme.colors.bgCanvasDefault)
-                                .align(Alignment.BottomStart)
-                                .heightIn(max = 230.dp),
-                            roomId = state.roomId,
-                            roomName = state.roomName,
-                            roomAvatarData = state.roomAvatar,
-                            suggestions = state.composerState.suggestions,
-                            onSelectSuggestion = {
-                                state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
+                                .padding(padding)
+                                .consumeWindowInsets(padding)
+                        ) {
+                            MessagesViewContent(
+                                state = state,
+                                onContentClick = ::onContentClick,
+                                onGalleryItemClick = { event, index ->
+                                    val hideKeyboard = onGalleryEventItemClick(
+                                        state.timelineState.isLive,
+                                        event,
+                                        index,
+                                    )
+                                    if (hideKeyboard) {
+                                        localView.hideKeyboard()
+                                    }
+                                },
+                                onMessageLongClick = ::onMessageLongClick,
+                                onUserDataClick = {
+                                    hidingKeyboard {
+                                        state.eventSink(MessagesEvent.OnUserClicked(it))
+                                    }
+                                },
+                                onLinkClick = { link, customTab ->
+                                    if (customTab) {
+                                        onLinkClick(link.url, true)
+                                        // Do not check those links, they are internal link only
+                                    } else {
+                                        state.linkState.eventSink(LinkEvent.OnLinkClick(link))
+                                    }
+                                },
+                                onReactionClick = ::onEmojiReactionClick,
+                                onReactionLongClick = ::onEmojiReactionLongClick,
+                                onMoreReactionsClick = ::onMoreReactionsClick,
+                                onReadReceiptClick = { event ->
+                                    state.readReceiptBottomSheetState.eventSink(ReadReceiptBottomSheetEvent.EventSelected(event))
+                                },
+                                onSendLocationClick = onSendLocationClick,
+                                onCreatePollClick = onCreatePollClick,
+                                onSwipeToReply = { targetEvent ->
+                                    state.eventSink(MessagesEvent.HandleAction(TimelineItemAction.Reply, targetEvent))
+                                },
+                                onJoinCallClick = onJoinCallClick,
+                                forceJumpToBottomVisibility = forceJumpToBottomVisibility,
+                                onViewAllPinnedMessagesClick = onViewAllPinnedMessagesClick,
+                                knockRequestsBannerView = knockRequestsBannerView,
+                            )
+
+                            // The suggestion palette is rendered inline only; in the full-screen state the
+                            // overlay renders its own picker so it stays above the covering layer.
+                            if (!state.composerState.isFullScreen) {
+                                SuggestionsPickerView(
+                                    modifier = Modifier
+                                        .shadow(10.dp)
+                                        .background(ElementTheme.colors.bgCanvasDefault)
+                                        .align(Alignment.BottomStart)
+                                        .heightIn(max = 230.dp),
+                                    roomId = state.roomId,
+                                    roomName = state.roomName,
+                                    roomAvatarData = state.roomAvatar,
+                                    suggestions = state.composerState.suggestions,
+                                    onSelectSuggestion = {
+                                        state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
+                                    }
+                                )
                             }
+                        }
+                    },
+                    snackbarHost = {
+                        SnackbarHost(
+                            snackbarHostState,
+                            modifier = Modifier.navigationBarsPadding()
                         )
-                    }
-                },
-                snackbarHost = {
-                    SnackbarHost(
-                        snackbarHostState,
-                        modifier = Modifier.navigationBarsPadding()
-                    )
-                },
-            )
-        },
-        bottomSheetContent = {
-            // The inline composer is hidden while the full-screen container is showing, so only one
-            // composer (and one TextEditorState instance) is composed at a time.
-            if (!state.composerState.isFullScreen) {
-                MessagesViewComposerBottomSheetContents(
-                    state = state,
-                    onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
-                    onRoomSuccessorClick = { roomId ->
-                        state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
                     },
                 )
-            }
-        },
-        sheetDragHandle = @Composable { toggleAction ->
-            if (state.composerState.showTextFormatting) {
-                val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
-                val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
-                BottomSheetDragHandle(
-                    modifier = Modifier.semantics {
-                        role = Role.Button
-                        // Accessibility action to toggle the bottom sheet state
-                        val label = when (expandableState.position) {
-                            ExpandableBottomSheetLayoutState.Position.COLLAPSED, ExpandableBottomSheetLayoutState.Position.DRAGGING -> expandA11yLabel
-                            ExpandableBottomSheetLayoutState.Position.EXPANDED -> collapseA11yLabel
+            },
+            bottomSheetContent = {
+                // The inline composer is hidden while the full-screen container is showing, so only one
+                // composer (and one TextEditorState instance) is composed at a time.
+                if (!state.composerState.isFullScreen) {
+                    MessagesViewComposerBottomSheetContents(
+                        state = state,
+                        onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
+                        onRoomSuccessorClick = { roomId ->
+                            state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                        },
+                    )
+                }
+            },
+            sheetDragHandle = @Composable { toggleAction ->
+                if (state.composerState.showTextFormatting) {
+                    val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
+                    val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
+                    BottomSheetDragHandle(
+                        modifier = Modifier.semantics {
+                            role = Role.Button
+                            // Accessibility action to toggle the bottom sheet state
+                            val label = when (expandableState.position) {
+                                ExpandableBottomSheetLayoutState.Position.COLLAPSED, ExpandableBottomSheetLayoutState.Position.DRAGGING -> expandA11yLabel
+                                ExpandableBottomSheetLayoutState.Position.EXPANDED -> collapseA11yLabel
+                            }
+                            onClick(label) {
+                                toggleAction()
+                                true
+                            }
                         }
-                        onClick(label) {
+                    )
+                } else {
+                    LaunchedEffect(Unit) {
+                        // Ensure that the bottom sheet is collapsed
+                        if (expandableState.position == ExpandableBottomSheetLayoutState.Position.EXPANDED) {
                             toggleAction()
-                            true
                         }
-                    }
-                )
-            } else {
-                LaunchedEffect(Unit) {
-                    // Ensure that the bottom sheet is collapsed
-                    if (expandableState.position == ExpandableBottomSheetLayoutState.Position.EXPANDED) {
-                        toggleAction()
                     }
                 }
-            }
-        },
-        isSwipeGestureEnabled = state.composerState.showTextFormatting,
-        state = expandableState,
-        sheetShape = if (state.composerState.showTextFormatting || state.composerState.suggestions.isNotEmpty()) {
-            MaterialTheme.shapes.large
-        } else {
-            RectangleShape
-        },
-        maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
-    )
+            },
+            isSwipeGestureEnabled = state.composerState.showTextFormatting,
+            state = expandableState,
+            sheetShape = if (state.composerState.showTextFormatting || state.composerState.suggestions.isNotEmpty()) {
+                MaterialTheme.shapes.large
+            } else {
+                RectangleShape
+            },
+            maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
+        )
+
+        if (state.composerState.isFullScreen) {
+            FullScreenComposerOverlay(
+                state = state,
+                onLinkClick = onLinkClick,
+                onRoomSuccessorClick = { roomId ->
+                    state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                },
+            )
+        }
+    }
 
     var endPollConfirmingEvent: TimelineItem.Event? by remember { mutableStateOf(null) }
 
@@ -722,8 +733,13 @@ private fun FullScreenComposerOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ElementTheme.colors.bgCanvasDefault),
+            .background(ElementTheme.colors.bgCanvasDefault)
+            // Full screen minus the system bars and the soft keyboard: the field grows/shrinks as
+            // the IME appears and disappears instead of sliding under it.
+            .systemBarsPadding()
+            .imePadding(),
     ) {
+        // Back arrow at the top-left collapses to the inline composer (draft + cursor intact).
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -732,7 +748,7 @@ private fun FullScreenComposerOverlay(
                 onClick = { state.composerState.eventSink(MessageComposerEvent.ToggleFullScreenState) },
             ) {
                 Icon(
-                    imageVector = CompoundIcons.ChevronDown(),
+                    imageVector = CompoundIcons.ArrowLeft(),
                     contentDescription = stringResource(CommonStrings.a11y_collapse_message_text_field),
                 )
             }
@@ -747,6 +763,25 @@ private fun FullScreenComposerOverlay(
                 onLinkClick = onLinkClick,
                 onRoomSuccessorClick = onRoomSuccessorClick,
                 fillAvailableHeight = true,
+            )
+            // The / @ # : suggestion palette and the command menu fill this picker. It floats above
+            // the composer's bottom control cluster so it stays reachable while the field is expanded.
+            SuggestionsPickerView(
+                modifier = Modifier
+                    .shadow(10.dp)
+                    .background(ElementTheme.colors.bgCanvasDefault)
+                    .align(Alignment.BottomStart)
+                    // ponytail: the bottom cluster (send button) is ~52dp tall; float the picker just
+                    // above it. If that cluster height changes, this offset must be updated too.
+                    .padding(bottom = 52.dp)
+                    .heightIn(max = 230.dp),
+                roomId = state.roomId,
+                roomName = state.roomName,
+                roomAvatarData = state.roomAvatar,
+                suggestions = state.composerState.suggestions,
+                onSelectSuggestion = {
+                    state.composerState.eventSink(MessageComposerEvent.InsertSuggestion(it))
+                }
             )
         }
     }
@@ -863,5 +898,37 @@ internal fun MessagesViewA11yPreview() = ElementPreview {
         forceJumpToBottomVisibility = true,
         knockRequestsBannerView = {},
         customReactionBottomSheet = {},
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun MessagesViewFullScreenComposerPreview() = ElementPreview {
+    // The expanded state: the field fills the whole window (minus system bars / IME), top-aligned,
+    // text starting at the top-left and flowing across the full width.
+    MessagesView(
+        state = aMessagesState(
+            composerState = aMessageComposerState(
+                textEditorState = aTextEditorStateMarkdown(
+                    initialText = "A long draft\nthat spans several lines\nand fills the full width of the screen\nwhen expanded",
+                    initialFocus = true,
+                ),
+                isFullScreen = true,
+            ),
+        ),
+        onBackClick = {},
+        onRoomDetailsClick = {},
+        onEventContentClick = { _, _ -> false },
+        onGalleryEventItemClick = { _, _, _ -> false },
+        onUserDataClick = {},
+        onLinkClick = { _, _ -> },
+        onSendLocationClick = {},
+        onCreatePollClick = {},
+        onJoinCallClick = {},
+        onViewAllPinnedMessagesClick = { },
+        forceJumpToBottomVisibility = true,
+        knockRequestsBannerView = {},
+        customReactionBottomSheet = {},
+        onThreadsListClick = {},
     )
 }
