@@ -875,7 +875,7 @@ class MessageComposerPresenter(
             } else {
                 emptyList()
             }
-            Message(html = null, markdown = markdown, intentionalMentions = mentions)
+            Message(html = mathsFormattedBody(markdown), markdown = markdown, intentionalMentions = mentions)
         }
     }
 
