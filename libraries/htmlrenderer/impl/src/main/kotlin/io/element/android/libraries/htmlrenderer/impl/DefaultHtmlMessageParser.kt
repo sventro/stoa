@@ -90,6 +90,10 @@ class DefaultHtmlMessageParser(
         TAG_UL -> buildList(element, ordered = false)
         TAG_OL -> buildList(element, ordered = true)
         in HEADER_TAGS -> buildHeader(element, level = tag.removePrefix("h").toInt())
+        TAG_DIV -> {
+            val maths = element.attr(ATTR_MX_MATHS)
+            if (maths.isNotEmpty()) ParagraphNode(text = AnnotatedString("$$" + maths + "$$")) else null
+        }
         else -> null
     }
 
@@ -148,6 +152,14 @@ class DefaultHtmlMessageParser(
                 TAG_CODE -> appendInlineCode(element)
                 TAG_A -> appendLink(element)
                 TAG_MX_REPLY -> Unit
+                TAG_SPAN -> {
+                    val maths = element.attr(ATTR_MX_MATHS)
+                    if (maths.isNotEmpty()) {
+                        builder.append("$$" + maths + "$$")
+                    } else {
+                        appendChildren(element)
+                    }
+                }
                 // Unknown inline wrapper: keep its text so nothing is dropped.
                 else -> appendChildren(element)
             }
@@ -230,8 +242,12 @@ class DefaultHtmlMessageParser(
     }
 }
 
-/** Tags that start a new block-level node. Anything else is treated as inline content. */
-private fun Element.isBlockLevel(): Boolean = tagName() in BLOCK_TAGS
+/**
+ * Tags that start a new block-level node. A `<div>` carrying `data-mx-maths` is display math and is
+ * also block-level (it becomes a formula paragraph); anything else is treated as inline content.
+ */
+private fun Element.isBlockLevel(): Boolean =
+    tagName() in BLOCK_TAGS || (tagName() == TAG_DIV && attr(ATTR_MX_MATHS).isNotEmpty())
 
 private val HEADER_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
@@ -254,6 +270,9 @@ private const val TAG_STRIKE_SHORT = "s"
 private const val TAG_STRIKE = "strike"
 private const val TAG_CODE = "code"
 private const val TAG_A = "a"
+private const val TAG_SPAN = "span"
+private const val TAG_DIV = "div"
 private const val TAG_MX_REPLY = "mx-reply"
+private const val ATTR_MX_MATHS = "data-mx-maths"
 
 private const val MENTION_ID_PREFIX = "mention_"

@@ -216,6 +216,41 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
         assertThat(document.children).isEmpty()
     }
 
+    @Test
+    fun `span with data-mx-maths renders the attribute value as a formula, not its children`() {
+        val document = parse("""Before <span data-mx-maths="\sin(x)">fallback text</span> after""")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("""Before $$\sin(x)$$ after""")
+    }
+
+    @Test
+    fun `div with data-mx-maths produces a block-level formula paragraph`() {
+        val document = parse("""<div data-mx-maths="\sin(x)">fallback text</div>""")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("""$$\sin(x)$$""")
+    }
+
+    @Test
+    fun `span without data-mx-maths parses its children as before`() {
+        val document = parse("""Before <span>inline <strong>bold</strong> text</span> after""")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("Before inline bold text after")
+    }
+
+    @Test
+    fun `span with empty data-mx-maths is ignored`() {
+        val document = parse("""Before <span data-mx-maths="">fallback text</span> after""")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("Before fallback text after")
+    }
+
+    @Test
+    fun `html entities in data-mx-maths are decoded`() {
+        val document = parse("""<span data-mx-maths="a &amp; b">x</span>""")
+        val paragraph = document.children.single() as ParagraphNode
+        assertThat(paragraph.text.text).isEqualTo("$$" + "a & b" + "$$")
+    }
+
     private fun parse(
         html: String,
         permalinkParser: FakePermalinkParser = FakePermalinkParser(),
