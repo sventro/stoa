@@ -149,17 +149,26 @@ fun MarkdownTextInput(
             }
             val text = state.text.value()
             mentionSpanUpdater.updateMentionSpans(text)
+            var textWasReplaced = false
             if (state.text.needsDisplaying()) {
                 editText.updateEditableText(text)
                 state.text.update(editText.editableText, false)
+                textWasReplaced = true
             }
-            val newSelectionStart = state.selection.first
-            val newSelectionEnd = state.selection.last
-            val currentTextRange = 0..editText.editableText.length
-            val didSelectionChange = { editText.selectionStart != newSelectionStart || editText.selectionEnd != newSelectionEnd }
-            val isNewSelectionValid = { newSelectionStart in currentTextRange && newSelectionEnd in currentTextRange }
-            if (didSelectionChange() && isNewSelectionValid()) {
-                editText.setSelection(state.selection.first, state.selection.last)
+            // FORK (Stoa): only restore the cursor when WE replaced the content. Re-applying the
+            // Compose selection on every update fights the IME: a selection event that arrives one
+            // frame late snaps the caret back to where it used to be, while the IME keeps inserting
+            // at its own composing position. The result is a caret sitting an arbitrary distance
+            // from the characters appearing, which is exactly the "cursor is offset" report.
+            if (textWasReplaced) {
+                val newSelectionStart = state.selection.first
+                val newSelectionEnd = state.selection.last
+                val currentTextRange = 0..editText.editableText.length
+                val didSelectionChange = { editText.selectionStart != newSelectionStart || editText.selectionEnd != newSelectionEnd }
+                val isNewSelectionValid = { newSelectionStart in currentTextRange && newSelectionEnd in currentTextRange }
+                if (didSelectionChange() && isNewSelectionValid()) {
+                    editText.setSelection(state.selection.first, state.selection.last)
+                }
             }
         }
     )
