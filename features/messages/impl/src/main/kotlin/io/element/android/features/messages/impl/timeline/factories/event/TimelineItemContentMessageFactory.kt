@@ -98,11 +98,9 @@ class TimelineItemContentMessageFactory(
                     htmlDocument = dom,
                     formattedBody = formattedBody,
                     isEdited = content.isEdited,
-                    messageTree = if (featureFlagService.isFeatureEnabled(FeatureFlags.NewTimelineEventRenderer)) {
-                        dom?.let(htmlMessageParser::parse)
-                    } else {
-                        null
-                    },
+                    // Always build the tree: the renderer picks it up whenever it exists, so a message
+                    // must not lose its maths support to how a feature flag happened to resolve.
+                    messageTree = dom?.let(htmlMessageParser::parse),
                 )
             }
             is TextMessageType -> {
@@ -115,11 +113,7 @@ class TimelineItemContentMessageFactory(
                     htmlDocument = htmlDocument,
                     formattedBody = formattedBody,
                     isEdited = content.isEdited,
-                    messageTree = if (featureFlagService.isFeatureEnabled(FeatureFlags.NewTimelineEventRenderer)) {
-                        htmlDocument?.let(htmlMessageParser::parse)
-                    } else {
-                        null
-                    },
+                    messageTree = htmlDocument?.let(htmlMessageParser::parse),
                 )
             }
             is ImageMessageType -> {

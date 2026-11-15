@@ -23,6 +23,7 @@ dependencies {
 
     implementation(libs.latex.renderer)
     implementation(libs.latex.fonts.katex)
+    implementation(libs.timber)
 
     testImplementation(libs.test.junit)
     testImplementation(libs.test.truth)

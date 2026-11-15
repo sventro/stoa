@@ -224,7 +224,7 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
     fun `span with data-mx-maths renders the attribute value as a formula, not its children`() {
         val document = parse("""Before <span data-mx-maths="\sin(x)">fallback text</span> after""")
         val paragraph = document.children.single() as ParagraphNode
-        assertThat(paragraph.text.text).isEqualTo("""Before $$\sin(x)$$ after""")
+        assertThat(paragraph.text.text).isEqualTo("Before \$\\sin(x)\$ after")
     }
 
     @Test
@@ -252,7 +252,7 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
     fun `html entities in data-mx-maths are decoded`() {
         val document = parse("""<span data-mx-maths="a &amp; b">x</span>""")
         val paragraph = document.children.single() as ParagraphNode
-        assertThat(paragraph.text.text).isEqualTo("$$" + "a & b" + "$$")
+        assertThat(paragraph.text.text).isEqualTo("\$" + "a & b" + "\$")
     }
 
     @Test
@@ -274,7 +274,7 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
     fun `a maths span inside a paragraph still renders the attribute value`() {
         val document = parse("""<p><span data-mx-maths="x^2">x^2</span></p>""")
         val paragraph = document.children.single() as ParagraphNode
-        assertThat(paragraph.text.text).isEqualTo("\$\$x^2\$\$")
+        assertThat(paragraph.text.text).isEqualTo("\$x^2\$")
     }
 
     @Test
@@ -367,7 +367,7 @@ class DefaultHtmlMessageParserTest : RobolectricTest() {
         val document = parse("""<table><tr><td><span data-mx-maths="\sin(x)">fallback</span></td></tr></table>""")
         val cell = (document.children.single() as TableNode).rows[0].cells[0]
         val paragraph = cell.blocks.single() as ParagraphNode
-        assertThat(paragraph.text.text).isEqualTo("""$$\sin(x)$$""")
+        assertThat(paragraph.text.text).isEqualTo("\$\\sin(x)\$")
     }
 
     @Test

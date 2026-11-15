@@ -42,8 +42,22 @@ internal fun injectFormulas(
             cursor = span.end
         }
         append(text.subSequence(cursor, text.length))
+    }.let { built ->
+        // A string that is nothing but inline-content placeholders has no text run for Compose to lay
+        // out, and the inline content then never draws (Compose falls back to the alternate text).
+        // A zero-width space gives the paragraph a text run without changing what is visible.
+        if (built.text.all { it == PLACEHOLDER_CHAR }) {
+            buildAnnotatedString {
+                append(ZERO_WIDTH_SPACE)
+                append(built)
+            }
+        } else {
+            built
+        }
     }
     return injected to placements
 }
 
 private const val FORMULA_ID_PREFIX = "formula_"
+private const val PLACEHOLDER_CHAR = '\uFFFC'
+private const val ZERO_WIDTH_SPACE = "\u200B"

@@ -56,7 +56,11 @@ fun TimelineItemTextView(
     // When the new timeline event renderer is enabled and the message has a parsed tree, render it
     // natively with Compose. Otherwise fall back to the legacy rich text editor view below.
     val messageTree = content.messageTree
-    if (LocalTimelineEventRendererConfig.current.isComposeRendererEnabled && messageTree != null) {
+    // A parsed tree means the message can be drawn natively, so use it regardless of how the flag
+    // resolved when the timeline item was built. Falling back to the legacy rich-text view loses
+    // data-mx-maths (it draws the element children), which made formula rendering depend on which
+    // path a given message happened to take.
+    if (messageTree != null) {
         Box(modifier.semantics { contentDescription = content.plainText }) {
             HtmlMessageContent(
                 node = messageTree,

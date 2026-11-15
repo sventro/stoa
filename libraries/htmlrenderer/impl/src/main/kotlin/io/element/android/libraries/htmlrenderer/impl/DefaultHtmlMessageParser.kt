@@ -236,7 +236,11 @@ class DefaultHtmlMessageParser(
             // inside a `<p>` (the gateway's wire shape) is handled identically to an inline `<span>`.
             val maths = element.attr(ATTR_MX_MATHS)
             if (maths.isNotEmpty()) {
-                builder.append("$$" + maths + "$$")
+                // A `<div>` is a block formula (`$$…$$`); a `<span>` is inline maths (`$…$`). Emitting
+                // `$$…$$` for a span makes agent-sent inline maths arrive as display maths, which takes
+                // a different renderer branch than the literal `$…$` an owner-composed message carries.
+                val delimiters = if (element.tagName() == TAG_SPAN) "$" else "$$"
+                builder.append(delimiters + maths + delimiters)
                 return
             }
             when (element.tagName()) {
@@ -355,6 +359,7 @@ private const val TAG_TR = "tr"
 private const val TAG_TH = "th"
 private const val TAG_TD = "td"
 private const val TAG_BR = "br"
+private const val TAG_SPAN = "span"
 private const val TAG_B = "b"
 private const val TAG_STRONG = "strong"
 private const val TAG_I = "i"

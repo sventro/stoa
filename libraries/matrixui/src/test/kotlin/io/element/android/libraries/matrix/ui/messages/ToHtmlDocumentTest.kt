@@ -21,6 +21,25 @@ import org.junit.Test
 
 class ToHtmlDocumentTest : RobolectricTest() {
     @Test
+    fun `toHtmlDocument - keeps data-mx-maths so formulas survive sanitising`() {
+        val body = FormattedBody(
+            format = MessageFormat.HTML,
+            body = """<p>Inline: <span data-mx-maths="e^{i\pi} + 1 = 0">e^{i\pi} + 1 = 0</span> here.</p>""" +
+                """<p><div data-mx-maths="\frac{a}{b}">\frac{a}{b}</div></p>"""
+        )
+
+        val document = body.toHtmlDocument(permalinkParser = FakePermalinkParser())
+
+        assertThat(document).isNotNull()
+        val spans = document!!.select("span[data-mx-maths]")
+        val divs = document.select("div[data-mx-maths]")
+        assertThat(spans).hasSize(1)
+        assertThat(spans.first()?.attr("data-mx-maths")).isEqualTo("e^{i\\pi} + 1 = 0")
+        assertThat(divs).hasSize(1)
+        assertThat(divs.first()?.attr("data-mx-maths")).isEqualTo("\\frac{a}{b}")
+    }
+
+    @Test
     fun `toHtmlDocument - returns null if format is not HTML`() {
         val body = FormattedBody(
             format = MessageFormat.UNKNOWN,

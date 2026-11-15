@@ -21,14 +21,17 @@ data class StoaFormulaSpan(
 )
 
 /**
- * Finds `$$…$$` display-math spans in [text].
+ * Finds `$$…$$` display-math and `$…$` inline-math spans in [text].
  *
  * Rules:
- *  - Only `$$…$$` is math. A single `$` is never math, so `$HOME` and `$5` survive untouched.
- *  - An unmatched opening `$$` is literal text and produces no span, so it cannot swallow the
+ *  - `$$…$$` is display math. Single `$…$` is inline math, but only when it looks like maths: the
+ *    content must be non-empty, must not start or end with whitespace, must stay on one line, must
+ *    contain at least one of `\`, `^` or `_`, and must not sit directly against a word character or
+ *    digit. That keeps `$HOME`, `$5` and `costs $5 and $10` literal.
+ *  - An unmatched opening delimiter is literal text and produces no span, so it cannot swallow the
  *    rest of the message.
- *  - `$$$$` (empty content) is not a formula.
- *  - A `$$` inside a fenced code block (` ``` `) or inline code span (` `` `) is literal, as is
+ *  - Empty content (`$$$$`, `$$`) is not a formula.
+ *  - Anything inside a fenced code block (`` ``` ``) or inline code span (`` ` ``) is literal, as is
  *    any range listed in [excludedRanges] (the HTML renderer passes the `<code>` ranges it has
  *    already identified, which carry no backticks in the flattened text).
  */
@@ -38,13 +41,23 @@ fun detectFormulas(text: String, excludedRanges: List<IntRange> = emptyList()): 
     val spans = mutableListOf<StoaFormulaSpan>()
     var i = 0
     while (i < text.length - 1) {
-        if (text[i] == '$' && text[i + 1] == '$' && !mask[i] && !mask[i + 1]) {
-            val close = findClosingDelimiter(text, i + 2, mask)
-            if (close != -1) {
-                val latex = text.substring(i + 2, close)
-                if (latex.isNotEmpty()) {
-                    spans.add(StoaFormulaSpan(start = i, end = close + 2, latex = latex))
-                    i = close + 2
+        if (text[i] == '$' && !mask[i]) {
+            if (text[i + 1] == '$' && !mask[i + 1]) {
+                val close = findClosingDelimiter(text, i + 2, mask)
+                if (close != -1) {
+                    val latex = text.substring(i + 2, close)
+                    if (latex.isNotEmpty()) {
+                        spans.add(StoaFormulaSpan(start = i, end = close + 2, latex = latex))
+                        i = close + 2
+                        continue
+                    }
+                }
+            } else {
+                val close = findInlineClosingDelimiter(text, i + 1, mask)
+                if (close != -1) {
+                    val latex = text.substring(i + 1, close)
+                    spans.add(StoaFormulaSpan(start = i, end = close + 1, latex = latex))
+                    i = close + 1
                     continue
                 }
             }
@@ -53,6 +66,35 @@ fun detectFormulas(text: String, excludedRanges: List<IntRange> = emptyList()): 
     }
     return spans
 }
+
+/**
+ * Index of the closing `$` for the inline formula opening at [from], or `-1` when the text at [from]
+ * is not inline maths. See [detectFormulas] for the rules this enforces.
+ */
+private fun findInlineClosingDelimiter(text: String, from: Int, mask: BooleanArray): Int {
+    if (from == 0 || !isInlineMathBoundary(text[from - 1])) return -1
+    var j = from
+    while (j < text.length) {
+        val c = text[j]
+        if (c == '\n') return -1
+        if (c == '$' && !mask[j]) {
+            // A `$$` pair belongs to the display pass, not this one.
+            if (j + 1 < text.length && text[j + 1] == '$') return -1
+            val latex = text.substring(from, j)
+            if (latex.isEmpty()) return -1
+            if (latex.first().isWhitespace() || latex.last().isWhitespace()) return -1
+            if (!latex.contains('\\') && !latex.contains('^') && !latex.contains('_')) return -1
+            val after = if (j + 1 < text.length) text[j + 1] else ' '
+            if (!isInlineMathBoundary(after)) return -1
+            return j
+        }
+        j++
+    }
+    return -1
+}
+
+/** True when [c] can sit directly outside an inline formula: start/end of text, space or punctuation. */
+private fun isInlineMathBoundary(c: Char): Boolean = !c.isLetterOrDigit() && c != '_' && c != '\\'
 
 /** Returns the index of the closing `$$`, or `-1` if none is found outside a code region. */
 private fun findClosingDelimiter(text: String, from: Int, mask: BooleanArray): Int {

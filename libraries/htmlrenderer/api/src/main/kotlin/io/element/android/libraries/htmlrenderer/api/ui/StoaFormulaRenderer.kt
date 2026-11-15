@@ -27,6 +27,7 @@ import io.element.android.libraries.htmlrenderer.api.HtmlMessageParser.Companion
 import io.element.android.libraries.htmlrenderer.api.detectFormulas
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableMap
+import timber.log.Timber
 
 /** The rewritten text plus the resolved inline content for every formula that rendered. */
 internal data class FormulaContent(
@@ -53,19 +54,25 @@ internal fun rememberFormulaContent(text: AnnotatedString, textStyle: TextStyle)
             theme = LatexTheme.light(color = textColor, backgroundColor = Color.Transparent),
         )
     }
-    val measurer = rememberLatexMeasurer(config)
     val isDarkTheme = isSystemInDarkTheme()
     val density = LocalDensity.current
+    val measurer = rememberLatexMeasurer(config)
     val maxWidthPx = with(density) { FORMULA_MAX_WIDTH.toPx() }
     val maxHeightPx = with(density) { FORMULA_MAX_HEIGHT.toPx() }
 
-    val rendered = remember(spans, config, isDarkTheme, maxWidthPx, maxHeightPx) {
-        spans.mapNotNull { span ->
-            measurer.inlineContentCapped(span.latex, config, isDarkTheme, maxWidthPx, maxHeightPx)
-                ?.let { span to it }
-        }
+    // Deliberately NOT wrapped in remember(): the measurer's identity changes once the library's
+    // fonts finish loading, and caching the result on the first composition would freeze a null
+    // (fonts not ready → measure() returns null → the formula never appears, even seconds later).
+    // The library caches parsed and measured formulas inside the state, so re-running is cheap.
+    val rendered = spans.mapNotNull { span ->
+        measurer.inlineContentCapped(span.latex, config, isDarkTheme, maxWidthPx, maxHeightPx)
+            ?.let { span to it }
     }
-    if (rendered.isEmpty()) return null
+    if (rendered.isEmpty()) {
+        Timber.d("StoaFormula: detected=${spans.size} rendered=0 (measure returned null)")
+        return null
+    }
+    Timber.d("StoaFormula: detected=${spans.size} rendered=${rendered.size}")
 
     val successfulSpans = rendered.map { it.first }
     val (injectedText, placements) = remember(text, successfulSpans) {
@@ -96,6 +103,10 @@ private fun LatexMeasurerState.inlineContentCapped(
     maxHeightPx: Float,
 ): InlineTextContent? {
     val natural = measure(latex, config, isDarkTheme) ?: return null
+    // A zero-sized measurement means the library could not lay the formula out: its inlineContent()
+    // returns a 0×0 placeholder rather than null, which draws nothing while Compose shows the
+    // alternate text. Returning null here keeps the literal source visible instead of silent.
+    if (natural.contentWidthPx < 1f || natural.contentHeightPx < 1f) return null
     val scale = minOf(1f, maxWidthPx / natural.contentWidthPx, maxHeightPx / natural.contentHeightPx)
     val effective = if (scale < 1f) config.copy(fontSize = config.fontSize * scale) else config
     return inlineContent(latex, effective, isDarkTheme)

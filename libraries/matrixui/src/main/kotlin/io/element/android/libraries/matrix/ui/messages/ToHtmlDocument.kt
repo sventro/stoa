@@ -95,6 +95,11 @@ private object CustomHtmlToDomParser {
             "h4",
             "h5",
             "h6",
+            // Inline and block wrappers carrying maths. Without these the sanitiser unwraps the
+            // element and drops the attribute, leaving only the bare TeX children — which then
+            // matches no formula detector, so agent-sent formulas render as source.
+            "span",
+            "div",
             // Tables (#25): allow the read path to render them instead of dropping the structure.
             "table",
             "thead",
@@ -107,6 +112,9 @@ private object CustomHtmlToDomParser {
             "mx-reply"
         )
         .addAttributes("a", "href", "data-mention-type", "contenteditable")
+        // Maths markup: the source of truth for a formula, consumed by the HTML renderer parser.
+        .addAttributes("span", "data-mx-maths")
+        .addAttributes("div", "data-mx-maths")
         .addAttributes("ol", "start")
         .addAttributes("th", "align", "colspan", "rowspan")
         .addAttributes("td", "align", "colspan", "rowspan")

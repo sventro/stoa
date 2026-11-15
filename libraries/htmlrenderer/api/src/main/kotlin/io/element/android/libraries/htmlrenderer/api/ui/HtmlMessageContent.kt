@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import com.hrm.latex.renderer.Latex
+import com.hrm.latex.renderer.model.LatexConfig
+import com.hrm.latex.renderer.model.LatexTheme
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -277,6 +283,11 @@ private fun TextBlock(
     val linkColor = ElementTheme.colors.textLinkExternal
     val codeBackgroundColor = ElementTheme.colors.bgSubtleSecondary
     val codeBorderColor = ElementTheme.colors.borderInteractiveSecondary
+
+    // A lone `$$…$$` block deliberately takes the SAME path as inline maths below rather than the
+    // library's standalone composable. The standalone path draws the LaTeX source when its internal
+    // state is not ready, which is what made formula-only messages show raw TeX while ordinary
+    // messages — where the formula sits in a paragraph — rendered correctly.
     val styledText = remember(text, linkColor) {
         text.linkify(SpanStyle(color = linkColor))
             .applyLinkStyles(linkColor = linkColor)
@@ -834,3 +845,14 @@ private val InlineCodeHorizontalPadding: Dp = 2.dp
 
 /** The width of the fading edge gradient drawn at the left and right of a [CodeBlockView]. */
 private val CodeBlockFadingEdgeWidth: Dp = 32.dp
+
+/** Returns the LaTeX source when the whole block is exactly one `$$…$$` formula, else null. */
+private fun String.soloFormulaLatex(): String? {
+    val trimmed = trim()
+    if (trimmed.length < 5 || !trimmed.startsWith("$$") || !trimmed.endsWith("$$")) return null
+    val inner = trimmed.substring(2, trimmed.length - 2).trim()
+    if (inner.isEmpty() || inner.contains('$')) return null
+    return inner
+}
+
+private val FORMULA_FALLBACK_TEXT_SIZE = 16.sp
