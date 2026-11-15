@@ -400,17 +400,12 @@ fun TextComposer(
     }
 
     if (fillAvailableHeight) {
-        // FORK (Stoa): the expanded composer gets its own layout instead of the inline row
-        // stretched to window height. The inline row reserves 48dp for the attachment button and
-        // 48dp for the send column, so asking that row to fill the window still leaves the field at
-        // ~65% of the width and vertically offset — the "small and centred" complaint.
-        val endButtonParams = rememberEndButtonParamsFormatting()
+        // FORK (Stoa): the expanded composer renders only the field. The control bar lives in the
+        // full-screen overlay (MessagesView) next to the back arrow, because a bar emitted here was
+        // laid out past the composer's allotted height and hidden under the keyboard.
         FullScreenLayout(
             modifier = layoutModifier,
             textInput = textInput,
-            endButtonParams = endButtonParams,
-            onAddAttachment = onAddAttachment,
-            textFormatting = textFormattingOptions?.takeIf { showTextFormatting },
         )
     } else if (showTextFormatting && textFormattingOptions != null) {
         val endButtonParams = rememberEndButtonParamsFormatting()
@@ -682,16 +677,14 @@ private fun TextFormattingLayout(
 }
 
 /**
- * FORK (Stoa): the expanded composer. The caller that hoists this surface over the window owns the
- * top chrome (back arrow); this layout owns the field and the bottom control bar, so the field gets
- * the full window width instead of the inline row's leftover space.
+ * FORK (Stoa): the expanded composer. This layout owns the field only — the top chrome (back
+ * arrow) and the bottom control bar both live in the full-screen overlay that hoists this surface
+ * over the window, because anything drawn below the field here is laid out past the composer's
+ * allotted height and ends up under the keyboard.
  */
 @Composable
 private fun FullScreenLayout(
     textInput: @Composable () -> Unit,
-    endButtonParams: EndButtonParams,
-    onAddAttachment: () -> Unit,
-    textFormatting: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
