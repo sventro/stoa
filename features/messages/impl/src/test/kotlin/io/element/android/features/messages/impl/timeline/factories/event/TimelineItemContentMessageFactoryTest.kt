@@ -1223,7 +1223,7 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
     }
 
     @Test
-    fun `test create will only use the new parser if the feature flag is enabled`() = runTest {
+    fun `test create always builds the message tree so maths does not depend on the flag`() = runTest {
         val featureFlagService = FakeFeatureFlagService(
             initialState = mapOf(
                 FeatureFlags.NewTimelineEventRenderer.key to true
@@ -1239,7 +1239,6 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
             eventId = AN_EVENT_ID,
         )
 
-        // The message tree is present when the feature flag is enabled
         assertThat(resultWithFeatureFlag).isInstanceOf(TimelineItemTextBasedContent::class.java)
         assertThat((resultWithFeatureFlag as TimelineItemTextBasedContent).messageTree).isNotNull()
 
@@ -1251,9 +1250,11 @@ class TimelineItemContentMessageFactoryTest : RobolectricTest() {
             eventId = AN_EVENT_ID,
         )
 
-        // The message tree is null when the feature flag is disabled
+        // The tree is built regardless of the flag: a message must not lose its maths support to how
+        // the flag happened to resolve when the timeline item was created. The renderer decides
+        // whether to use the tree, not the factory.
         assertThat(resultWithoutFeatureFlag).isInstanceOf(TimelineItemTextBasedContent::class.java)
-        assertThat((resultWithoutFeatureFlag as TimelineItemTextBasedContent).messageTree).isNull()
+        assertThat((resultWithoutFeatureFlag as TimelineItemTextBasedContent).messageTree).isNotNull()
     }
 
     private fun createMessageContent(
