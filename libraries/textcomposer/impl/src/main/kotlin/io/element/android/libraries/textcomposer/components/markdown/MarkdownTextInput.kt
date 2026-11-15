@@ -20,6 +20,7 @@ import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.aMarkdownTextEditorState
 import io.element.android.wysiwyg.compose.RichTextEditorStyle
 import io.element.android.wysiwyg.compose.internal.applyStyleInCompose
+import java.util.concurrent.atomic.AtomicReference
 import timber.log.Timber
 
 @Suppress("ModifierMissing")
@@ -83,6 +85,10 @@ fun MarkdownTextInput(
     }
 
     val mentionSpanUpdater = LocalMentionSpanUpdater.current
+    // The last selection we pushed FROM the state onto the view. Used so a genuinely new state-side
+    // selection (draft restore, inserted mention) still reaches the field, while a stale one left
+    // over from a late selection-event does not get re-applied and drag the caret backwards.
+    val lastSyncedSelection = remember(state) { AtomicReference<IntRange?>(null) }
 
     AndroidView(
         modifier = Modifier
@@ -127,6 +133,9 @@ fun MarkdownTextInput(
                 }
                 onSelectionChangeListener = { selStart, selEnd ->
                     state.selection = selStart..selEnd
+                    // The view is already where the user put the caret, so record it as synced:
+                    // otherwise the next update would treat this as an unapplied state change.
+                    lastSyncedSelection.set(state.selection)
                     state.currentSuggestion = editableText.checkSuggestionNeeded()
                     onReceiveSuggestion(state.currentSuggestion)
                 }
@@ -149,25 +158,23 @@ fun MarkdownTextInput(
             }
             val text = state.text.value()
             mentionSpanUpdater.updateMentionSpans(text)
-            var textWasReplaced = false
             if (state.text.needsDisplaying()) {
                 editText.updateEditableText(text)
                 state.text.update(editText.editableText, false)
-                textWasReplaced = true
             }
-            // FORK (Stoa): only restore the cursor when WE replaced the content. Re-applying the
-            // Compose selection on every update fights the IME: a selection event that arrives one
-            // frame late snaps the caret back to where it used to be, while the IME keeps inserting
-            // at its own composing position. The result is a caret sitting an arbitrary distance
-            // from the characters appearing, which is exactly the "cursor is offset" report.
-            if (textWasReplaced) {
-                val newSelectionStart = state.selection.first
-                val newSelectionEnd = state.selection.last
+            // FORK (Stoa): apply the Compose selection only when the state has issued one we have
+            // not applied yet. Re-applying it on every update fights the IME — a selection event
+            // that arrives a frame late snaps the caret back to where it used to be while the IME
+            // keeps inserting at its composing position, leaving the caret an arbitrary distance
+            // from the characters appearing. A genuinely new state-side selection still lands.
+            val selectionToApply = state.selection
+            if (lastSyncedSelection.get() != selectionToApply) {
+                lastSyncedSelection.set(selectionToApply)
                 val currentTextRange = 0..editText.editableText.length
-                val didSelectionChange = { editText.selectionStart != newSelectionStart || editText.selectionEnd != newSelectionEnd }
-                val isNewSelectionValid = { newSelectionStart in currentTextRange && newSelectionEnd in currentTextRange }
-                if (didSelectionChange() && isNewSelectionValid()) {
-                    editText.setSelection(state.selection.first, state.selection.last)
+                val isNewSelectionValid = selectionToApply.first in currentTextRange && selectionToApply.last in currentTextRange
+                val didSelectionChange = editText.selectionStart != selectionToApply.first || editText.selectionEnd != selectionToApply.last
+                if (didSelectionChange && isNewSelectionValid) {
+                    editText.setSelection(selectionToApply.first, selectionToApply.last)
                 }
             }
         }
