@@ -275,6 +275,23 @@ def check_modules_exist(modules):
     return [m for m in modules if not (ROOT / m / "build.gradle.kts").is_file()]
 
 
+def has_test_sources(module):
+    """True when the module has a test source set containing sources.
+
+    A module with no tests cannot emit JUnit XML, so requiring a results dir from it
+    fails the gate permanently — libraries/featureflag/api is a live example: it is a
+    pure API module with only src/main, and it enters the suite whenever a flag changes.
+    """
+    src = ROOT / module / "src"
+    if not src.is_dir():
+        return False
+    for child in src.iterdir():
+        if child.is_dir() and "test" in child.name.lower():
+            if any(child.rglob("*.kt")) or any(child.rglob("*.java")):
+                return True
+    return False
+
+
 def check_line_lengths(ranges):
     """Return [(path, length, snippet)] for added Kotlin lines over MAX_LINE_LENGTH.
 
@@ -351,6 +368,12 @@ def main():
         modules += [m for m in FULL_MODULES if m not in modules]
     modules += [m for m in resolved if m not in modules]
 
+    # Drop modules that cannot produce test results at all (no test source set). Keeping them
+    # would make the results parse demand XML that can never exist and block every push that
+    # happens to touch such a module.
+    testless = [m for m in modules if not has_test_sources(m)]
+    modules = [m for m in modules if m not in testless]
+
     if list_mode:
         print_list_mode(modules, module_map, changed_paths, full)
 
@@ -359,6 +382,8 @@ def main():
     print(f"{BOLD}═══════════════════════════════════════════════{RESET}")
     print(f"  Project: {ROOT.name}")
     print(f"  Suite:   {'full' if full else 'touched modules'} ({len(modules)} modules)")
+    if testless:
+        print(f"  Skipped: {len(testless)} module(s) with no test sources: {', '.join(testless)}")
     print(f"  Mode:    {'structure-only' if no_tests else 'full'}")
 
     if "gradlew" not in " ".join(os.listdir(ROOT)):
