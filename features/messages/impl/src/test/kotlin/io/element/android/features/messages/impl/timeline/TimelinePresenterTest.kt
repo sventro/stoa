@@ -85,6 +85,7 @@ import io.element.android.tests.testutils.lambda.value
 import io.element.android.tests.testutils.test
 import io.element.android.tests.testutils.testCoroutineDispatchers
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -1928,5 +1929,68 @@ class TimelinePresenterTest {
             markAsFullyRead = markAsFullyRead,
             timelineProtectionPresenter = timelineProtectionPresenter,
         )
+    }
+
+    @Test
+    fun `present - toggling selection accumulates distinct event ids`() = runTest {
+        val presenter = createTimelinePresenter()
+        presenter.test {
+            val initialState = awaitFirstItem()
+            assertThat(initialState.selectedEventIds).isEmpty()
+            assertThat(initialState.isSelectionMode).isFalse()
+
+            initialState.eventSink(TimelineEvent.ToggleSelection(AN_EVENT_ID))
+            val oneSelected = consumeItemsUntilPredicate { it.selectedEventIds == persistentSetOf(AN_EVENT_ID) }.last()
+            assertThat(oneSelected.selectedEventIds).hasSize(1)
+            assertThat(oneSelected.isSelectionMode).isTrue()
+
+            initialState.eventSink(TimelineEvent.ToggleSelection(AN_EVENT_ID_2))
+            val twoSelected = consumeItemsUntilPredicate {
+                it.selectedEventIds == persistentSetOf(AN_EVENT_ID, AN_EVENT_ID_2)
+            }.last()
+            assertThat(twoSelected.selectedEventIds).hasSize(2)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - toggling an already selected event deselects it instead of duplicating it`() = runTest {
+        // The selection is a Set, so a duplicate is impossible by construction. What is worth pinning
+        // is that a second toggle is not a no-op: tapping a selected message removes it, which is the
+        // gesture users rely on to undo a mis-tap.
+        val presenter = createTimelinePresenter()
+        presenter.test {
+            val initialState = awaitFirstItem()
+
+            initialState.eventSink(TimelineEvent.ToggleSelection(AN_EVENT_ID))
+            consumeItemsUntilPredicate { it.selectedEventIds.contains(AN_EVENT_ID) }
+
+            initialState.eventSink(TimelineEvent.ToggleSelection(AN_EVENT_ID))
+            val deselected = consumeItemsUntilPredicate { it.selectedEventIds.isEmpty() }.last()
+
+            assertThat(deselected.selectedEventIds).isEmpty()
+            assertThat(deselected.isSelectionMode).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - ClearSelection empties a multi event selection`() = runTest {
+        val presenter = createTimelinePresenter()
+        presenter.test {
+            val initialState = awaitFirstItem()
+
+            initialState.eventSink(TimelineEvent.ToggleSelection(AN_EVENT_ID))
+            initialState.eventSink(TimelineEvent.ToggleSelection(AN_EVENT_ID_2))
+            consumeItemsUntilPredicate { it.selectedEventIds.size == 2 }
+
+            initialState.eventSink(TimelineEvent.ClearSelection)
+            val cleared = consumeItemsUntilPredicate { it.selectedEventIds.isEmpty() }.last()
+
+            assertThat(cleared.selectedEventIds).isEmpty()
+            assertThat(cleared.isSelectionMode).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

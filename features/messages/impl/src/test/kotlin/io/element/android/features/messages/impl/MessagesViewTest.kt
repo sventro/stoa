@@ -11,11 +11,13 @@
 package io.element.android.features.messages.impl
 
 import com.google.common.truth.Truth.assertThat
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -68,6 +70,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.getAvatarUrl
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayName
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
+import io.element.android.libraries.matrix.test.AN_EVENT_ID_2
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.EnsureCalledOnceWithTwoParamsAndResult
@@ -87,7 +90,9 @@ import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.setSafeContent
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -221,6 +226,86 @@ class MessagesViewTest : RobolectricTest() {
         // Cannot perform click on "Text", it's not detected. Use tag instead
         onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performTouchInput { longClick() }
         assertThat(events).contains(TimelineEvent.ToggleSelection(timelineItem.eventId!!))
+    }
+
+    @Test
+    fun `copying two selected messages writes them oldest first`() = runAndroidComposeUiTest {
+        // timelineItems is newest-first, the order the timeline draws in. A copy that joined it
+        // as-is would paste a conversation backwards, so this pins the reversal rather than the join.
+        val older = aTimelineItemEvent(
+            eventId = AN_EVENT_ID,
+            content = aTimelineItemTextContent(body = "older message"),
+        )
+        val newer = aTimelineItemEvent(
+            eventId = AN_EVENT_ID_2,
+            content = aTimelineItemTextContent(body = "newer message"),
+        )
+        val state = aMessagesState(
+            timelineState = aTimelineState(
+                timelineItems = persistentListOf(newer, older),
+            ).copy(selectedEventIds = persistentSetOf(older.eventId!!, newer.eventId!!)),
+        )
+        setMessagesView(state = state)
+
+        onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(CommonStrings.action_copy)).performClick()
+        // The copy runs in a coroutine on the composition's scope; let it land before reading.
+        mainClock.advanceTimeBy(milliseconds = 100)
+        waitForIdle()
+
+        val copied = RuntimeEnvironment.getApplication()
+            .getSystemService(ClipboardManager::class.java)
+            .primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.text
+            ?.toString()
+
+        assertThat(copied).isEqualTo("older message\n\nnewer message")
+    }
+
+    @Test
+    fun `copying a single selected message copies just that body`() = runAndroidComposeUiTest {
+        val event = aTimelineItemEvent(
+            eventId = AN_EVENT_ID,
+            content = aTimelineItemTextContent(body = "only message"),
+        )
+        val state = aMessagesState(
+            timelineState = aTimelineState(
+                timelineItems = persistentListOf(event),
+            ).copy(selectedEventIds = persistentSetOf(event.eventId!!)),
+        )
+        setMessagesView(state = state)
+
+        onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(CommonStrings.action_copy)).performClick()
+        mainClock.advanceTimeBy(milliseconds = 100)
+        waitForIdle()
+
+        val copied = RuntimeEnvironment.getApplication()
+            .getSystemService(ClipboardManager::class.java)
+            .primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.text
+            ?.toString()
+
+        assertThat(copied).isEqualTo("only message")
+    }
+
+    @Test
+    fun `the selection bar counts the selected messages and offers the batch actions`() = runAndroidComposeUiTest {
+        val older = aTimelineItemEvent(eventId = AN_EVENT_ID)
+        val newer = aTimelineItemEvent(eventId = AN_EVENT_ID_2)
+        val state = aMessagesState(
+            timelineState = aTimelineState(
+                timelineItems = persistentListOf(newer, older),
+            ).copy(selectedEventIds = persistentSetOf(older.eventId!!, newer.eventId!!)),
+        )
+        setMessagesView(state = state)
+
+        onNodeWithText("2 selected").assertExists()
+        onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(CommonStrings.action_copy)).assertExists()
+        // Forward and delete act on one event only, so they are disabled while two are selected.
+        onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(CommonStrings.action_forward)).assertIsNotEnabled()
     }
 
     @Test

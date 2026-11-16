@@ -69,6 +69,8 @@ class RoomSearchPresenter(
     private val resolveDisplayName: suspend (UserId) -> String?,
     /** Resolves a room id to its display name, for labelling results from other rooms. */
     private val resolveRoomName: suspend (RoomId) -> String?,
+    /** Quiet period before a keystroke becomes a request; zero in tests so virtual time is enough. */
+    private val debounceMillis: Long = 250L,
 ) {
     @Composable
     fun present(): RoomSearchState {
@@ -136,7 +138,7 @@ class RoomSearchPresenter(
                 nextBatch = null
                 return@LaunchedEffect
             }
-            delay(250)
+            delay(debounceMillis)
             generation += 1
             runSearch(query, from = null)
         }
