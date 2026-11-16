@@ -76,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
@@ -294,6 +295,11 @@ private fun TextBlock(
     val styledText = remember(text, linkColor) {
         text.linkify(SpanStyle(color = linkColor))
             .applyLinkStyles(linkColor = linkColor)
+            // Authored `<a href>` arrives as a Compose LinkAnnotation.Url, and Text opens those
+            // itself before any tap handler we attach can see them. Rewriting them into the same
+            // string annotation the detected values use puts every link on one code path, which is
+            // what makes tap-to-copy apply to both.
+            .asCopyableLinks()
     }
     val formulaContent = rememberFormulaContent(styledText, textStyle)
     val resolvedInlineContent = rememberMentionInlineContent(inlineContent, context)
@@ -831,13 +837,12 @@ private fun Modifier.linkTapHandler(
 
         if (isLongPress) {
             context.onLinkLongClick(hit.url, hit.text)
-        } else if (hit.isAutoDetected) {
-            // Values the renderer found in plain text (phone, email, bare URL) are things the reader
-            // usually wants to paste elsewhere, so a short tap copies instead of opening a dialer or
-            // browser. Authored `<a href>` links keep their open-on-tap behaviour.
-            onCopy(hit.text)
         } else {
-            context.onLinkClick(hit.url, hit.text)
+            // Every link copies on tap, whether it was authored as <a href> or detected in plain
+            // text. A tap in the timeline now opens the message menu, so opening a browser from a
+            // stray tap is the wrong outcome; the URL still reaches the clipboard, and a long press
+            // copies the raw URL.
+            onCopy(hit.text)
         }
     }
 }
@@ -891,3 +896,27 @@ private fun String.soloFormulaLatex(): String? {
 }
 
 private val FORMULA_FALLBACK_TEXT_SIZE = 16.sp
+
+/**
+ * Rebuilds the string with Compose link annotations converted into [LINK_ANNOTATION_TAG] ranges.
+ *
+ * The rebuild is deliberate rather than an in-place edit: annotations cannot be removed from an
+ * [AnnotatedString], and a builder cannot copy an existing one without carrying the link
+ * annotations across. Starting from the raw text and re-adding only the styles and string
+ * annotations leaves no LinkAnnotation for `Text` to act on.
+ */
+private fun AnnotatedString.asCopyableLinks(): AnnotatedString {
+    val links = getLinkAnnotations(0, length)
+    if (links.isEmpty()) return this
+    val builder = AnnotatedString.Builder(text)
+    spanStyles.forEach { builder.addStyle(it.item, it.start, it.end) }
+    paragraphStyles.forEach { builder.addStyle(it.item, it.start, it.end) }
+    getStringAnnotations(0, length).forEach { builder.addStringAnnotation(it.tag, it.item, it.start, it.end) }
+    links.forEach { range ->
+        val item = range.item
+        if (item is LinkAnnotation.Url) {
+            builder.addStringAnnotation(LINK_ANNOTATION_TAG, item.url, range.start, range.end)
+        }
+    }
+    return builder.toAnnotatedString()
+}
