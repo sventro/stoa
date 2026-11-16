@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.impl
 
+import okhttp3.OkHttpClient
 import dev.zacsweers.metro.Inject
 import io.element.android.features.enterprise.api.ClientBuilderEnterpriseHook
 import io.element.android.libraries.androidutils.crypto.ClientSecret
@@ -61,6 +62,8 @@ class RustMatrixClientFactory(
     private val sessionStore: SessionStore,
     private val userAgentProvider: UserAgentProvider,
     private val proxyProvider: ProxyProvider,
+    /** The app's shared client, handed to the search client so proxy/UA/pool apply there too. */
+    private val okHttpClient: OkHttpClient,
     private val clock: SystemClock,
     private val analyticsService: AnalyticsService,
     private val featureFlagService: FeatureFlagService,
@@ -122,9 +125,11 @@ class RustMatrixClientFactory(
 
         client.restoreSession(sessionData.toSession())
 
-        // Search is served by the homeserver (ServerMessageSearch), so the SDK's local index
-        // and its backfill are not used: the backfill only re-indexes events already stored
-        // locally and returns finished immediately on a device that never indexed anything.
+        // ROOM search is served by the homeserver (ServerMessageSearch), so the SDK's backfill is
+        // not used: it only re-indexes events already stored locally and returns finished
+        // immediately on a device that never indexed anything. The local index itself is still
+        // needed — withSearchIndexStore below feeds HOME search through MessageSearchService.
+        // Do not delete it on the strength of this comment.
 
         val (anonymizedAccessToken, anonymizedRefreshToken) = client.session().anonymizedTokens()
 
@@ -149,6 +154,7 @@ class RustMatrixClientFactory(
             featureFlagService = featureFlagService,
             analyticsService = analyticsService,
             workManagerScheduler = workManagerScheduler,
+            okHttpClient = okHttpClient,
             contentScanner = client.contentScanner()?.let { RustContentScanner(client, it) },
             isMessageSearchAvailable = isMessageSearchAvailable,
         ).also {

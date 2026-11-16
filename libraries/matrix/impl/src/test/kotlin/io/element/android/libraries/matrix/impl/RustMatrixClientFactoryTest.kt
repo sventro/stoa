@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.enterprise.test.FakeClientBuilderEnterpriseHook
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.matrix.api.core.SessionId
+import okhttp3.OkHttpClient
 import io.element.android.libraries.matrix.impl.auth.FakeProxyProvider
 import io.element.android.libraries.matrix.impl.room.FakeTimelineEventFilterFactory
 import io.element.android.libraries.matrix.impl.storage.FakeSqliteStoreBuilderProvider
@@ -61,6 +62,7 @@ fun TestScope.createRustMatrixClientFactory(
     sessionStore = sessionStore,
     userAgentProvider = SimpleUserAgentProvider(),
     proxyProvider = FakeProxyProvider(),
+    okHttpClient = OkHttpClient(),
     clock = FakeSystemClock(),
     analyticsService = FakeAnalyticsService(),
     featureFlagService = FakeFeatureFlagService(),

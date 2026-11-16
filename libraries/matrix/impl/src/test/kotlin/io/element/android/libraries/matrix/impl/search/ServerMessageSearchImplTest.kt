@@ -46,9 +46,12 @@ import org.junit.Test
 class ServerMessageSearchImplTest : RobolectricTest() {
     private val captured = mutableListOf<CapturedRequest>()
 
-    private fun search(client: OkHttpClient = capturingClient(captured)) = ServerMessageSearchImpl(
+    private fun search(
+        client: OkHttpClient = capturingClient(captured),
+        token: () -> String = { ACCESS_TOKEN },
+    ) = ServerMessageSearchImpl(
         homeserverUrl = HOMESERVER,
-        accessToken = ACCESS_TOKEN,
+        accessTokenProvider = token,
         dispatcher = UnconfinedTestDispatcher(),
         httpClient = client,
     )
@@ -128,6 +131,78 @@ class ServerMessageSearchImplTest : RobolectricTest() {
 
         assertThat(failure).isInstanceOf(AssertionError::class.java)
     }
+    @Test
+    fun `the token is read per request, so a refreshed session is picked up`() = runTest {
+        // A token captured at construction would keep sending the old bearer after a refresh and
+        // 401 every search until the client was rebuilt.
+        var token = "old-token"
+        val search = search(token = { token })
+
+        search.search(term = "latex", roomId = null, nextBatch = null, limit = 30)
+        token = "new-token"
+        search.search(term = "latex", roomId = null, nextBatch = null, limit = 30)
+
+        assertThat(captured.map { it.authorization }).isEqualTo(listOf("Bearer old-token", "Bearer new-token"))
+    }
+
+    @Test
+    fun `the requested limit is sent, and paging passes the batch token`() = runTest {
+        val search = search()
+
+        search.search(term = "latex", roomId = null, nextBatch = "page-2", limit = 7)
+
+        val body = org.json.JSONObject(captured.single().body)
+        val roomEvents = body.getJSONObject("search_categories").getJSONObject("room_events")
+        assertThat(roomEvents.optInt("limit")).isEqualTo(7)
+        assertThat(body.optString("next_batch")).isEqualTo("page-2")
+    }
+
+private fun capturingClient(
+    captured: MutableList<CapturedRequest>,
+    responseJson: String = EMPTY_RESULTS,
+) = OkHttpClient.Builder().addInterceptor { chain ->
+    captured += chain.request().capture()
+    Response.Builder()
+        .request(chain.request())
+        .protocol(Protocol.HTTP_1_1)
+        .code(200)
+        .message("OK")
+        .body(responseJson.toResponseBody("application/json".toMediaType()))
+        .build()
+}.build()
+
+private fun errorClient(
+    captured: MutableList<CapturedRequest>,
+    code: Int,
+    body: String,
+) = OkHttpClient.Builder().addInterceptor { chain ->
+    captured += chain.request().capture()
+    Response.Builder()
+        .request(chain.request())
+        .protocol(Protocol.HTTP_1_1)
+        .code(code)
+        .message("Bad Request")
+        .body(body.toResponseBody("application/json".toMediaType()))
+        .build()
+}.build()
+
+private fun okhttp3.Request.capture(): CapturedRequest {
+    val requestBody = body
+    val text = if (requestBody == null) {
+        ""
+    } else {
+        val buffer = Buffer()
+        requestBody.writeTo(buffer)
+        buffer.readUtf8()
+    }
+    return CapturedRequest(
+        url = url.toString(),
+        method = method,
+        authorization = header("Authorization"),
+        body = text,
+    )
+}
+
 }
 
 private const val HOMESERVER = "https://matrix.example.org"
@@ -184,50 +259,4 @@ private fun JsonObject.roomsFilter(): JsonArray {
     assertThat(rooms).isNotNull()
     assertThat(rooms).isInstanceOf(JsonArray::class.java)
     return rooms as JsonArray
-}
-
-private fun capturingClient(
-    captured: MutableList<CapturedRequest>,
-    responseJson: String = EMPTY_RESULTS,
-) = OkHttpClient.Builder().addInterceptor { chain ->
-    captured += chain.request().capture()
-    Response.Builder()
-        .request(chain.request())
-        .protocol(Protocol.HTTP_1_1)
-        .code(200)
-        .message("OK")
-        .body(responseJson.toResponseBody("application/json".toMediaType()))
-        .build()
-}.build()
-
-private fun errorClient(
-    captured: MutableList<CapturedRequest>,
-    code: Int,
-    body: String,
-) = OkHttpClient.Builder().addInterceptor { chain ->
-    captured += chain.request().capture()
-    Response.Builder()
-        .request(chain.request())
-        .protocol(Protocol.HTTP_1_1)
-        .code(code)
-        .message("Bad Request")
-        .body(body.toResponseBody("application/json".toMediaType()))
-        .build()
-}.build()
-
-private fun okhttp3.Request.capture(): CapturedRequest {
-    val requestBody = body
-    val text = if (requestBody == null) {
-        ""
-    } else {
-        val buffer = Buffer()
-        requestBody.writeTo(buffer)
-        buffer.readUtf8()
-    }
-    return CapturedRequest(
-        url = url.toString(),
-        method = method,
-        authorization = header("Authorization"),
-        body = text,
-    )
 }

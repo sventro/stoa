@@ -123,6 +123,7 @@ import org.matrix.rustcomponents.sdk.AuthData
 import org.matrix.rustcomponents.sdk.AuthDataPasswordDetails
 import org.matrix.rustcomponents.sdk.BeaconInfoListener
 import org.matrix.rustcomponents.sdk.BeaconInfoUpdate
+import okhttp3.OkHttpClient
 import org.matrix.rustcomponents.sdk.Client
 import org.matrix.rustcomponents.sdk.ClientException
 import org.matrix.rustcomponents.sdk.IgnoredUsersListener
@@ -165,6 +166,8 @@ class RustMatrixClient(
     private val featureFlagService: FeatureFlagService,
     private val analyticsService: AnalyticsService,
     private val workManagerScheduler: WorkManagerScheduler,
+    /** Shared client, so search inherits the app's proxy, user agent and connection pool. */
+    private val okHttpClient: OkHttpClient,
     override val contentScanner: ContentScanner?,
     override val isMessageSearchAvailable: Boolean,
 ) : MatrixClient {
@@ -209,8 +212,10 @@ class RustMatrixClient(
 
     override val serverMessageSearch: ServerMessageSearch = ServerMessageSearchImpl(
         homeserverUrl = homeserverUrl,
-        accessToken = innerClient.session().accessToken,
+        // A lambda, not a value: the token is read at request time so a refresh is picked up.
+        accessTokenProvider = { innerClient.session().accessToken },
         dispatcher = sessionDispatcher,
+        httpClient = okHttpClient,
     )
 
     override val messageSearchService = RustMessageSearchService(

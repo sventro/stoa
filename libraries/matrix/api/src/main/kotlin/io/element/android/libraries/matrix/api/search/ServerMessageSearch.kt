@@ -24,6 +24,9 @@ interface ServerMessageSearch {
      * @param roomId when non-null, restrict results to that room; the filter is applied by the
      * homeserver rather than by trimming a session-wide result set.
      * @param nextBatch the token from a previous page, to continue from where that page ended.
+     * @param limit the requested page size. It is sent to the homeserver, which is free to
+     * ignore it: Tuwunel (this household's server) does, answering with its own page size and a
+     * `next_batch`. Treat the returned page, not this value, as the truth about paging.
      */
     suspend fun search(
         term: String,

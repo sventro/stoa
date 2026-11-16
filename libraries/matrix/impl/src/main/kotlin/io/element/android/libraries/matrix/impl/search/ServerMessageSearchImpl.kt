@@ -32,9 +32,14 @@ import timber.log.Timber
  */
 class ServerMessageSearchImpl(
     private val homeserverUrl: String,
-    private val accessToken: String,
+    /**
+     * Read per request, not captured once: a session that refreshes its token would otherwise leave
+     * this instance holding a stale bearer that 401s every search until the client is rebuilt.
+     */
+    private val accessTokenProvider: () -> String,
     private val dispatcher: CoroutineDispatcher,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    /** The app's client, so proxy, user agent and the shared pool apply here too. */
+    private val httpClient: OkHttpClient,
 ) : ServerMessageSearch {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -48,6 +53,9 @@ class ServerMessageSearchImpl(
             val roomEvents = JSONObject().apply {
                 put("search_term", term)
                 put("order_by", "recent")
+                // Honoured by the homeserver where it supports paging; previously declared on the
+                // interface and never sent, so page size was whatever the server felt like.
+                put("limit", limit)
                 if (roomId != null) {
                     // Must be a JSONArray: passing a Kotlin/Java list here serialises as its
                     // toString() (i.e. the string "[!room:server]"), which the homeserver rejects
@@ -68,7 +76,7 @@ class ServerMessageSearchImpl(
 
             val request = Request.Builder()
                 .url("${homeserverUrl.trimEnd('/')}/_matrix/client/v3/search")
-                .header("Authorization", "Bearer $accessToken")
+                .header("Authorization", "Bearer ${accessTokenProvider()}")
                 .post(payload.toString().toRequestBody(jsonMediaType))
                 .build()
 
