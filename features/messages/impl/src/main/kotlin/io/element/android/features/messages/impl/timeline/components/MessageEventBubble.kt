@@ -218,7 +218,9 @@ object MessageEventBubbleDefaults {
  * open the menu; once a message is selected, a hold-and-drag inside it selects text (the text
  * container is only installed while a selection is active, so from idle a drag does nothing).
  */
-private fun Modifier.longPressOnRelease(onLongPress: () -> Unit): Modifier = pointerInput(onLongPress) {
+// internal, not private: this arbitration decides menu-versus-scrollversus-text-selection and
+// is the one piece of gesture logic here that deserves its own tests (issue #28).
+internal fun Modifier.longPressOnRelease(onLongPress: () -> Unit): Modifier = pointerInput(onLongPress) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val timeout = viewConfiguration.longPressTimeoutMillis
