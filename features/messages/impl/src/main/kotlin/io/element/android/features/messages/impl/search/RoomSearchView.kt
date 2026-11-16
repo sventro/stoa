@@ -7,6 +7,13 @@
 
 package io.element.android.features.messages.impl.search
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -143,6 +150,9 @@ fun RoomSearchView(
                             SearchResultRow(
                                 result = result,
                                 senderName = state.senderNames[result.senderId],
+                                secondaryLabel = result.senderId.value,
+                                roomLabel = if (state.onlyThisRoom) null else state.roomNames[result.roomId],
+                                term = state.query,
                                 onClick = { onResultClick(result.eventId) },
                             )
                         }
@@ -178,15 +188,63 @@ private fun EmptySearchMessage(text: String) {
     )
 }
 
+/**
+ * Cuts a window of text around the first occurrence of [term] so the row shows the match in
+ * context rather than the opening of a long message, which may not mention the term at all.
+ */
+private fun snippetAround(body: String, term: String, before: Int = 28, after: Int = 80): String {
+    if (term.isBlank()) return body.take(before + after)
+    val index = body.indexOf(term, ignoreCase = true)
+    if (index < 0) return body.take(before + after)
+    val start = (index - before).coerceAtLeast(0)
+    val end = (index + term.length + after).coerceAtMost(body.length)
+    return buildString {
+        if (start > 0) append("…")
+        append(body.substring(start, end).trim())
+        if (end < body.length) append("…")
+    }
+}
+
+/** Marks every occurrence of [term] inside [text], case-insensitively. */
+private fun highlightTerm(text: String, term: String, color: Color): AnnotatedString = buildAnnotatedString {
+    if (term.isBlank()) {
+        append(text)
+        return@buildAnnotatedString
+    }
+    var cursor = 0
+    while (true) {
+        val index = text.indexOf(term, startIndex = cursor, ignoreCase = true)
+        if (index < 0) {
+            append(text.substring(cursor))
+            break
+        }
+        if (index > cursor) append(text.substring(cursor, index))
+        withStyle(SpanStyle(color = color, fontWeight = FontWeight.Medium)) {
+            append(text.substring(index, index + term.length))
+        }
+        cursor = index + term.length
+    }
+}
+
 @Composable
 private fun SearchResultRow(
     result: ServerSearchResult,
     senderName: String?,
+    secondaryLabel: String,
+    roomLabel: String?,
+    term: String,
     onClick: () -> Unit,
 ) {
     val body = result.body.ifBlank { "(not a text message)" }
-    // Fall back to the id until the profile lookup lands.
-    val sender = senderName ?: result.senderId.value
+    val snippet = remember(body, term) { snippetAround(body, term) }
+    // Read the colour in composition; ElementTheme.colors is @Composable and cannot be touched
+    // from inside remember.
+    val highlightColor = ElementTheme.colors.textActionPrimary
+    val highlighted = remember(snippet, term, highlightColor) {
+        highlightTerm(snippet, term, highlightColor)
+    }
+    // Shown beside the display name: the room when searching across rooms, otherwise the alias.
+    val secondary = secondaryLabel
     val time = remember(result.timestamp) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(result.timestamp))
     }
@@ -197,12 +255,30 @@ private fun SearchResultRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                modifier = Modifier.weight(1f),
-                text = sender,
-                style = ElementTheme.typography.fontBodyMdMedium,
-                color = ElementTheme.colors.textPrimary,
-            )
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (senderName != null) {
+                    Text(
+                        text = senderName,
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                        color = ElementTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(
+                    modifier = Modifier.weight(1f, fill = false),
+                    text = secondary,
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (roomLabel != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    RoomPill(roomLabel)
+                }
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = time,
@@ -212,14 +288,36 @@ private fun SearchResultRow(
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = body,
+            text = highlighted,
             style = ElementTheme.typography.fontBodyMdRegular,
             color = ElementTheme.colors.textSecondary,
             maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
+
+/**
+ * Room a result came from, shown only when searching across rooms. Accent-tinted so it reads as
+ * provenance rather than as part of the message.
+ */
+@Composable
+private fun RoomPill(roomName: String) {
+    Text(
+        modifier = Modifier
+            .background(
+                color = ElementTheme.colors.bgAccentSubtle,
+                shape = RoundedCornerShape(percent = 50),
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        text = "Room: $roomName",
+        style = ElementTheme.typography.fontBodyXsMedium,
+        color = ElementTheme.colors.textActionPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
 
 /** One option of the scope switch: filled when active, quiet when not. */
 @Composable

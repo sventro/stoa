@@ -7,6 +7,8 @@
 
 package io.element.android.features.messages.impl.search
 
+import android.util.Log
+
 import timber.log.Timber
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -36,6 +38,8 @@ data class RoomSearchState(
     val results: ImmutableList<ServerSearchResult> = persistentListOf(),
     /** Display names resolved lazily for the senders in [results]; absent means "not resolved yet". */
     val senderNames: Map<UserId, String> = emptyMap(),
+    /** Room display names, used to label each result when searching every room. */
+    val roomNames: Map<RoomId, String> = emptyMap(),
     val isLoading: Boolean = false,
     val endReached: Boolean = false,
     val eventSink: (RoomSearchEvent) -> Unit = {},
@@ -63,6 +67,8 @@ class RoomSearchPresenter(
     private val serverMessageSearch: ServerMessageSearch,
     /** Resolves a user id to a display name; the server does not return profiles with results. */
     private val resolveDisplayName: suspend (UserId) -> String?,
+    /** Resolves a room id to its display name, for labelling results from other rooms. */
+    private val resolveRoomName: suspend (RoomId) -> String?,
 ) {
     @Composable
     fun present(): RoomSearchState {
@@ -72,19 +78,29 @@ class RoomSearchPresenter(
         var results by remember { mutableStateOf<ImmutableList<ServerSearchResult>>(persistentListOf()) }
         var isLoading by remember { mutableStateOf(false) }
         var nextBatch by remember { mutableStateOf<String?>(null) }
+        // Every new search bumps the generation. A response that belongs to an older generation is
+        // discarded, which is what stops a slow session-wide search from landing after the scope has
+        // been narrowed and overwriting the room-scoped results with its own.
+        var generation by remember { mutableStateOf(0) }
         val senderNames = remember { mutableStateMapOf<UserId, String>() }
+        val roomNames = remember { mutableStateMapOf<RoomId, String>() }
         val scope = rememberCoroutineScope()
 
         fun runSearch(term: String, from: String?) {
+            val requestGeneration = generation
+            val scopedRoom = roomId.takeIf { onlyThisRoom }
+
             scope.launch {
                 isLoading = true
                 serverMessageSearch.search(
                     term = term,
-                    roomId = roomId.takeIf { onlyThisRoom },
+                    roomId = scopedRoom,
                     nextBatch = from,
                 )
                     .onSuccess { page ->
+                        if (requestGeneration != generation) return@launch
                         results = (if (from == null) page.results else results + page.results).toImmutableList()
+
                         nextBatch = page.nextBatch
                         // Names arrive one profile at a time and are cached for the session, so a
                         // repeated sender costs nothing after the first lookup.
@@ -95,10 +111,20 @@ class RoomSearchPresenter(
                                 }
                             }
                         }
-                        Timber.tag("StoaSearch").i("server search '$term' -> ${page.results.size} more=${page.nextBatch != null}")
+                        // Resolve the room each result came from, so all-rooms results can be labelled.
+                        page.results.map { it.roomId }.distinct().forEach { resultRoomId ->
+                            if (roomNames[resultRoomId] == null) {
+                                launch { resolveRoomName(resultRoomId)?.let { roomNames[resultRoomId] = it } }
+                            }
+                        }
+
                     }
-                    .onFailure { Timber.tag("StoaSearch").e(it, "server search failed") }
-                isLoading = false
+                    .onFailure {
+                        // The only thing this feature logs: a scope that fails on the wire is
+                        // indistinguishable from "no matches" in the UI.
+                        Log.e(LOG_TAG, "search failed scope=${if (scopedRoom != null) "room:$scopedRoom" else "all"}", it)
+                    }
+                if (requestGeneration == generation) isLoading = false
             }
         }
 
@@ -111,6 +137,7 @@ class RoomSearchPresenter(
                 return@LaunchedEffect
             }
             delay(250)
+            generation += 1
             runSearch(query, from = null)
         }
 
@@ -130,6 +157,10 @@ class RoomSearchPresenter(
                 }
                 RoomSearchEvent.ToggleScope -> {
                     onlyThisRoom = !onlyThisRoom
+                    // Drop the current page immediately: the list should never show results that
+                    // belong to the scope you just left while the new search is in flight.
+                    results = persistentListOf()
+                    nextBatch = null
                 }
                 RoomSearchEvent.LoadMore -> {
                     val term = query
@@ -147,9 +178,12 @@ class RoomSearchPresenter(
             onlyThisRoom = onlyThisRoom,
             results = results,
             senderNames = senderNames.toMap(),
+            roomNames = roomNames.toMap(),
             isLoading = isLoading,
             endReached = nextBatch == null,
             eventSink = ::handleEvent,
         )
     }
 }
+
+private const val LOG_TAG = "StoaSearch"

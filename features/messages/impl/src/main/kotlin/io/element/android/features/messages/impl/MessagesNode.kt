@@ -118,7 +118,8 @@ class MessagesNode(
     private val roomSearchPresenter = RoomSearchPresenter(
         roomId = room.roomId,
         serverMessageSearch = matrixClient.serverMessageSearch,
-        resolveDisplayName = { userId -> matrixClient.getProfile(userId).getOrNull()?.displayName },
+        resolveDisplayName = { userId -> matrixClient.getProfile(userId).getOrNull()?.displayName },
+        resolveRoomName = { roomId -> matrixClient.getRoomInfo(roomId).getOrNull()?.name },
     )
     private val callback: Callback = callback()
 

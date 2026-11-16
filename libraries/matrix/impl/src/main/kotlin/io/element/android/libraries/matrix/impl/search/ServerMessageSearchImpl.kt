@@ -19,6 +19,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 
@@ -48,7 +49,10 @@ class ServerMessageSearchImpl(
                 put("search_term", term)
                 put("order_by", "recent")
                 if (roomId != null) {
-                    put("filter", JSONObject().put("rooms", listOf(roomId.value)))
+                    // Must be a JSONArray: passing a Kotlin/Java list here serialises as its
+                    // toString() (i.e. the string "[!room:server]"), which the homeserver rejects
+                    // with M_BAD_JSON "expected a sequence".
+                    put("filter", JSONObject().put("rooms", JSONArray().put(roomId.value)))
                 }
                 put("event_context", JSONObject().apply {
                     put("before_limit", 0)
