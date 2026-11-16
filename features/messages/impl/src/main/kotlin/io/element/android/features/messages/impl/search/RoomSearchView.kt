@@ -134,11 +134,20 @@ fun RoomSearchView(
                 )
             }
 
+            // A failure is its own state, not an empty list: the two used to look identical, which
+            // sent three rounds of debugging after the wrong cause.
+            val status = state.status
             when {
+                status is RoomSearchStatus.Error -> {
+                    SearchErrorRow(
+                        message = status.message,
+                        onRetry = { state.eventSink(RoomSearchEvent.Retry) },
+                    )
+                }
                 state.query.length < 2 -> {
                     EmptySearchMessage("Type at least two characters")
                 }
-                state.results.isEmpty() && state.isLoading -> {
+                state.results.isEmpty() && status is RoomSearchStatus.Loading -> {
                     EmptySearchMessage("Searching…")
                 }
                 state.results.isEmpty() -> {
@@ -173,6 +182,43 @@ fun RoomSearchView(
                 }
             }
         }
+    }
+}
+
+/** Failure, with the only affordance that helps: try again. */
+@Composable
+private fun SearchErrorRow(message: String?, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+    ) {
+        Text(
+            text = "Search failed",
+            style = ElementTheme.typography.fontBodyMdMedium,
+            color = ElementTheme.colors.textPrimary,
+        )
+        if (!message.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = message,
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(ElementTheme.colors.bgAccentSubtle)
+                .clickable(onClick = onRetry)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            text = "Try again",
+            style = ElementTheme.typography.fontBodyMdMedium,
+            color = ElementTheme.colors.textActionPrimary,
+        )
     }
 }
 

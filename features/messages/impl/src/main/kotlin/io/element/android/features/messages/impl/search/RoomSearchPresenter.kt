@@ -29,6 +29,20 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * What the result area is showing. Deliberately not a pair of booleans: a failed request used to
+ * leave an empty list with `isLoading` false, which the view rendered as "No matches" — the reason
+ * a wrong wire format looked like a search that simply found nothing.
+ */
+sealed interface RoomSearchStatus {
+    /** Nothing searched yet: no query, or the query is too short. */
+    data object Idle : RoomSearchStatus
+    data object Loading : RoomSearchStatus
+    data object Results : RoomSearchStatus
+    data object Empty : RoomSearchStatus
+    data class Error(val message: String?) : RoomSearchStatus
+}
+
 @Immutable
 data class RoomSearchState(
     val isVisible: Boolean = false,
@@ -40,10 +54,13 @@ data class RoomSearchState(
     val senderNames: Map<UserId, String> = emptyMap(),
     /** Room display names, used to label each result when searching every room. */
     val roomNames: Map<RoomId, String> = emptyMap(),
-    val isLoading: Boolean = false,
+    val status: RoomSearchStatus = RoomSearchStatus.Idle,
     val endReached: Boolean = false,
     val eventSink: (RoomSearchEvent) -> Unit = {},
-)
+) {
+    /** Convenience for the paging affordances, which only care whether a request is in flight. */
+    val isLoading: Boolean get() = status is RoomSearchStatus.Loading
+}
 
 sealed interface RoomSearchEvent {
     data object Show : RoomSearchEvent
@@ -51,6 +68,8 @@ sealed interface RoomSearchEvent {
     data class SetQuery(val query: String) : RoomSearchEvent
     data object ToggleScope : RoomSearchEvent
     data object LoadMore : RoomSearchEvent
+    /** Re-runs the current query after a failure. */
+    data object Retry : RoomSearchEvent
 }
 
 /**
@@ -78,7 +97,7 @@ class RoomSearchPresenter(
         var query by remember { mutableStateOf("") }
         var onlyThisRoom by remember { mutableStateOf(true) }
         var results by remember { mutableStateOf<ImmutableList<ServerSearchResult>>(persistentListOf()) }
-        var isLoading by remember { mutableStateOf(false) }
+        var status by remember { mutableStateOf<RoomSearchStatus>(RoomSearchStatus.Idle) }
         var nextBatch by remember { mutableStateOf<String?>(null) }
         // Every new search bumps the generation. A response that belongs to an older generation is
         // discarded, which is what stops a slow session-wide search from landing after the scope has
@@ -92,8 +111,8 @@ class RoomSearchPresenter(
             val requestGeneration = generation
             val scopedRoom = roomId.takeIf { onlyThisRoom }
 
+            status = RoomSearchStatus.Loading
             scope.launch {
-                isLoading = true
                 serverMessageSearch.search(
                     term = term,
                     roomId = scopedRoom,
@@ -104,6 +123,7 @@ class RoomSearchPresenter(
                         results = (if (from == null) page.results else results + page.results).toImmutableList()
 
                         nextBatch = page.nextBatch
+                        status = if (results.isEmpty()) RoomSearchStatus.Empty else RoomSearchStatus.Results
                         // Names arrive one profile at a time and are cached for the session, so a
                         // repeated sender costs nothing after the first lookup.
                         page.results.map { it.senderId }.distinct().forEach { userId ->
@@ -122,24 +142,32 @@ class RoomSearchPresenter(
 
                     }
                     .onFailure {
-                        // The only thing this feature logs: a scope that fails on the wire is
-                        // indistinguishable from "no matches" in the UI.
+                        if (requestGeneration != generation) return@launch
+                        // Surfaced, not just logged: a failure used to render as "No matches",
+                        // and release builds write no logcat, so nobody could tell them apart.
                         Log.e(LOG_TAG, "search failed scope=${if (scopedRoom != null) "room:$scopedRoom" else "all"}", it)
+                        // Keep whatever page is already on screen; the error row sits above it.
+                        status = RoomSearchStatus.Error(it.message)
                     }
-                if (requestGeneration == generation) isLoading = false
             }
         }
 
         // One query per pause rather than one per keystroke.
         LaunchedEffect(query, onlyThisRoom, isVisible) {
             if (!isVisible) return@LaunchedEffect
+            // Bumped at the moment of intent, before the debounce: otherwise a response that
+            // belongs to the scope or query you just left stays valid for the length of the
+            // quiet period and can repopulate the list with it.
+            generation += 1
             if (query.length < 2) {
                 results = persistentListOf()
                 nextBatch = null
+                status = RoomSearchStatus.Idle
                 return@LaunchedEffect
             }
+            // Empty must not double as loading: this is what the screen shows while it waits.
+            status = RoomSearchStatus.Loading
             delay(debounceMillis)
-            generation += 1
             runSearch(query, from = null)
         }
 
@@ -148,26 +176,37 @@ class RoomSearchPresenter(
                 RoomSearchEvent.Show -> {
                     isVisible = true
                 }
+                RoomSearchEvent.Retry -> {
+                    val term = query
+                    if (term.length >= 2) {
+                        generation += 1
+                        runSearch(term, from = null)
+                    }
+                }
                 RoomSearchEvent.Hide -> {
+                    generation += 1
                     isVisible = false
                     query = ""
                     results = persistentListOf()
                     nextBatch = null
+                    status = RoomSearchStatus.Idle
                 }
                 is RoomSearchEvent.SetQuery -> {
                     query = event.query
                 }
                 RoomSearchEvent.ToggleScope -> {
+                    // Invalidate first, then clear: the bump is what actually stops the old scope's
+                    // page from landing during the debounce, and it must happen synchronously here.
+                    generation += 1
                     onlyThisRoom = !onlyThisRoom
-                    // Drop the current page immediately: the list should never show results that
-                    // belong to the scope you just left while the new search is in flight.
                     results = persistentListOf()
                     nextBatch = null
+                    status = RoomSearchStatus.Loading
                 }
                 RoomSearchEvent.LoadMore -> {
                     val term = query
                     val from = nextBatch
-                    if (term.length >= 2 && from != null && !isLoading) {
+                    if (term.length >= 2 && from != null && status !is RoomSearchStatus.Loading) {
                         runSearch(term, from)
                     }
                 }
@@ -181,7 +220,7 @@ class RoomSearchPresenter(
             results = results,
             senderNames = senderNames.toMap(),
             roomNames = roomNames.toMap(),
-            isLoading = isLoading,
+            status = status,
             endReached = nextBatch == null,
             eventSink = ::handleEvent,
         )

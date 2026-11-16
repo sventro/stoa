@@ -158,6 +158,42 @@ class RoomSearchPresenterTest {
         assertThat(driver.state.results).isEmpty()
     }
 
+    @Test
+    fun `a failed search surfaces an error instead of an empty list`() = runTest {
+        val search = FakeServerMessageSearch(shouldFail = true)
+        val driver = start(search)
+
+        driver.dispatch(RoomSearchEvent.Show)
+        driver.dispatch(RoomSearchEvent.SetQuery("latex"))
+
+        // The regression this pins: a failure used to leave results empty with isLoading false,
+        // which the view rendered exactly like "No matches".
+        assertThat(driver.state.status).isInstanceOf(RoomSearchStatus.Error::class.java)
+        assertThat(driver.state.isLoading).isFalse()
+    }
+
+    @Test
+    fun `a response from the previous scope is discarded before the new search starts`() = runTest {
+        // The debounce window is the hole: if the generation were only bumped after the quiet
+        // period, the old scope's page would still be valid while the new search has not begun.
+        val search = FakeServerMessageSearch(
+            resultsPerCall = listOf(listOf(roomScopedHit), listOf(sessionHit)),
+            gated = true,
+        )
+        val driver = start(search)
+
+        driver.dispatch(RoomSearchEvent.Show)
+        driver.dispatch(RoomSearchEvent.SetQuery("latex"))
+        assertThat(search.callCount).isEqualTo(1)
+
+        // Toggle and release the old response without letting virtual time reach the new search.
+        driver.dispatchWithoutAdvancing(RoomSearchEvent.ToggleScope)
+        search.gates[0].complete(Unit)
+        driver.advance()
+
+        assertThat(driver.state.results.map { it.eventId.value }).doesNotContain("\$in-room")
+    }
+
     private fun TestScope.start(search: ServerMessageSearch): Driver {
         val presenter = RoomSearchPresenter(
             roomId = roomId,
@@ -197,6 +233,11 @@ class RoomSearchPresenterTest {
         fun dispatch(event: RoomSearchEvent) {
             state.eventSink(event)
             advance()
+        }
+
+        /** Delivers the event but leaves time alone, so a test can act inside the debounce window. */
+        fun dispatchWithoutAdvancing(event: RoomSearchEvent) {
+            state.eventSink(event)
         }
 
         fun advance() {
