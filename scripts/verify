@@ -22,16 +22,11 @@ Usage:
 
 Baseline quarantine
 --------------------
-This repo has ONE known pre-existing failure on Windows, unrelated to any
-feature work and present on every commit:
-
-    io.element.android.libraries.matrix.impl.mapper.SessionKtTest
-        'toSessionData compute the expected result'
-        expected '/a/file' but was 'C:\\a\\file'   (path-separator assertion)
-
-It is quarantined by exact (class, test-name) key below. Any OTHER failure —
-including a new failure in the same class — fails the gate. Verify the
-baseline yourself with:  git stash && python scripts/verify
+The list below is deliberately empty. Its single former entry was a
+POSIX-only assertion in SessionKtTest — a literal '/a/file' compared against a
+path the mapper stores absolute — which failed on Windows for the platform
+rather than for the behaviour under test, and is now compared as canonical
+paths. The mechanism stays for a genuine, unfixable-here failure.
 """
 
 import os
@@ -74,9 +69,8 @@ FULL_MODULES = [
 
 # --- Baseline quarantine (exact class::name) ------------------------------------
 QUARANTINE = {
-    "io.element.android.libraries.matrix.impl.mapper.SessionKtTest"
-    "::toSessionData compute the expected result":
-        "pre-existing Windows path-separator failure; unrelated to feature work",
+    # Empty: the one entry here was a POSIX-only path assertion in SessionKtTest, fixed
+    # by comparing canonical paths. Keep the mechanism for a genuine, unavoidable failure.
 }
 
 

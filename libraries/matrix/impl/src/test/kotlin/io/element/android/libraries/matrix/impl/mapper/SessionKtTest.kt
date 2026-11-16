@@ -39,8 +39,11 @@ class SessionKtTest {
         assertThat(result.loginType).isEqualTo(LoginType.PASSWORD)
         assertThat(result.loginTimestamp).isNotNull()
         assertThat(result.passphrase).isEqualTo(A_SECRET)
-        assertThat(result.sessionPath).isEqualTo("/a/file")
-        assertThat(result.cachePath).isEqualTo("/a/cache")
+        // Compared as canonical paths: the mapper stores absolute paths, so a POSIX literal such as
+        // "/a/file" only matches on a POSIX host. On Windows the same File resolves to C:ile,
+        // which made this assertion fail for the platform rather than for the behaviour it tests.
+        assertThat(File(result.sessionPath).canonicalPath).isEqualTo(File("/a/file").canonicalPath)
+        assertThat(File(result.cachePath).canonicalPath).isEqualTo(File("/a/cache").canonicalPath)
     }
 
     @Test
