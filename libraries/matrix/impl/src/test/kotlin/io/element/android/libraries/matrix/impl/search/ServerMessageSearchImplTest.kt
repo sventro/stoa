@@ -137,7 +137,26 @@ private const val ROOM_ID = "!a:b"
 private const val EMPTY_RESULTS = """{"search_categories":{"room_events":{"results":[],"highlights":[]}}}"""
 
 private const val ONE_RESULT = """
-{"search_categories":{"room_events":{"results":[{"rank":0.5,"result":{"event_id":"${'$'}event1","room_id":"!a:b","sender":"@alice:b","origin_server_ts":1700000000000,"content":{"body":"the latex notes"}}}],"count":1,"highlights":[]}}}
+{
+  "search_categories": {
+    "room_events": {
+      "results": [
+        {
+          "rank": 0.5,
+          "result": {
+            "event_id": "${'$'}event1",
+            "room_id": "!a:b",
+            "sender": "@alice:b",
+            "origin_server_ts": 1700000000000,
+            "content": { "body": "the latex notes" }
+          }
+        }
+      ],
+      "count": 1,
+      "highlights": []
+    }
+  }
+}
 """
 
 private class CapturedRequest(
