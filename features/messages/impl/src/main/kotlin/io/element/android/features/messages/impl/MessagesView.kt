@@ -130,6 +130,7 @@ import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
@@ -187,6 +188,22 @@ fun MessagesView(
         Timber.v("onMessageClick= ${event.id}")
         val eventId = event.eventId
         if (eventId != null && eventContentValidationState[eventId].getCurrentOverallState() != ContentValidationValue.Valid) return
+
+        // A quick tap on a text message opens the same action list a long press does: copy, reply,
+        // forward, pin, delete, react. Other content types keep their own tap behaviour (opening an
+        // image, a file, etc.), which is why this is gated on the content type rather than applied to
+        // every event.
+        if (event.content is TimelineItemTextBasedContent) {
+            hidingKeyboard {
+                state.actionListState.eventSink(
+                    ActionListEvent.ComputeForMessage(
+                        event = event,
+                        userEventPermissions = state.userEventPermissions,
+                    )
+                )
+            }
+            return
+        }
 
         val hideKeyboard = onEventContentClick(state.timelineState.isLive, event)
         if (hideKeyboard) {
