@@ -9,6 +9,9 @@
 package io.element.android.features.messages.impl.timeline.components
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,9 +35,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.withTimeoutOrNull
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleState
@@ -76,10 +84,14 @@ fun MessageEventBubble(
         Modifier
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = onLongClick,
+                // A no-op handler, not null: null would make this a plain clickable, so a long press
+                // would also fire onClick and produce a tap the user never made. The real long press
+                // is handled by longPressOnRelease below.
+                onLongClick = {},
                 indication = ripple(),
                 interactionSource = interactionSource
             )
+            .longPressOnRelease(onLongClick)
             .onKeyboardContextMenuAction(onLongClick)
     }
 
@@ -188,6 +200,52 @@ object MessageEventBubbleDefaults {
 
     // Design says: The maximum width of a bubble is still 3/4 of the screen width. But try with 78% now.
     const val BUBBLE_WIDTH_RATIO = 0.78f
+}
+
+/**
+ * Fires [onLongPress] when a long press is RELEASED without dragging.
+ *
+ * `combinedClickable` invokes its long-press callback as soon as the timeout elapses, which makes an
+ * action sheet appear on top of a text selection that is just beginning. Waiting for the release and
+ * bailing out if the pointer moved lets the two gestures share the same press: hold still and lift to
+ * open the menu, hold and drag to select text.
+ */
+private fun Modifier.longPressOnRelease(onLongPress: () -> Unit): Modifier = pointerInput(onLongPress) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val timeout = viewConfiguration.longPressTimeoutMillis
+        val slop = viewConfiguration.touchSlop
+        var longPressReached = false
+        var released = false
+        var dragged = false
+
+        // Phase 1: wait out the long-press timeout. Deliberately NOT awaitLongPressOrCancellation:
+        // that helper returns null once a descendant (the selection container) consumes the press,
+        // which silently disabled the menu. A timing wait cannot be cancelled by consumption.
+        while (!released && !longPressReached) {
+            val event = withTimeoutOrNull(timeout) { awaitPointerEvent(PointerEventPass.Initial) }
+            if (event == null) {
+                longPressReached = true
+                break
+            }
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if ((change.position - down.position).getDistance() > slop) dragged = true
+            if (change.uptimeMillis - down.uptimeMillis >= timeout) longPressReached = true
+            if (change.changedToUpIgnoreConsumed()) released = true
+        }
+
+        // Phase 2: the press became a long press; watch for a drag until it lifts.
+        if (longPressReached && !released && !dragged) {
+            while (!released) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if ((change.position - down.position).getDistance() > slop) dragged = true
+                if (change.changedToUpIgnoreConsumed()) released = true
+            }
+        }
+
+        if (longPressReached && !dragged) onLongPress()
+    }
 }
 
 @PreviewsDayNight

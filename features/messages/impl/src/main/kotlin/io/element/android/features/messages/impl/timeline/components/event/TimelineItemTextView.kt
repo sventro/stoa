@@ -11,6 +11,7 @@ package io.element.android.features.messages.impl.timeline.components.event
 import android.text.SpannedString
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -62,22 +63,27 @@ fun TimelineItemTextView(
     // path a given message happened to take.
     if (messageTree != null) {
         Box(modifier.semantics { contentDescription = content.plainText }) {
-            HtmlMessageContent(
-                node = messageTree,
-                currentUserId = LocalTimelineEventRendererConfig.current.currentUserId,
-                onLinkClick = { url, text -> onLinkClick(Link(url = url, text = text)) },
-                onLinkLongClick = { url, text -> onLinkLongClick(Link(url = url, text = text)) },
-                onContentLayoutChange = { data ->
-                    onContentLayoutChange(
-                        ContentAvoidingLayoutData(
-                            contentWidth = data.contentWidth,
-                            contentHeight = data.contentHeight,
-                            nonOverlappingContentWidth = data.nonOverlappingContentWidth,
-                            nonOverlappingContentHeight = data.nonOverlappingContentHeight,
+            // Text selection for the Compose renderer. SelectionContainer gives long-press-drag
+            // selection with handles; the bubble's own long-press still opens the action menu when
+            // the gesture ends without a drag, so both behaviours survive.
+            SelectionContainer {
+                HtmlMessageContent(
+                    node = messageTree,
+                    currentUserId = LocalTimelineEventRendererConfig.current.currentUserId,
+                    onLinkClick = { url, text -> onLinkClick(Link(url = url, text = text)) },
+                    onLinkLongClick = { url, text -> onLinkLongClick(Link(url = url, text = text)) },
+                    onContentLayoutChange = { data ->
+                        onContentLayoutChange(
+                            ContentAvoidingLayoutData(
+                                contentWidth = data.contentWidth,
+                                contentHeight = data.contentHeight,
+                                nonOverlappingContentWidth = data.nonOverlappingContentWidth,
+                                nonOverlappingContentHeight = data.nonOverlappingContentHeight,
+                            )
                         )
-                    )
-                },
-            )
+                    },
+                )
+            }
         }
         return
     }
