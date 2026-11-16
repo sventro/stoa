@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.matrix.impl
 
-import kotlinx.coroutines.launch
 import dev.zacsweers.metro.Inject
 import io.element.android.features.enterprise.api.ClientBuilderEnterpriseHook
 import io.element.android.libraries.androidutils.crypto.ClientSecret

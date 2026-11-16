@@ -55,9 +55,22 @@ class SheetEdgeOutlineSourceTest {
         for (file in callSites) {
             val source = file.readText()
             val name = file.relativeTo(root).invariantSeparatorsPath
-            assertThat(source.contains("arcTo(")).isFalse()
-            assertThat(source.contains("drawPath(")).isFalse()
             assertThat(name).isNotEmpty()
+            assertThat(source).doesNotContain("arcTo(")
+            assertThat(source).doesNotContain("drawPath(")
+            // The first version of this test stopped here and reported green while six imports from
+            // the removed block were still in MessagesView. An import of the drawing primitives is
+            // the residue of a bypassed refactor, so it is part of the same contract.
+            // Path and Stroke only ever existed here for the cap maths; drawBehind, Offset and Size
+            // are deliberately excluded because these files use them for other drawing (a gradient
+            // fade in the action list), and banning those would fail on legitimate code.
+            for (primitive in listOf(
+                "import androidx.compose.ui.graphics.Path",
+                "import androidx.compose.ui.graphics.drawscope.Stroke",
+                "import androidx.compose.ui.geometry.Rect",
+            )) {
+                assertThat(source).doesNotContain(primitive)
+            }
         }
     }
 
