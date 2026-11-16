@@ -51,9 +51,7 @@ enum class FeatureFlags(
         description = "Print logs to logcat in addition to log files. Requires an app restart to take effect." +
             "\n\nWARNING: this will make the logs visible in the device logs and may affect performance. " +
             "It's not intended for daily usage in release builds.",
-        // Stoa: left on in release builds so failures are visible in logcat without a bug
-        // report round-trip. Revert if log volume becomes a problem.
-        defaultValue = { _ -> true },
+        defaultValue = { buildMeta -> buildMeta.buildType != BuildType.RELEASE },
         // False so it's displayed in the developer options screen
         isFinished = false,
     ),

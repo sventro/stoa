@@ -68,6 +68,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import io.element.android.compound.theme.ElementTheme
 import android.content.ClipData
 import android.widget.Toast
@@ -831,14 +834,32 @@ private fun MessagesViewComposerBottomSheetContents(
                                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                                 .background(ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.96f))
                                 .drawBehind {
-                                    // Inset by half the corner radius at each end so the line stops
-                                    // short of the rounded corners instead of cutting across them.
-                                    val inset = 10.dp.toPx()
-                                    drawRect(
-                                        color = separatorColor,
-                                        topLeft = Offset(inset, 0f),
-                                        size = Size(size.width - inset * 2, 1.5.dp.toPx()),
-                                    )
+                                    // Trace the cap: up the left side, around both top corners and down
+                                    // the right, so the edge follows the curves instead of cutting
+                                    // straight across them. The bottom is left open because it meets
+                                    // the composer's own boundary.
+                                    val stroke = 1.5.dp.toPx()
+                                    val radius = 20.dp.toPx()
+                                    val half = stroke / 2f
+                                    val path = Path().apply {
+                                        moveTo(half, size.height)
+                                        lineTo(half, radius)
+                                        arcTo(
+                                            rect = Rect(half, half, radius * 2 - half, radius * 2 - half),
+                                            startAngleDegrees = 180f,
+                                            sweepAngleDegrees = 90f,
+                                            forceMoveTo = false,
+                                        )
+                                        lineTo(size.width - radius, half)
+                                        arcTo(
+                                            rect = Rect(size.width - radius * 2 + half, half, size.width - half, radius * 2 - half),
+                                            startAngleDegrees = 270f,
+                                            sweepAngleDegrees = 90f,
+                                            forceMoveTo = false,
+                                        )
+                                        lineTo(size.width - half, size.height)
+                                    }
+                                    drawPath(path = path, color = separatorColor, style = Stroke(width = stroke))
                                 }
                         }
                     )
