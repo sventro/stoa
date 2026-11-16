@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.collections.immutable.persistentSetOf
 import timber.log.Timber
 
 const val FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS = 200L
@@ -148,6 +149,9 @@ class TimelinePresenter(
         // the SDK to push a refreshed fully-read marker; the after-await ordering means any
         // RoomInfo update racing the mark-as-read call has already landed and can't undo this.
         val suppressJumpToUnread = remember { mutableStateOf(false) }
+        // Selection is held per timeline and dies with it: leaving the room, switching rooms or
+        // leaving thread mode all build a new presenter, so there is no stale selection to clear.
+        val selectedEventIds = remember { mutableStateOf(persistentSetOf<EventId>()) }
 
         val resolveVerifiedUserSendFailureState = resolveVerifiedUserSendFailurePresenter.present()
         val isLive by remember {
@@ -181,6 +185,16 @@ class TimelinePresenter(
                     localScope.launch {
                         timelineController.paginate(direction = event.direction)
                     }
+                }
+                is TimelineEvent.ToggleSelection -> {
+                    selectedEventIds.value = if (event.eventId in selectedEventIds.value) {
+                        selectedEventIds.value.remove(event.eventId)
+                    } else {
+                        selectedEventIds.value.add(event.eventId)
+                    }
+                }
+                is TimelineEvent.ClearSelection -> {
+                    selectedEventIds.value = persistentSetOf()
                 }
                 is TimelineEvent.OnScrollFinished -> {
                     if (isLive) {
@@ -463,6 +477,7 @@ class TimelinePresenter(
             displayJumpToUnread = displayJumpToUnread,
             jumpToUnread = jumpToUnread.value,
             useNewTimelineEventRenderer = useNewTimelineEventRenderer,
+            selectedEventIds = selectedEventIds.value,
             eventSink = ::handleEvent,
         )
     }

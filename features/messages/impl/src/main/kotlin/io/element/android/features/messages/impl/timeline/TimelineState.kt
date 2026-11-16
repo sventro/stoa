@@ -21,6 +21,8 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.tombstone.PredecessorRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import kotlin.time.Duration
 
 data class TimelineState(
@@ -39,11 +41,16 @@ data class TimelineState(
     val jumpToUnread: JumpToUnreadState,
     // When true, formatted message bodies are rendered with the native Compose renderer.
     val useNewTimelineEventRenderer: Boolean,
+    // Multi-select. Empty means selection mode is off, so there is no separate flag that could
+    // disagree with the set and leave the header stuck in the wrong state.
+    val selectedEventIds: ImmutableSet<EventId> = persistentSetOf(),
     val eventSink: (TimelineEvent) -> Unit,
 ) {
     private val lastTimelineEvent = timelineItems.firstOrNull { it is TimelineItem.Event } as? TimelineItem.Event
     val hasAnyEvent = lastTimelineEvent != null
     val focusedEventId = focusRequestState.eventId()
+
+    val isSelectionMode: Boolean get() = selectedEventIds.isNotEmpty()
 
     fun isLastOutgoingMessage(uniqueId: UniqueId): Boolean {
         return isLive && lastTimelineEvent != null && lastTimelineEvent.isMine && lastTimelineEvent.id == uniqueId

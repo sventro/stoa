@@ -59,7 +59,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
 import io.element.android.compound.theme.ElementTheme
+import android.content.ClipData
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.location.api.LiveLocationSharingBanner
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerEvent
@@ -193,6 +201,14 @@ fun MessagesView(
         // forward, pin, delete, react. Other content types keep their own tap behaviour (opening an
         // image, a file, etc.), which is why this is gated on the content type rather than applied to
         // every event.
+        // In selection mode a tap toggles the message instead of opening anything.
+        if (state.timelineState.isSelectionMode) {
+            if (eventId != null) {
+                state.timelineState.eventSink(TimelineEvent.ToggleSelection(eventId))
+            }
+            return
+        }
+
         if (event.content is TimelineItemTextBasedContent) {
             hidingKeyboard {
                 state.actionListState.eventSink(
@@ -213,13 +229,12 @@ fun MessagesView(
 
     fun onMessageLongClick(event: TimelineItem.Event) {
         Timber.v("OnMessageLongClicked= ${event.id}")
+        // A still long press starts multi-select with this message selected; the action menu
+        // moved to a single tap. Holding and dragging still falls through to text selection,
+        // which the text composable handles itself.
+        val eventId = event.eventId ?: return
         hidingKeyboard {
-            state.actionListState.eventSink(
-                ActionListEvent.ComputeForMessage(
-                    event = event,
-                    userEventPermissions = state.userEventPermissions,
-                )
-            )
+            state.timelineState.eventSink(TimelineEvent.ToggleSelection(eventId))
         }
     }
 
@@ -238,6 +253,23 @@ fun MessagesView(
 
     fun onMoreReactionsClick(event: TimelineItem.Event) {
         state.customReactionState.eventSink(CustomReactionEvent.ShowCustomReactionSheet(event))
+    }
+
+    val selectionContext = LocalContext.current
+    val selectionClipboard = LocalClipboard.current
+    val selectionScope = rememberCoroutineScope()
+    fun copySelectedMessages() {
+        val ids = state.timelineState.selectedEventIds
+        val text = state.timelineState.timelineItems
+            .filterIsInstance<TimelineItem.Event>()
+            .filter { it.eventId in ids }
+            .mapNotNull { (it.content as? TimelineItemTextBasedContent)?.body }
+            .joinToString("\n\n")
+        if (text.isBlank()) return
+        selectionScope.launch {
+            selectionClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
+            Toast.makeText(selectionContext, "Copied", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val expandableState = rememberExpandableBottomSheetLayoutState()
@@ -265,7 +297,13 @@ fun MessagesView(
                 Scaffold(
                     contentWindowInsets = scaffoldScrollableContentInsets,
                     topBar = {
-                        if (state.timelineState.timelineMode is Timeline.Mode.Thread) {
+                        if (state.timelineState.isSelectionMode) {
+                            SelectionTopBar(
+                                count = state.timelineState.selectedEventIds.size,
+                                onClose = { state.timelineState.eventSink(TimelineEvent.ClearSelection) },
+                                onCopy = ::copySelectedMessages,
+                            )
+                        } else if (state.timelineState.timelineMode is Timeline.Mode.Thread) {
                             ThreadTopBar(
                                 roomName = state.roomName,
                                 roomAvatarData = state.roomAvatar,
@@ -982,4 +1020,43 @@ internal fun MessagesViewFullScreenComposerPreview() = ElementPreview {
         customReactionBottomSheet = {},
         onThreadsListClick = {},
     )
+}
+
+
+/**
+ * Header shown while messages are multi-selected. It replaces the room top bar, so the call
+ * and room-menu actions cannot be hit by accident in the middle of a selection.
+ */
+@Composable
+private fun SelectionTopBar(
+    count: Int,
+    onClose: () -> Unit,
+    onCopy: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .background(ElementTheme.colors.bgCanvasDefault),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = CompoundIcons.Close(),
+                contentDescription = stringResource(CommonStrings.action_cancel),
+            )
+        }
+        Text(
+            modifier = Modifier.weight(1f),
+            text = "$count selected",
+            style = ElementTheme.typography.fontBodyLgMedium,
+            color = ElementTheme.colors.textPrimary,
+        )
+        IconButton(onClick = onCopy) {
+            Icon(
+                imageVector = CompoundIcons.Copy(),
+                contentDescription = stringResource(CommonStrings.action_copy),
+            )
+        }
+    }
 }

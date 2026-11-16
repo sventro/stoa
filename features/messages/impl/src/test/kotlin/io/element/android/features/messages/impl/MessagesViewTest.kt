@@ -10,6 +10,7 @@
 
 package io.element.android.features.messages.impl
 
+import com.google.common.truth.Truth.assertThat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -155,95 +156,10 @@ class MessagesViewTest : RobolectricTest() {
     }
 
     @Test
-    fun `clicking on an Event invoke expected callback`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
-        val state = aMessagesState(
-            timelineState = aTimelineState(
-                timelineItems = aTimelineItemList(aTimelineItemTextContent()),
-            ),
-            eventSink = eventsRecorder
-        )
-        val timelineItem = state.timelineState.timelineItems.first()
-        val callback = EnsureCalledOnceWithTwoParamsAndResult(
-            expectedParam1 = true,
-            expectedParam2 = timelineItem,
-            result = true,
-        )
-        setMessagesView(
-            state = state,
-            onEventClick = callback,
-        )
-        // Cannot perform click on "Text", it's not detected. Use tag instead
-        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performClick()
-        callback.assertSuccess()
-    }
-
-    @Test
-    fun `clicking on an Event which has not been sent yet invoke expected callback`() = runAndroidComposeUiTest {
-        val eventsRecorder = EventsRecorder<MessagesEvent>(expectEvents = false)
-        val localEcho = aTimelineItemEvent(
-            isMine = true,
-            content = aTimelineItemTextContent(),
-        ).copy(eventId = null)
-        val state = aMessagesState(
-            timelineState = aTimelineState(
-                timelineItems = persistentListOf(localEcho),
-            ),
-            eventSink = eventsRecorder
-        )
-        val callback = EnsureCalledOnceWithTwoParamsAndResult(
-            expectedParam1 = true,
-            expectedParam2 = localEcho,
-            result = true,
-        )
-        setMessagesView(
-            state = state,
-            onEventClick = callback,
-        )
-        // Cannot perform click on "Text", it's not detected. Use tag instead
-        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performClick()
-        callback.assertSuccess()
-    }
-
-    @Test
-    fun `long clicking on an Event emits the expected Event userHasPermissionToSendMessage`() {
-        `long clicking on an Event emits the expected Event`(userHasPermissionToSendMessage = true)
-    }
-
-    @Test
-    fun `long clicking on an Event emits the expected Event userHasPermissionToRedactOwn`() {
-        `long clicking on an Event emits the expected Event`(userHasPermissionToRedactOwn = true)
-    }
-
-    @Test
-    fun `long clicking on an Event emits the expected Event userHasPermissionToRedactOther`() {
-        `long clicking on an Event emits the expected Event`(userHasPermissionToRedactOther = true)
-    }
-
-    @Test
-    fun `long clicking on an Event emits the expected Event userHasPermissionToSendReaction`() {
-        `long clicking on an Event emits the expected Event`(userHasPermissionToSendReaction = true)
-    }
-
-    private fun `long clicking on an Event emits the expected Event`(
-        userHasPermissionToSendMessage: Boolean = false,
-        userHasPermissionToRedactOwn: Boolean = false,
-        userHasPermissionToRedactOther: Boolean = false,
-        userHasPermissionToSendReaction: Boolean = false,
-        userCanPinEvent: Boolean = false,
-    ) = runAndroidComposeUiTest {
+    fun `tapping a text Event opens its action list`() = runAndroidComposeUiTest {
         val eventsRecorder = EventsRecorder<ActionListEvent>()
         val state = aMessagesState(
-            actionListState = anActionListState(
-                eventSink = eventsRecorder
-            ),
-            userEventPermissions = UserEventPermissions(
-                canSendMessage = userHasPermissionToSendMessage,
-                canRedactOwn = userHasPermissionToRedactOwn,
-                canRedactOther = userHasPermissionToRedactOther,
-                canSendReaction = userHasPermissionToSendReaction,
-                canPinUnpin = userCanPinEvent,
-            ),
+            actionListState = anActionListState(eventSink = eventsRecorder),
             timelineState = aTimelineState(
                 timelineItems = aTimelineItemList(aTimelineItemTextContent()),
             ),
@@ -253,13 +169,58 @@ class MessagesViewTest : RobolectricTest() {
             state = state,
         )
         // Cannot perform click on "Text", it's not detected. Use tag instead
-        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performTouchInput { longClick() }
+        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performClick()
         eventsRecorder.assertSingle(
             ActionListEvent.ComputeForMessage(
                 event = timelineItem,
                 userEventPermissions = state.userEventPermissions,
             )
         )
+    }
+
+    @Test
+    fun `tapping a text Event that has not been sent yet opens its action list`() = runAndroidComposeUiTest {
+        val eventsRecorder = EventsRecorder<ActionListEvent>()
+        val localEcho = aTimelineItemEvent(
+            isMine = true,
+            content = aTimelineItemTextContent(),
+        ).copy(eventId = null)
+        val state = aMessagesState(
+            actionListState = anActionListState(eventSink = eventsRecorder),
+            timelineState = aTimelineState(
+                timelineItems = persistentListOf(localEcho),
+            ),
+        )
+        setMessagesView(
+            state = state,
+        )
+        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performClick()
+        eventsRecorder.assertSingle(
+            ActionListEvent.ComputeForMessage(
+                event = localEcho,
+                userEventPermissions = state.userEventPermissions,
+            )
+        )
+    }
+
+    @Test
+    fun `long pressing an Event starts multi-select with that event`() = runAndroidComposeUiTest {
+        // A plain list rather than EventsRecorder: the screen also reports scroll position, so an
+        // exact-list assertion would pin unrelated layout traffic into this test.
+        val events = mutableListOf<TimelineEvent>()
+        val state = aMessagesState(
+            timelineState = aTimelineState(
+                timelineItems = aTimelineItemList(aTimelineItemTextContent()),
+                eventSink = { events += it },
+            ),
+        )
+        val timelineItem = state.timelineState.timelineItems.first() as TimelineItem.Event
+        setMessagesView(
+            state = state,
+        )
+        // Cannot perform click on "Text", it's not detected. Use tag instead
+        onAllNodesWithTag(TestTags.messageBubble.value).onFirst().performTouchInput { longClick() }
+        assertThat(events).contains(TimelineEvent.ToggleSelection(timelineItem.eventId!!))
     }
 
     @Test

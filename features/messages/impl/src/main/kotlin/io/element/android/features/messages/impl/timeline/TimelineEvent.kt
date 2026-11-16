@@ -29,6 +29,12 @@ sealed interface TimelineEvent {
 
     data object MarkAllAsRead : TimelineEvent
 
+    /** Multi-select: add or remove one event from the current selection. */
+    data class ToggleSelection(val eventId: EventId) : TimelineEvent
+
+    /** Multi-select: leave selection mode and drop the selection. */
+    data object ClearSelection : TimelineEvent
+
     /**
      * Events coming from a timeline item.
      */

@@ -108,6 +108,7 @@ import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
 import io.element.android.libraries.designsystem.swipe.SwipeableActionsState
 import io.element.android.libraries.designsystem.swipe.rememberSwipeableActionsState
 import io.element.android.libraries.designsystem.text.toPx
+import io.element.android.libraries.designsystem.theme.components.Checkbox
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.EventId
@@ -487,6 +488,11 @@ private fun TimelineItemEventRowContent(
         start.linkTo(parent.start)
     }
 
+    // Selection is published by TimelineView, so a row draws its own affordance without every
+    // factory between here and there taking a new parameter.
+    val selectionState = LocalTimelineSelection.current
+    val isSelected = selectionState.isSelected(event.eventId)
+
     ConstraintLayout(
         modifier = modifier
             .wrapContentHeight()
@@ -560,7 +566,7 @@ private fun TimelineItemEventRowContent(
             interactionSource = interactionSource,
             onClick = onContentClick,
             onLongClick = onLongClick,
-            customBackgroundColor = dangerousContentBubbleColor,
+            customBackgroundColor = if (isSelected) ElementTheme.colors.bgAccentSubtle else dangerousContentBubbleColor,
             borderColor = borderColor,
         ) {
             MessageEventBubbleContent(
@@ -571,7 +577,19 @@ private fun TimelineItemEventRowContent(
                 inReplyToClick = inReplyToClick,
                 eventSink = eventSink,
                 eventContentView = eventContentView,
+                // In selection mode the message body shifts right to make room for the checkbox,
+                // which is what makes the row read as "picked" rather than merely tinted.
+                bubbleModifier = if (selectionState.isActive) Modifier.padding(start = 34.dp) else Modifier,
             )
+            if (selectionState.isActive) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { event.eventId?.let(selectionState.onToggle) },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 2.dp, bottom = 2.dp),
+                )
+            }
         }
 
         // Pin icon

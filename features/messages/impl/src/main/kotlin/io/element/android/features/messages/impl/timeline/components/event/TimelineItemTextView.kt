@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import io.element.android.features.messages.impl.timeline.components.LocalTimelineSelection
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.LocalTimelineEventRendererConfig
 import io.element.android.features.messages.impl.timeline.model.event.AN_EMOJI_ONLY_TEXT
@@ -63,10 +64,13 @@ fun TimelineItemTextView(
     // path a given message happened to take.
     if (messageTree != null) {
         Box(modifier.semantics { contentDescription = content.plainText }) {
-            // Text selection for the Compose renderer. SelectionContainer gives long-press-drag
-            // selection with handles; the bubble's own long-press still opens the action menu when
-            // the gesture ends without a drag, so both behaviours survive.
-            SelectionContainer {
+            // Text selection is only installed once the message is part of a selection. When it is
+            // always on, SelectionContainer's own long-press detector wins the race with the
+            // bubble's and a word flashes as selected on the way to selecting the message. Off in
+            // the idle state, text selection is unreachable there anyway: a long press selects the
+            // message, not the words in it.
+            val selectionState = LocalTimelineSelection.current
+            val contentComposable: @Composable () -> Unit = {
                 HtmlMessageContent(
                     node = messageTree,
                     currentUserId = LocalTimelineEventRendererConfig.current.currentUserId,
@@ -83,6 +87,13 @@ fun TimelineItemTextView(
                         )
                     },
                 )
+            }
+            if (selectionState.isActive) {
+                SelectionContainer {
+                    contentComposable()
+                }
+            } else {
+                contentComposable()
             }
         }
         return

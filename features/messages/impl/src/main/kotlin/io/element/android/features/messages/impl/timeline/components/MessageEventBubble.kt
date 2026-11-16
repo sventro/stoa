@@ -78,6 +78,8 @@ fun MessageEventBubble(
     borderColor: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
+    // Read here, not inside the gesture lambda: a CompositionLocal lookup is composable-only.
+    val isListScrolling = LocalTimelineSelection.current.isListScrolling
     val clickableModifier = if (isTalkbackActive()) {
         Modifier
     } else {
@@ -91,7 +93,12 @@ fun MessageEventBubble(
                 indication = ripple(),
                 interactionSource = interactionSource
             )
-            .longPressOnRelease(onLongClick)
+            .longPressOnRelease {
+                // A scroll that starts on a message would otherwise end as a still press and select it.
+                if (!isListScrolling()) {
+                    onLongClick()
+                }
+            }
             .onKeyboardContextMenuAction(onLongClick)
     }
 
@@ -214,7 +221,9 @@ private fun Modifier.longPressOnRelease(onLongPress: () -> Unit): Modifier = poi
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val timeout = viewConfiguration.longPressTimeoutMillis
-        val slop = viewConfiguration.touchSlop
+        // Half the platform slop: the scrollable starts moving at touchSlop, so cancelling earlier
+        // keeps a scroll from ever reading as a stationary hold.
+        val slop = viewConfiguration.touchSlop / 2f
         var longPressReached = false
         var released = false
         var dragged = false

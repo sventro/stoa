@@ -81,6 +81,8 @@ import androidx.compose.ui.window.PopupProperties
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureView
+import io.element.android.features.messages.impl.timeline.components.LocalTimelineSelection
+import io.element.android.features.messages.impl.timeline.components.TimelineSelectionState
 import io.element.android.features.messages.impl.timeline.components.FloatingDateBadgeOverlay
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
 import io.element.android.features.messages.impl.timeline.components.toText
@@ -196,7 +198,15 @@ fun TimelineView(
                 currentUserId = state.timelineRoomInfo.currentUserId,
             )
         }
-        CompositionLocalProvider(LocalTimelineEventRendererConfig provides composeLocalTimelineEventRendererConfig) {
+        CompositionLocalProvider(
+            LocalTimelineEventRendererConfig provides composeLocalTimelineEventRendererConfig,
+            LocalTimelineSelection provides TimelineSelectionState(
+                isActive = state.isSelectionMode,
+                selectedEventIds = state.selectedEventIds,
+                onToggle = { state.eventSink(TimelineEvent.ToggleSelection(it)) },
+                isListScrolling = { lazyListState.isScrollInProgress },
+            ),
+        ) {
             Box(modifier) {
                 LazyColumn(
                     modifier = Modifier
