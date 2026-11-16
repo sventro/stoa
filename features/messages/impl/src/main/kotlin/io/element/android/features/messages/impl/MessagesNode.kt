@@ -27,6 +27,8 @@ import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.features.messages.impl.search.RoomSearchPresenter
 import io.element.android.annotations.ContributesNode
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.knockrequests.api.banner.KnockRequestsBannerRenderer
@@ -105,6 +107,7 @@ class MessagesNode(
     private val roomMemberModerationRenderer: RoomMemberModerationRenderer,
     private val eventContentValidationCache: EventContentValidationCache,
     private val emojiPickerRenderer: EmojiPickerRenderer,
+    private val matrixClient: MatrixClient,
     private val dispatchers: CoroutineDispatchers,
 ) : Node(buildContext, plugins = plugins), MessagesNavigator {
     data class Inputs(
@@ -112,6 +115,10 @@ class MessagesNode(
     ) : NodeInputs
 
     private val inputs = inputs<Inputs>()
+    private val roomSearchPresenter = RoomSearchPresenter(
+        roomId = room.roomId,
+        serverMessageSearch = matrixClient.serverMessageSearch,
+    )
     private val callback: Callback = callback()
 
     private val timelineController = TimelineController(
@@ -291,6 +298,7 @@ class MessagesNode(
             }
             MessagesView(
                 state = state,
+                roomSearchState = roomSearchPresenter.present(),
                 onBackClick = { state.eventSink(MessagesEvent.MarkAsFullyReadAndExit) },
                 onRoomDetailsClick = callback::navigateToRoomDetails,
                 onEventContentClick = { isLive, event ->

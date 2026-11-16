@@ -9,6 +9,7 @@
 package io.element.android.libraries.matrix.api
 
 import io.element.android.libraries.core.data.tryOrNull
+import io.element.android.libraries.matrix.api.search.ServerMessageSearch
 import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.core.EventId
@@ -61,6 +62,11 @@ import java.util.Optional
  * Suspending members here report failures through a [Result] instead of throwing, and run their work off the main thread.
  */
 interface MatrixClient : ClientUrlContentFetcher {
+
+    /**
+     * Message search performed by the homeserver, covering history the local index never saw.
+     */
+    val serverMessageSearch: ServerMessageSearch
     /** Identifier of the logged in user; a [SessionId] and a [UserId] are the same value. */
     val sessionId: SessionId
 

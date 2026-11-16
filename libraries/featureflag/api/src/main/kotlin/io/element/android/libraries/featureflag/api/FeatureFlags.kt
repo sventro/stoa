@@ -51,7 +51,9 @@ enum class FeatureFlags(
         description = "Print logs to logcat in addition to log files. Requires an app restart to take effect." +
             "\n\nWARNING: this will make the logs visible in the device logs and may affect performance. " +
             "It's not intended for daily usage in release builds.",
-        defaultValue = { buildMeta -> buildMeta.buildType != BuildType.RELEASE },
+        // Stoa: left on in release builds so failures are visible in logcat without a bug
+        // report round-trip. Revert if log volume becomes a problem.
+        defaultValue = { _ -> true },
         // False so it's displayed in the developer options screen
         isFinished = false,
     ),
@@ -151,7 +153,9 @@ enum class FeatureFlags(
         key = "feature.message_search",
         title = "Message search",
         description = "Index messages locally so they can be searched. Only messages received while enabled are indexed.",
-        defaultValue = { false },
+        // Stoa: enabled by default. Search is useless without it, and the index only starts
+        // filling from the moment the flag is on, so leaving it off meant an empty index forever.
+        defaultValue = { true },
         isFinished = false,
     ),
     NewTimelineEventRenderer(

@@ -17,6 +17,8 @@ import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.extensions.mapFailure
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.matrix.impl.search.ServerMessageSearchImpl
+import io.element.android.libraries.matrix.api.search.ServerMessageSearch
 import io.element.android.libraries.matrix.api.HomeserverCapabilitiesProvider
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
@@ -203,6 +205,12 @@ class RustMatrixClient(
     override val roomDirectoryService = RustRoomDirectoryService(
         client = innerClient,
         sessionDispatcher = sessionDispatcher,
+    )
+
+    override val serverMessageSearch: ServerMessageSearch = ServerMessageSearchImpl(
+        homeserverUrl = homeserverUrl,
+        accessToken = innerClient.session().accessToken,
+        dispatcher = sessionDispatcher,
     )
 
     override val messageSearchService = RustMessageSearchService(
