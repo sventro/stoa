@@ -14,6 +14,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import io.element.android.libraries.designsystem.modifiers.sheetEdgeOutline
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -162,17 +164,31 @@ fun ActionListView(
             onDismissRequest = ::onDismiss,
             modifier = modifier,
             scrollable = false,
+            // Same treatment as the composer: rounded top corners over a slightly translucent
+            // surface. The drag handle is dropped because it would sit above the content, pushing
+            // the hairline below the curve instead of onto it; the sheet still dismisses by swipe
+            // and by tapping the scrim.
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            containerColor = ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.96f),
+            tonalElevation = 0.dp,
+            dragHandle = null,
         ) {
-            ActionListViewContent(
-                state = state,
-                onActionClick = ::onItemActionClick,
-                onEmojiReactionClick = ::onEmojiReactionClick,
-                onCustomReactionClick = ::onCustomReactionClick,
-                onVerifiedUserSendFailureClick = ::onVerifiedUserSendFailureClick,
+            Box(
                 modifier = Modifier
-                    .navigationBarsPadding()
-                    .imePadding()
-            )
+                    .fillMaxWidth()
+                    .sheetEdgeOutline(color = ElementTheme.colors.borderInteractiveSecondary, cornerRadius = 20.dp),
+            ) {
+                ActionListViewContent(
+                    state = state,
+                    onActionClick = ::onItemActionClick,
+                    onEmojiReactionClick = ::onEmojiReactionClick,
+                    onCustomReactionClick = ::onCustomReactionClick,
+                    onVerifiedUserSendFailureClick = ::onVerifiedUserSendFailureClick,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .imePadding()
+                )
+            }
         }
     }
 }

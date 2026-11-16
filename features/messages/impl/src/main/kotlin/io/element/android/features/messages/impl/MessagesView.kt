@@ -131,6 +131,7 @@ import io.element.android.libraries.designsystem.components.ExpandableBottomShee
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.components.dialogs.TextFieldDialog
 import io.element.android.libraries.designsystem.components.rememberExpandableBottomSheetLayoutState
+import io.element.android.libraries.designsystem.modifiers.sheetEdgeOutline
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.text.toAnnotatedString
@@ -833,34 +834,7 @@ private fun MessagesViewComposerBottomSheetContents(
                             Modifier
                                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                                 .background(ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.96f))
-                                .drawBehind {
-                                    // Trace the cap: up the left side, around both top corners and down
-                                    // the right, so the edge follows the curves instead of cutting
-                                    // straight across them. The bottom is left open because it meets
-                                    // the composer's own boundary.
-                                    val stroke = 1.5.dp.toPx()
-                                    val radius = 20.dp.toPx()
-                                    val half = stroke / 2f
-                                    val path = Path().apply {
-                                        moveTo(half, size.height)
-                                        lineTo(half, radius)
-                                        arcTo(
-                                            rect = Rect(half, half, radius * 2 - half, radius * 2 - half),
-                                            startAngleDegrees = 180f,
-                                            sweepAngleDegrees = 90f,
-                                            forceMoveTo = false,
-                                        )
-                                        lineTo(size.width - radius, half)
-                                        arcTo(
-                                            rect = Rect(size.width - radius * 2 + half, half, size.width - half, radius * 2 - half),
-                                            startAngleDegrees = 270f,
-                                            sweepAngleDegrees = 90f,
-                                            forceMoveTo = false,
-                                        )
-                                        lineTo(size.width - half, size.height)
-                                    }
-                                    drawPath(path = path, color = separatorColor, style = Stroke(width = stroke))
-                                }
+                                .sheetEdgeOutline(color = separatorColor, cornerRadius = 20.dp)
                         }
                     )
                     .padding(contentPadding)
