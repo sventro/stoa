@@ -16,6 +16,8 @@ import io.element.android.libraries.di.SessionScope
 class DefaultSessionEnterpriseService : SessionEnterpriseService {
     override suspend fun init() = Unit
     override suspend fun tweakMasUrl(url: String): String = url
-    override suspend fun isElementCallAvailable(): Boolean = true
+    // This flavour ships without Element Call, so calls are not available at all. Reporting
+    // true put live call buttons in every room, including DMs with bots.
+    override suspend fun isElementCallAvailable(): Boolean = false
     override suspend fun isEncryptionDisabledByHomeserver(): Boolean = false
 }

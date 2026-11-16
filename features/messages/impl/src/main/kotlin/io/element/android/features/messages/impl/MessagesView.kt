@@ -60,6 +60,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import io.element.android.compound.theme.ElementTheme
 import android.content.ClipData
 import android.widget.Toast
@@ -109,6 +117,10 @@ import io.element.android.features.messages.impl.topbars.ThreadTopBar
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessagePermissionRationaleDialog
 import io.element.android.features.messages.impl.voicemessages.composer.VoiceMessageSendingFailedDialog
 import io.element.android.features.roomcall.api.RoomCallState
+import androidx.compose.ui.zIndex
+import io.element.android.features.messages.impl.search.RoomSearchEvent
+import io.element.android.features.messages.impl.search.RoomSearchState
+import io.element.android.features.messages.impl.search.RoomSearchView
 import io.element.android.libraries.androidutils.ui.hideKeyboard
 import io.element.android.libraries.designsystem.atomic.molecules.ComposerAlertMolecule
 import io.element.android.libraries.designsystem.components.ExpandableBottomSheetLayout
@@ -165,6 +177,7 @@ fun MessagesView(
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onViewAllPinnedMessagesClick: () -> Unit,
     onThreadsListClick: () -> Unit,
+    roomSearchState: RoomSearchState = RoomSearchState(),
     knockRequestsBannerView: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     forceJumpToBottomVisibility: Boolean = false,
@@ -260,9 +273,12 @@ fun MessagesView(
     val selectionScope = rememberCoroutineScope()
     fun copySelectedMessages() {
         val ids = state.timelineState.selectedEventIds
+        // timelineItems is newest-first, so reverse before joining: a copied conversation should
+        // read oldest to newest, the order it was written in.
         val text = state.timelineState.timelineItems
             .filterIsInstance<TimelineItem.Event>()
             .filter { it.eventId in ids }
+            .reversed()
             .mapNotNull { (it.content as? TimelineItemTextBasedContent)?.body }
             .joinToString("\n\n")
         if (text.isBlank()) return
@@ -270,6 +286,31 @@ fun MessagesView(
             selectionClipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
             Toast.makeText(selectionContext, "Copied", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun selectedEvents(): List<TimelineItem.Event> {
+        val ids = state.timelineState.selectedEventIds
+        return state.timelineState.timelineItems
+            .filterIsInstance<TimelineItem.Event>()
+            .filter { it.eventId in ids }
+            .reversed()
+    }
+
+    fun clearSelection() {
+        state.timelineState.eventSink(TimelineEvent.ClearSelection)
+    }
+
+    fun dispatchSelectionAction(action: TimelineItemAction) {
+        // Forward and redact act on one event: the forwarding flow navigates to a single event and
+        // the redaction confirmation holds one id. Batch versions need list-based flows, so for now
+        // these are offered only while exactly one message is selected.
+        val events = selectedEvents()
+        if (events.size != 1) {
+            Toast.makeText(selectionContext, "Select a single message for this action", Toast.LENGTH_SHORT).show()
+            return
+        }
+        state.eventSink(MessagesEvent.HandleAction(action, events.first()))
+        clearSelection()
     }
 
     val expandableState = rememberExpandableBottomSheetLayoutState()
@@ -280,6 +321,17 @@ fun MessagesView(
     // filled the timeline band) to this root Box, so it covers the whole window — timeline, top bar
     // and composer — as the last child, above everything else.
     Box(modifier = modifier.fillMaxSize()) {
+        // Search covers everything while it is open; zIndex keeps it above the sheet and composer
+        // without depending on child order in this Box.
+        RoomSearchView(
+            modifier = Modifier.zIndex(2f),
+            state = roomSearchState,
+            onResultClick = { eventId ->
+                roomSearchState.eventSink(RoomSearchEvent.Hide)
+                state.timelineState.eventSink(TimelineEvent.FocusOnEvent(eventId))
+            },
+        )
+
         ExpandableBottomSheetLayout(
             modifier = Modifier
                 .fillMaxSize()
@@ -300,8 +352,11 @@ fun MessagesView(
                         if (state.timelineState.isSelectionMode) {
                             SelectionTopBar(
                                 count = state.timelineState.selectedEventIds.size,
+                                canActOnOne = state.timelineState.selectedEventIds.size == 1,
                                 onClose = { state.timelineState.eventSink(TimelineEvent.ClearSelection) },
                                 onCopy = ::copySelectedMessages,
+                                onForward = { dispatchSelectionAction(TimelineItemAction.Forward) },
+                                onDelete = { dispatchSelectionAction(TimelineItemAction.Redact) },
                             )
                         } else if (state.timelineState.timelineMode is Timeline.Mode.Thread) {
                             ThreadTopBar(
@@ -329,7 +384,8 @@ fun MessagesView(
                                         displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
                                         roomCallState = state.roomCallState,
                                         onJoinCallClick = onJoinCallClick,
-                                        onThreadsListClick = onThreadsListClick
+                                        onThreadsListClick = onThreadsListClick,
+                                        onSearchClick = { roomSearchState.eventSink(RoomSearchEvent.Show) },
                                     )
                                 }
                             )
@@ -414,9 +470,17 @@ fun MessagesView(
                 )
             },
             bottomSheetContent = {
+                // While messages are selected the composer gives way to the actions that make sense on
+                // a selection; typing and selecting are separate modes.
+                if (state.timelineState.isSelectionMode) {
+                    SelectionActionBar(
+                        canReply = state.timelineState.selectedEventIds.size == 1,
+                        onReply = { dispatchSelectionAction(TimelineItemAction.Reply) },
+                        onForward = { dispatchSelectionAction(TimelineItemAction.Forward) },
+                    )
+                } else if (!state.composerState.isFullScreen) {
                 // The inline composer is hidden while the full-screen container is showing, so only one
                 // composer (and one TextEditorState instance) is composed at a time.
-                if (!state.composerState.isFullScreen) {
                     MessagesViewComposerBottomSheetContents(
                         state = state,
                         onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
@@ -567,7 +631,14 @@ internal fun RowScope.MessagesMenuActions(
     roomCallState: RoomCallState,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
+    onSearchClick: () -> Unit = {},
 ) {
+    Icon(
+        modifier = Modifier.clickable(enabled = true, onClick = onSearchClick),
+        imageVector = CompoundIcons.Search(),
+        contentDescription = stringResource(CommonStrings.action_search),
+    )
+    Spacer(Modifier.width(8.dp))
     if (displayThreads) {
         Icon(
             modifier = Modifier.clickable(enabled = true, onClick = onThreadsListClick),
@@ -613,6 +684,7 @@ private fun MessagesViewContent(
     onCreatePollClick: () -> Unit,
     onViewAllPinnedMessagesClick: () -> Unit,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
+    roomSearchState: RoomSearchState = RoomSearchState(),
     forceJumpToBottomVisibility: Boolean,
     onSwipeToReply: (TimelineItem.Event) -> Unit,
     modifier: Modifier = Modifier,
@@ -731,6 +803,8 @@ private fun MessagesViewComposerBottomSheetContents(
     fillAvailableHeight: Boolean = false,
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    // Slightly lighter than the surface it sits on, so the composer's top edge stays visible.
+    val separatorColor = ElementTheme.colors.borderInteractiveSecondary
     when {
         state.successorRoom != null -> {
             SuccessorRoomBanner(
@@ -746,6 +820,28 @@ private fun MessagesViewComposerBottomSheetContents(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier)
+                    .then(
+                        // Inline composer: rounded top corners and a slightly translucent surface so
+                        // it reads as a card over the timeline rather than a full-width slab, with a
+                        // hairline along the top edge to separate it from the messages behind.
+                        if (fillAvailableHeight) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                                .background(ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.96f))
+                                .drawBehind {
+                                    // Inset by half the corner radius at each end so the line stops
+                                    // short of the rounded corners instead of cutting across them.
+                                    val inset = 10.dp.toPx()
+                                    drawRect(
+                                        color = separatorColor,
+                                        topLeft = Offset(inset, 0f),
+                                        size = Size(size.width - inset * 2, 1.5.dp.toPx()),
+                                    )
+                                }
+                        }
+                    )
                     .padding(contentPadding)
             ) {
                 // Do not show the identity change if user is composing a Rich message or is seeing suggestion(s).
@@ -1030,8 +1126,11 @@ internal fun MessagesViewFullScreenComposerPreview() = ElementPreview {
 @Composable
 private fun SelectionTopBar(
     count: Int,
+    canActOnOne: Boolean,
     onClose: () -> Unit,
     onCopy: () -> Unit,
+    onForward: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -1052,11 +1151,91 @@ private fun SelectionTopBar(
             style = ElementTheme.typography.fontBodyLgMedium,
             color = ElementTheme.colors.textPrimary,
         )
+        // Ordered most-used to most-dangerous, left to right: copy, forward, delete.
         IconButton(onClick = onCopy) {
             Icon(
                 imageVector = CompoundIcons.Copy(),
                 contentDescription = stringResource(CommonStrings.action_copy),
             )
         }
+        IconButton(onClick = onForward, enabled = canActOnOne) {
+            Icon(
+                imageVector = CompoundIcons.Forward(),
+                contentDescription = stringResource(CommonStrings.action_forward),
+            )
+        }
+        IconButton(onClick = onDelete, enabled = canActOnOne) {
+            Icon(
+                imageVector = CompoundIcons.Delete(),
+                contentDescription = stringResource(CommonStrings.action_remove),
+                tint = ElementTheme.colors.iconCriticalPrimary,
+            )
+        }
+    }
+}
+
+/**
+ * Stands in for the composer while messages are selected: reply on the left, forward on the right,
+ * each taking half the width. Reply needs a single message, so with several selected its half is
+ * left empty rather than letting forward slide across.
+ */
+@Composable
+private fun SelectionActionBar(
+    canReply: Boolean,
+    onReply: () -> Unit,
+    onForward: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .background(ElementTheme.colors.bgCanvasDefault),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            if (canReply) {
+                SelectionBarAction(
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = CompoundIcons.Reply(),
+                    label = stringResource(CommonStrings.action_reply),
+                    onClick = onReply,
+                )
+            }
+        }
+        SelectionBarAction(
+            modifier = Modifier.weight(1f),
+            icon = CompoundIcons.Forward(),
+            label = stringResource(CommonStrings.action_forward),
+            onClick = onForward,
+        )
+    }
+}
+
+/** One half of [SelectionActionBar]: icon and label centred in the available width. */
+@Composable
+private fun SelectionBarAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(20.dp),
+            imageVector = icon,
+            contentDescription = null,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = ElementTheme.typography.fontBodyMdMedium,
+            color = ElementTheme.colors.textPrimary,
+        )
     }
 }

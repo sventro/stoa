@@ -291,6 +291,9 @@ class MessageComposerPresenter(
                     }
                 }
                 is MessageComposerEvent.SendMessage -> {
+                    // Leave the expanded (full-screen) composer once the message is on its way;
+                    // staying expanded after a send leaves an empty editor filling the screen.
+                    isFullScreen.value = false
                     sessionCoroutineScope.sendMessage(
                         markdownTextEditorState = markdownTextEditorState,
                         richTextEditorState = richTextEditorState,

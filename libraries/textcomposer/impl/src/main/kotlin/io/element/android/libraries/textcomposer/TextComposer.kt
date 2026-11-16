@@ -55,6 +55,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInFull
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.androidutils.ui.showKeyboard
@@ -499,7 +501,10 @@ private fun StandardLayout(
     Column(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.Bottom,
-            modifier = if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier,
+            // IntrinsicSize.Min makes the row as tall as its tallest child, which is the text field
+            // once the draft wraps. That is what lets the trailing column stretch and keep the expand
+            // affordance pinned to the top instead of riding up with the growing field.
+            modifier = if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier.height(IntrinsicSize.Min),
         ) {
             when (composerMode) {
                 is MessageComposerMode.Attachment -> {
@@ -593,6 +598,8 @@ private fun StandardLayout(
             // the full-screen editor; the back arrow there collapses it.
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxHeight(),
+                verticalArrangement = if (showExpandButton) Arrangement.SpaceBetween else Arrangement.Bottom,
             ) {
                 if (showExpandButton) {
                     IconButton(
@@ -601,7 +608,7 @@ private fun StandardLayout(
                     ) {
                         Icon(
                             modifier = Modifier.size(20.dp),
-                            imageVector = CompoundIcons.FullScreen(),
+                            imageVector = Icons.Filled.OpenInFull,
                             contentDescription = stringResource(CommonStrings.a11y_expand_message_text_field),
                         )
                     }
