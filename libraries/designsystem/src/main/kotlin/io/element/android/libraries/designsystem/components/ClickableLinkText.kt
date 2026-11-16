@@ -43,6 +43,13 @@ import timber.log.Timber
 
 const val LINK_TAG = "URL"
 
+/**
+ * Tag for links DETECTED in plain text (phone numbers, emails, bare URLs) rather than authored as
+ * `<a href>`. Kept separate from [LINK_TAG] so a tap can copy the value instead of opening it, while
+ * explicit links keep opening.
+ */
+const val AUTO_LINK_TAG = "URL_AUTO"
+
 @Composable
 fun ClickableLinkText(
     text: String,
@@ -162,7 +169,7 @@ fun AnnotatedString.linkify(linkStyle: SpanStyle): AnnotatedString {
                     style = linkStyle,
                 )
                 addStringAnnotation(
-                    tag = LINK_TAG,
+                    tag = AUTO_LINK_TAG,
                     annotation = span.url,
                     start = start,
                     end = end

@@ -8,6 +8,7 @@
 package io.element.android.libraries.htmlrenderer.api.ui
 
 import android.content.ClipData
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +69,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -88,6 +90,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.components.AUTO_LINK_TAG
 import io.element.android.libraries.designsystem.components.linkify
 import io.element.android.libraries.designsystem.text.toPx
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -301,11 +304,25 @@ private fun TextBlock(
         (resolvedInlineContent + formulaContent.inlineContent).toImmutableMap()
     }
     val layoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
+    val androidContext = LocalContext.current
+    val copyLabel = stringResource(CommonStrings.action_copy_to_clipboard)
     Text(
         text = finalText,
         modifier = modifier
             .drawInlineCodeBackgrounds(finalText, layoutResult, codeBackgroundColor, codeBorderColor, LocalDensity.current)
-            .linkTapHandler(finalText, layoutResult, context),
+            .linkTapHandler(
+                finalText,
+                layoutResult,
+                context,
+                onCopy = { value ->
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, value)))
+                    }
+                    Toast.makeText(androidContext, value, Toast.LENGTH_SHORT).show()
+                },
+            ),
         style = textStyle,
         color = ElementTheme.colors.textPrimary,
         inlineContent = finalInlineContent,
@@ -781,10 +798,11 @@ private fun Modifier.linkTapHandler(
     text: AnnotatedString,
     layoutResult: State<TextLayoutResult?>,
     context: RenderContext,
+    onCopy: (value: String) -> Unit,
 ): Modifier = pointerInput(text) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = true)
-        val (url, urlText) = layoutResult.value?.urlAt(down.position, text) ?: return@awaitEachGesture
+        val hit = layoutResult.value?.urlAt(down.position, text) ?: return@awaitEachGesture
         down.consume()
 
         val longPressTimeout = viewConfiguration.longPressTimeoutMillis
@@ -812,18 +830,35 @@ private fun Modifier.linkTapHandler(
         }
 
         if (isLongPress) {
-            context.onLinkLongClick(url, urlText)
+            context.onLinkLongClick(hit.url, hit.text)
+        } else if (hit.isAutoDetected) {
+            // Values the renderer found in plain text (phone, email, bare URL) are things the reader
+            // usually wants to paste elsewhere, so a short tap copies instead of opening a dialer or
+            // browser. Authored `<a href>` links keep their open-on-tap behaviour.
+            onCopy(hit.text)
         } else {
-            context.onLinkClick(url, urlText)
+            context.onLinkClick(hit.url, hit.text)
         }
     }
 }
 
-private fun TextLayoutResult.urlAt(offset: Offset, text: AnnotatedString): Pair<String, String>? {
+private fun TextLayoutResult.urlAt(offset: Offset, text: AnnotatedString): LinkHit? {
     val position = getOffsetForPosition(offset)
-    val urlAnnotation = text.getStringAnnotations(LINK_ANNOTATION_TAG, position, position).firstOrNull() ?: return null
-    return urlAnnotation.item to text.substring(urlAnnotation.start, urlAnnotation.end)
+    text.getStringAnnotations(LINK_ANNOTATION_TAG, position, position).firstOrNull()?.let {
+        return LinkHit(url = it.item, text = text.substring(it.start, it.end), isAutoDetected = false)
+    }
+    text.getStringAnnotations(AUTO_LINK_TAG, position, position).firstOrNull()?.let {
+        return LinkHit(url = it.item, text = text.substring(it.start, it.end), isAutoDetected = true)
+    }
+    return null
 }
+
+/** A link range under the finger, and whether it was detected in plain text or authored as `<a>`. */
+private data class LinkHit(
+    val url: String,
+    val text: String,
+    val isAutoDetected: Boolean,
+)
 
 private val BlockSpacing: Dp = 8.dp
 private val ListItemSpacing: Dp = 4.dp
