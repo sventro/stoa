@@ -8,7 +8,6 @@
 
 package io.element.android.libraries.matrix.impl
 
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.zacsweers.metro.Inject
 import io.element.android.features.enterprise.api.ClientBuilderEnterpriseHook
@@ -45,7 +44,6 @@ import org.matrix.rustcomponents.sdk.SlidingSyncVersion
 import org.matrix.rustcomponents.sdk.SlidingSyncVersionBuilder
 import org.matrix.rustcomponents.sdk.use
 import timber.log.Timber
-import uniffi.matrix_sdk.SearchBackfillStrategy
 import uniffi.matrix_sdk_base.DmRoomDefinition
 import uniffi.matrix_sdk_base.MediaRetentionPolicy
 import uniffi.matrix_sdk_crypto.CollectStrategy
@@ -125,26 +123,9 @@ class RustMatrixClientFactory(
 
         client.restoreSession(sessionData.toSession())
 
-        if (isMessageSearchAvailable) {
-            // The local index only ever covered events seen since the flag was on, so history
-            // that predates it is invisible to search. This asks the SDK to build the index from
-            // stored history in the background; it resumes rather than restarting, so calling it on
-            // every start is safe.
-            Timber.tag("StoaSearch").i("Message search available; starting backfill")
-            runCatching { client.runSearchBackfill(SearchBackfillStrategy.BACKGROUND) }
-                .onSuccess { handle ->
-                    Timber.tag("StoaSearch").i("Backfill handle created")
-                    appCoroutineScope.launch(coroutineDispatchers.io) {
-                        var elapsed = 0
-                        while (!handle.isFinished() && elapsed < 180_000) {
-                            delay(5_000)
-                            elapsed += 5_000
-                        }
-                        Timber.tag("StoaSearch").i("Backfill finished=${handle.isFinished()} after ${elapsed}ms")
-                    }
-                }
-                .onFailure { Timber.tag("StoaSearch").e(it, "Could not start search backfill") }
-        }
+        // Search is served by the homeserver (ServerMessageSearch), so the SDK's local index
+        // and its backfill are not used: the backfill only re-indexes events already stored
+        // locally and returns finished immediately on a device that never indexed anything.
 
         val (anonymizedAccessToken, anonymizedRefreshToken) = client.session().anonymizedTokens()
 

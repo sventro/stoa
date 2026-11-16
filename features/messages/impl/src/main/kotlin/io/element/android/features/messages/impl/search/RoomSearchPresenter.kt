@@ -14,9 +14,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.search.ServerMessageSearch
 import io.element.android.libraries.matrix.api.search.ServerSearchResult
 import kotlinx.collections.immutable.ImmutableList
@@ -32,6 +34,8 @@ data class RoomSearchState(
     /** True when results are limited to this room; false searches every room the user is in. */
     val onlyThisRoom: Boolean = true,
     val results: ImmutableList<ServerSearchResult> = persistentListOf(),
+    /** Display names resolved lazily for the senders in [results]; absent means "not resolved yet". */
+    val senderNames: Map<UserId, String> = emptyMap(),
     val isLoading: Boolean = false,
     val endReached: Boolean = false,
     val eventSink: (RoomSearchEvent) -> Unit = {},
@@ -57,6 +61,8 @@ sealed interface RoomSearchEvent {
 class RoomSearchPresenter(
     private val roomId: RoomId,
     private val serverMessageSearch: ServerMessageSearch,
+    /** Resolves a user id to a display name; the server does not return profiles with results. */
+    private val resolveDisplayName: suspend (UserId) -> String?,
 ) {
     @Composable
     fun present(): RoomSearchState {
@@ -66,6 +72,7 @@ class RoomSearchPresenter(
         var results by remember { mutableStateOf<ImmutableList<ServerSearchResult>>(persistentListOf()) }
         var isLoading by remember { mutableStateOf(false) }
         var nextBatch by remember { mutableStateOf<String?>(null) }
+        val senderNames = remember { mutableStateMapOf<UserId, String>() }
         val scope = rememberCoroutineScope()
 
         fun runSearch(term: String, from: String?) {
@@ -79,6 +86,15 @@ class RoomSearchPresenter(
                     .onSuccess { page ->
                         results = (if (from == null) page.results else results + page.results).toImmutableList()
                         nextBatch = page.nextBatch
+                        // Names arrive one profile at a time and are cached for the session, so a
+                        // repeated sender costs nothing after the first lookup.
+                        page.results.map { it.senderId }.distinct().forEach { userId ->
+                            if (senderNames[userId] == null) {
+                                launch {
+                                    resolveDisplayName(userId)?.let { senderNames[userId] = it }
+                                }
+                            }
+                        }
                         Timber.tag("StoaSearch").i("server search '$term' -> ${page.results.size} more=${page.nextBatch != null}")
                     }
                     .onFailure { Timber.tag("StoaSearch").e(it, "server search failed") }
@@ -130,6 +146,7 @@ class RoomSearchPresenter(
             query = query,
             onlyThisRoom = onlyThisRoom,
             results = results,
+            senderNames = senderNames.toMap(),
             isLoading = isLoading,
             endReached = nextBatch == null,
             eventSink = ::handleEvent,

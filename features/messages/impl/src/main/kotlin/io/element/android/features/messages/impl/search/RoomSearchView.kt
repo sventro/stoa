@@ -140,7 +140,11 @@ fun RoomSearchView(
                 else -> {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         items(state.results, key = { it.eventId.value }) { result ->
-                            SearchResultRow(result = result, onClick = { onResultClick(result.eventId) })
+                            SearchResultRow(
+                                result = result,
+                                senderName = state.senderNames[result.senderId],
+                                onClick = { onResultClick(result.eventId) },
+                            )
                         }
                         if (!state.endReached && !state.isLoading) {
                             item {
@@ -177,10 +181,12 @@ private fun EmptySearchMessage(text: String) {
 @Composable
 private fun SearchResultRow(
     result: ServerSearchResult,
+    senderName: String?,
     onClick: () -> Unit,
 ) {
     val body = result.body.ifBlank { "(not a text message)" }
-    val sender = result.senderId.value
+    // Fall back to the id until the profile lookup lands.
+    val sender = senderName ?: result.senderId.value
     val time = remember(result.timestamp) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(result.timestamp))
     }
