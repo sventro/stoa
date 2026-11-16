@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -205,8 +206,14 @@ private fun ActionListViewContent(
     when (val target = state.target) {
         is ActionListState.Target.Loading,
         ActionListState.Target.None -> {
-            // Crashes if sheetContent size is zero
-            Box(modifier = modifier.size(1.dp))
+            // Non-zero because a zero-height sheet content crashes, but no longer a 1 dp sliver:
+            // with the drag handle gone this state is briefly on screen with nothing to grab, so
+            // it keeps a plausible height until the actions arrive.
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp)
+            )
         }
 
         is ActionListState.Target.Success -> {

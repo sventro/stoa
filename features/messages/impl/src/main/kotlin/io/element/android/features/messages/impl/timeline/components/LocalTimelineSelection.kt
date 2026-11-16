@@ -18,13 +18,18 @@ import io.element.android.libraries.matrix.api.core.EventId
  */
 @Immutable
 data class TimelineSelectionState(
-    val isActive: Boolean = false,
     val selectedEventIds: Set<EventId> = emptySet(),
     /** Toggles one event in or out of the selection; provided by the timeline that owns the state. */
     val onToggle: (EventId) -> Unit = {},
     /** True while the timeline is scrolling; a press that turns into a scroll must not select. */
     val isListScrolling: () -> Boolean = { false },
 ) {
+    /**
+     * Derived, not stored: a second boolean alongside the set is one more field that can disagree
+     * with it, and it only ever meant "the set is not empty".
+     */
+    val isActive: Boolean get() = selectedEventIds.isNotEmpty()
+
     fun isSelected(eventId: EventId?): Boolean = eventId != null && eventId in selectedEventIds
 }
 

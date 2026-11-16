@@ -201,7 +201,6 @@ fun TimelineView(
         CompositionLocalProvider(
             LocalTimelineEventRendererConfig provides composeLocalTimelineEventRendererConfig,
             LocalTimelineSelection provides TimelineSelectionState(
-                isActive = state.isSelectionMode,
                 selectedEventIds = state.selectedEventIds,
                 onToggle = { state.eventSink(TimelineEvent.ToggleSelection(it)) },
                 isListScrolling = { lazyListState.isScrollInProgress },
