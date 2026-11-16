@@ -215,7 +215,8 @@ object MessageEventBubbleDefaults {
  * `combinedClickable` invokes its long-press callback as soon as the timeout elapses, which makes an
  * action sheet appear on top of a text selection that is just beginning. Waiting for the release and
  * bailing out if the pointer moved lets the two gestures share the same press: hold still and lift to
- * open the menu, hold and drag to select text.
+ * open the menu; once a message is selected, a hold-and-drag inside it selects text (the text
+ * container is only installed while a selection is active, so from idle a drag does nothing).
  */
 private fun Modifier.longPressOnRelease(onLongPress: () -> Unit): Modifier = pointerInput(onLongPress) {
     awaitEachGesture {

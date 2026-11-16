@@ -11,6 +11,7 @@ package io.element.android.features.messages.impl
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -182,6 +183,19 @@ fun MessagesView(
     customReactionBottomSheet: @Composable () -> Unit,
 ) {
     val eventContentValidationState = LocalEventContentValidationState.current
+
+    // The room node installs an unconditional back handler that exits the room. Back is the expected
+    // dismissal for a full-screen overlay and for a modal mode, so while either is open this handler
+    // composes inside that one and wins: search closes, selection clears, the room survives.
+    val isSearchOpen = roomSearchState.isVisible
+    val isSelecting = state.timelineState.selectedEventIds.isNotEmpty()
+    BackHandler(enabled = isSearchOpen || isSelecting) {
+        if (isSearchOpen) {
+            roomSearchState.eventSink(RoomSearchEvent.Hide)
+        } else {
+            state.timelineState.eventSink(TimelineEvent.ClearSelection)
+        }
+    }
 
     OnLifecycleEvent { _, event ->
         state.voiceMessageComposerState.eventSink(VoiceMessageComposerEvent.LifecycleEvent(event))

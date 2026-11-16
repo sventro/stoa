@@ -566,7 +566,13 @@ private fun TimelineItemEventRowContent(
             interactionSource = interactionSource,
             onClick = onContentClick,
             onLongClick = onLongClick,
-            customBackgroundColor = if (isSelected) ElementTheme.colors.bgAccentSubtle else dangerousContentBubbleColor,
+            // Selection must not erase the dangerous-content signal: the checkbox and the tint
+            // shift carry the selection, so a flagged message keeps its warning colour.
+            customBackgroundColor = if (isSelected && dangerousContentBubbleColor == null) {
+                ElementTheme.colors.bgAccentSubtle
+            } else {
+                dangerousContentBubbleColor ?: if (isSelected) ElementTheme.colors.bgAccentSubtle else null
+            },
             borderColor = borderColor,
         ) {
             MessageEventBubbleContent(
