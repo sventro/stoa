@@ -102,15 +102,25 @@ def find_java_home():
     return None
 
 
+def _results_dir(module):
+    """The directory a module's JUnit XML lands in, which differs for a flavoured module."""
+    return "testFdroidDebugUnitTest" if module == "app" else "testDebugUnitTest"
+
+
 def clear_stale_results(modules):
     """Remove previous JUnit XML so the parse reflects only THIS run (fail-closed)."""
     for m in modules:
-        d = ROOT / m / "build/test-results/testDebugUnitTest"
+        d = ROOT / m / "build/test-results" / _results_dir(m)
         if d.is_dir():
             shutil.rmtree(d, ignore_errors=True)
 
 
 def gradle_task(module):
+    # The app module has two flavours, so a bare :app:testDebugUnitTest is ambiguous and the
+    # whole gate dies before running anything (gradle "Ambiguous matches"). Any commit touching
+    # app/ hit this, so the f-droid variant — the one that ships here — is named explicitly.
+    if module == "app":
+        return ":app:testFdroidDebugUnitTest"
     return ":" + module.replace("/", ":") + ":testDebugUnitTest"
 
 
@@ -137,7 +147,7 @@ def collect_results(modules):
     failures = []
     parse_errors = []
     for m in modules:
-        d = ROOT / m / "build/test-results/testDebugUnitTest"
+        d = ROOT / m / "build/test-results" / _results_dir(m)
         if not d.is_dir():
             parse_errors.append(f"no results dir for {m} (task did not run?)")
             continue
