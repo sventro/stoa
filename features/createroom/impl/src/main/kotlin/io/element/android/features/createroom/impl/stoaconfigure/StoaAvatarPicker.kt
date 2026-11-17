@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.createroom.impl.R
+import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.ListSectionHeader
 import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.coroutines.Dispatchers
@@ -460,5 +462,51 @@ private fun StoaAssetCell(
                 contentScale = ContentScale.Fit,
             )
         }
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun StoaStyleSelectorPreview() = ElementPreview {
+    Column(
+        modifier = Modifier.padding(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // The three states the selector can be in, so a golden shows the accent moving between them.
+        StoaStyleSelector(useThreeD = false, isCustomSelected = false, onFlat = {}, onThreeD = {}, onCustom = {})
+        StoaStyleSelector(useThreeD = true, isCustomSelected = false, onFlat = {}, onThreeD = {}, onCustom = {})
+        StoaStyleSelector(useThreeD = false, isCustomSelected = true, onFlat = {}, onThreeD = {}, onCustom = {})
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun StoaAvatarPreviewStatesPreview() = ElementPreview {
+    Row(
+        modifier = Modifier.padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // No emoji picked: the letter bubble derived from the room name.
+        StoaAvatarPreview(emojiCodepoint = null, emojiUseThreeD = false, customUri = null, roomName = "Stoa")
+        // A picked emoji, both variants.
+        StoaAvatarPreview(emojiCodepoint = "1f353", emojiUseThreeD = false, customUri = null, roomName = "Stoa")
+        StoaAvatarPreview(emojiCodepoint = "1f353", emojiUseThreeD = true, customUri = null, roomName = "Stoa")
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun StoaAvatarPickerRowsPreview() = ElementPreview {
+    Column(
+        modifier = Modifier.padding(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        StoaLetterBubbleCell(useThreeD = false, roomName = "Capekong", isSelected = true, onClick = {})
+        StoaEmojiGrid(
+            useThreeD = false,
+            emojis = StoaEmojiCatalog.CATEGORIES.first().emojis,
+            selectedCodepoint = "1f353",
+            onEmojiSelected = {},
+        )
     }
 }
