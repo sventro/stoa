@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -188,6 +190,18 @@ fun StoaAvatarPreview(
         useThreeD = emojiUseThreeD,
         customUri = customUri,
     )
+    // A snapshot renders whichever frame the animation is on, so a preview of this surface used to
+    // differ between runs. Inspection mode renders the settled icon instead: goldens then describe
+    // the design rather than a moment in a transition.
+    if (LocalInspectionMode.current) {
+        StoaAvatarIcon(
+            selection = selection,
+            roomName = roomName,
+            modifier = modifier.size(48.dp),
+        )
+        return
+    }
+
     AnimatedContent(
         targetState = selection,
         contentKey = { it },
@@ -205,36 +219,48 @@ fun StoaAvatarPreview(
         modifier = modifier.size(48.dp),
         label = "avatar preview",
     ) { current ->
-        val assetPath = stoaAvatarPreviewAssetPath(
-            emojiCodepoint = current.emojiCodepoint,
-            emojiUseThreeD = current.useThreeD,
-            customUri = current.customUri,
+        StoaAvatarIcon(
+            selection = current,
             roomName = roomName,
+            modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (assetPath != null) {
-                val bitmap = rememberAssetBitmap(assetPath)
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-            } else if (current.customUri != null) {
-                AsyncImage(
-                    model = current.customUri,
+    }
+}
+
+/** The icon itself, independent of how it is introduced on screen. */
+@Composable
+private fun StoaAvatarIcon(
+    selection: StoaAvatarPreviewSelection,
+    roomName: String,
+    modifier: Modifier = Modifier,
+) {
+    val assetPath = stoaAvatarPreviewAssetPath(
+        emojiCodepoint = selection.emojiCodepoint,
+        emojiUseThreeD = selection.useThreeD,
+        customUri = selection.customUri,
+        roomName = roomName,
+    )
+    Box(
+        modifier = modifier.clip(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (assetPath != null) {
+            val bitmap = rememberAssetBitmap(assetPath)
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                 )
             }
+        } else if (selection.customUri != null) {
+            AsyncImage(
+                model = selection.customUri,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }
@@ -242,6 +268,18 @@ fun StoaAvatarPreview(
 @Composable
 private fun rememberAssetBitmap(assetPath: String): ImageBitmap? {
     val context = LocalContext.current
+    // A snapshot must not race a coroutine: produceState starts null and fills on IO, so the
+    // renderer could capture the frame before the emoji arrived, which made the two previews
+    // that show a picked icon differ between runs. Inspection mode decodes inline instead.
+    if (LocalInspectionMode.current) {
+        return remember(assetPath) {
+            runCatching {
+                context.assets.open(assetPath).use { stream ->
+                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, assetPath) {
         value = withContext(Dispatchers.IO) {
             runCatching {
