@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>stoa icon render</title></head>
+<body style="margin:0;background:#111">
+<pre id="log" style="color:#ddd;font:12px monospace;padding:10px"></pre>
+<script>
+const RECEIVER = "http://127.0.0.1:8792/save?name=";
+const LAYERS = {
+  full:      "/.council/layers/full.svg",
+  background:"/.council/layers/background.svg",
+  foreground:"/.council/layers/foreground.svg",
+  monochrome:"/.council/layers/monochrome.svg",
+};
+const JOBS = [];
+for (const s of [48, 72, 96, 144, 192]) JOBS.push(["full", s]);
+JOBS.push(["full", 512]);
+for (const s of [108, 162, 216, 324, 432]) {
+  JOBS.push(["background", s]);
+  JOBS.push(["foreground", s]);
+  JOBS.push(["monochrome", s]);
+}
+
+const log = (m) => { document.getElementById("log").textContent += m + "\n"; };
+const load = (src) => new Promise((res, rej) => {
+  const i = new Image();
+  i.onload = () => res(i);
+  i.onerror = () => rej(new Error("load failed: " + src));
+  i.src = src + "?t=" + Date.now();
+});
+
+(async () => {
+  const imgs = {};
+  for (const [k, v] of Object.entries(LAYERS)) imgs[k] = await load(v);
+  const done = [];
+  for (const [layer, size] of JOBS) {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(imgs[layer], 0, 0, size, size);
+    const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+    const name = `${layer}_${size}`;
+    const r = await fetch(RECEIVER + name, { method: "POST", body: blob });
+    done.push(name + ":" + r.status);
+    log(name + " -> " + r.status + " (" + blob.size + " bytes)");
+  }
+  window.__done = true;
+  window.__count = done.length;
+  window.__summary = done.join(", ");
+})().catch(e => { window.__error = String(e); log("ERROR " + e); });
+</script>
+</body></html>
