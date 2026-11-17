@@ -79,7 +79,14 @@ fun MessageEventBubble(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     // Read here, not inside the gesture lambda: a CompositionLocal lookup is composable-only.
-    val isListScrolling = LocalTimelineSelection.current.isListScrolling
+    val selectionState = LocalTimelineSelection.current
+    val isListScrolling = selectionState.isListScrolling
+    // Once a message is selected, a long press means "select the words under my finger", not
+    // "toggle this message". Left ungated, a stationary hold selected a word (the SelectionContainer
+    // installs on isActive) and then the release toggled the message back out, which uninstalled the
+    // container and threw the highlight away before the copy toolbar could appear.
+    val isSelectionActive = selectionState.isActive
+    val currentIsSelectionActive by rememberUpdatedState(isSelectionActive)
     val clickableModifier = if (isTalkbackActive()) {
         Modifier
     } else {
@@ -95,7 +102,9 @@ fun MessageEventBubble(
             )
             .longPressOnRelease {
                 // A scroll that starts on a message would otherwise end as a still press and select it.
-                if (!isListScrolling()) {
+                // In selection mode the hold belongs to the text container, so the release must not
+                // change the message selection.
+                if (!isListScrolling() && !currentIsSelectionActive) {
                     onLongClick()
                 }
             }
