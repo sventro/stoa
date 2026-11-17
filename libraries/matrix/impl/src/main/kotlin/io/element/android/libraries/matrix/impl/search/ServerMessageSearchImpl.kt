@@ -14,11 +14,17 @@ import io.element.android.libraries.matrix.api.search.ServerMessageSearch
 import io.element.android.libraries.matrix.api.search.ServerSearchPage
 import io.element.android.libraries.matrix.api.search.ServerSearchResult
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resumeWithException
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
@@ -80,7 +86,7 @@ class ServerMessageSearchImpl(
                 .post(payload.toString().toRequestBody(jsonMediaType))
                 .build()
 
-            httpClient.newCall(request).execute().use { response ->
+            httpClient.awaitCall(request).use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     error("Search failed: HTTP ${response.code} ${body.take(200)}")
@@ -89,6 +95,30 @@ class ServerMessageSearchImpl(
             }
         }.onFailure { Timber.tag("StoaSearch").e(it, "Server search failed") }
     }
+
+/**
+ * Suspends until the response arrives, and cancels the call when the coroutine is cancelled.
+ *
+ * `execute()` blocked a dispatcher thread and paid no attention to cancellation: backing out of the
+ * search overlay while a request was in flight left it running to completion, one leaked request per
+ * back-press, and on an unreachable homeserver each one held a thread until OkHttp timed out.
+ */
+private suspend fun OkHttpClient.awaitCall(request: Request): Response = suspendCancellableCoroutine { cont ->
+    val call = newCall(request)
+    cont.invokeOnCancellation { call.cancel() }
+    call.enqueue(
+        object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                // A cancelled call lands here too; only surface the failure if anyone is still waiting.
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                cont.resume(response) { _, value, _ -> value.close() }
+            }
+        }
+    )
+}
 
     private fun parse(body: String): ServerSearchPage {
         val root = JSONObject(body)

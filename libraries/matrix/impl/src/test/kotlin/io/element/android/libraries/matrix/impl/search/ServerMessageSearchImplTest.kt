@@ -10,6 +10,13 @@ package io.element.android.libraries.matrix.impl.search
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.tests.testutils.robolectric.RobolectricTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -203,6 +210,59 @@ private fun okhttp3.Request.capture(): CapturedRequest {
     )
 }
 
+
+    /**
+     * Backing out of the search overlay cancels the coroutine; the in-flight request must die with it.
+     *
+     * The harness is a bare [ServerSocket] that accepts the connection, reads the request and then
+     * never answers. A blocking `execute()` sits there until OkHttp's read timeout no matter how
+     * early the job is cancelled, so `join()` would take the full timeout; a call that is genuinely
+     * cancelled has its socket closed and returns at once. That elapsed time is the only observable
+     * difference between the two, which is why the assertion is on it.
+     */
+    @Test
+    fun `cancelling the search cancels the in-flight request`() = runBlocking {
+        val server = ServerSocket(0)
+        val accepted = CompletableDeferred<Unit>()
+        val serverThread = thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { socket ->
+                    val reader = socket.getInputStream().bufferedReader()
+                    var line = reader.readLine()
+                    while (!line.isNullOrEmpty()) {
+                        line = reader.readLine()
+                    }
+                    accepted.complete(Unit)
+                    // Deliberately never answer: the client must give up by being cancelled.
+                    Thread.sleep(30_000)
+                }
+            }
+        }
+        try {
+            val impl = ServerMessageSearchImpl(
+                homeserverUrl = "http://127.0.0.1:${server.localPort}",
+                accessTokenProvider = { ACCESS_TOKEN },
+                dispatcher = Dispatchers.IO,
+                httpClient = OkHttpClient(),
+            )
+            val job = launch(Dispatchers.IO) {
+                impl.search(term = "wobblecraft", roomId = null, nextBatch = null, limit = 10)
+            }
+            // Wait for the request to reach the socket, so the cancel lands mid-flight.
+            withTimeout(5_000) { accepted.await() }
+
+            val startedAt = System.nanoTime()
+            job.cancel()
+            withTimeout(5_000) { job.join() }
+            val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+
+            // A 30s server read plus OkHttp's own timeout would blow past this if cancel were ignored.
+            assertThat(elapsedMs).isLessThan(4_000L)
+        } finally {
+            server.close()
+            serverThread.interrupt()
+        }
+    }
 }
 
 private const val HOMESERVER = "https://matrix.example.org"
@@ -259,4 +319,5 @@ private fun JsonObject.roomsFilter(): JsonArray {
     assertThat(rooms).isNotNull()
     assertThat(rooms).isInstanceOf(JsonArray::class.java)
     return rooms as JsonArray
+
 }
