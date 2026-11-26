@@ -25,6 +25,7 @@ import io.element.android.features.messages.impl.attachments.preview.imageeditor
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorState
 import io.element.android.features.messages.impl.attachments.video.VideoCompressionPresetSelector
 import io.element.android.features.messages.impl.attachments.video.VideoUploadEstimation
+import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.fixtures.aMediaAttachment
 import io.element.android.features.messages.test.attachments.video.FakeMediaOptimizationSelectorPresenterFactory
 import io.element.android.libraries.androidutils.file.TemporaryUriDeleter
@@ -38,6 +39,8 @@ import io.element.android.libraries.matrix.api.media.ImageInfo
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.permalink.PermalinkBuilder
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
+import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.test.A_CAPTION
 import io.element.android.libraries.matrix.test.media.FakeMediaUploadHandler
@@ -317,6 +320,27 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
                 any(),
             )
             onDoneListener.assertions().isCalledOnce()
+        }
+    }
+
+    @Test
+    fun `present - the caption is seeded from the room draft`() = runTest {
+        // FORK (Stoa): text typed before attaching was stranded in the room composer — this screen
+        // opened with an empty caption and no way to reach it. The composer saves its draft on
+        // ON_PAUSE when this screen is pushed, so the presenter reads it back and seeds the field.
+        val draftService = FakeComposerDraftService().apply {
+            loadDraftLambda = { _, _, _ ->
+                ComposerDraft(plainText = A_CAPTION, htmlText = null, draftType = ComposerDraftType.NewMessage)
+            }
+        }
+        val presenter = createAttachmentsPreviewPresenter(draftService = draftService)
+        presenter.test {
+            skipItems(1)
+            val initialState = awaitItem()
+            advanceUntilIdle()
+            assertThat(initialState.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEqualTo(A_CAPTION)
+            // The seeded text lands through a state write, which emits a further item.
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -941,6 +965,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             ),
         ),
         room: JoinedRoom = FakeJoinedRoom(),
+        draftService: FakeComposerDraftService = FakeComposerDraftService(),
         timelineMode: Timeline.Mode = Timeline.Mode.Live,
         permalinkBuilder: PermalinkBuilder = FakePermalinkBuilder(),
         mediaPreProcessor: MediaPreProcessor = FakeMediaPreProcessor(),
@@ -999,6 +1024,8 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             videoCompressionPresetSelector = videoCompressionPresetSelector,
             timelineMode = timelineMode,
             inReplyToEventId = null,
+            roomId = room.roomId,
+            draftService = draftService,
             mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
         )
     }

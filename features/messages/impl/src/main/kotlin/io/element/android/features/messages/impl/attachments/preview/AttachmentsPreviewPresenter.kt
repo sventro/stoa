@@ -57,6 +57,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.element.android.features.messages.impl.draft.ComposerDraftService
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
+import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import timber.log.Timber
 import java.io.File
 
@@ -66,6 +70,8 @@ class AttachmentsPreviewPresenter(
     @Assisted private val onDoneListener: OnDoneListener,
     @Assisted private val timelineMode: Timeline.Mode,
     @Assisted private val inReplyToEventId: EventId?,
+    @Assisted private val roomId: RoomId,
+    private val draftService: ComposerDraftService,
     mediaSenderFactory: MediaSenderFactory,
     private val permalinkBuilder: PermalinkBuilder,
     private val temporaryUriDeleter: TemporaryUriDeleter,
@@ -83,6 +89,7 @@ class AttachmentsPreviewPresenter(
             timelineMode: Timeline.Mode,
             onDoneListener: OnDoneListener,
             inReplyToEventId: EventId?,
+            roomId: RoomId,
         ): AttachmentsPreviewPresenter
     }
 
@@ -92,6 +99,11 @@ class AttachmentsPreviewPresenter(
     )
 
     private val mediaSender = mediaSenderFactory.create(timelineMode)
+
+    // The draft this screen took the caption from, or null when it opened with nothing to carry.
+    // Only a consumed draft is cleared on send: an Edit or Reply draft was never used as a caption
+    // here, so wiping it would silently throw away work the user still has pending.
+    private var seededDraft: ComposerDraft? = null
 
     @Composable
     override fun present(): AttachmentsPreviewState {
@@ -107,6 +119,18 @@ class AttachmentsPreviewPresenter(
         var editedTempFiles by remember { mutableStateOf<Map<Int, File>>(emptyMap()) }
 
         val markdownTextEditorState = rememberMarkdownTextEditorState(initialText = null, initialFocus = false)
+        // FORK (Stoa): the caption starts as whatever was already typed in the room. MessagesNode
+        // saves the composer draft on ON_PAUSE when this screen is pushed, so the text is sitting in
+        // the draft service by the time this composes — read it here instead of opening empty, which
+        // used to force the user to retype the message or copy it out and paste it back.
+        LaunchedEffect(Unit) {
+            val draft = draftService.loadDraft(roomId = roomId, threadRoot = null, isVolatile = false)
+            val plainText = draft?.plainText
+            if (draft?.draftType == ComposerDraftType.NewMessage && !plainText.isNullOrBlank()) {
+                seededDraft = draft
+                markdownTextEditorState.text.update(plainText, true)
+            }
+        }
         val textEditorState by rememberUpdatedState(
             TextEditorState.Markdown(markdownTextEditorState)
         )
@@ -549,6 +573,15 @@ class AttachmentsPreviewPresenter(
         onSuccess = {
             mediaUploadInfos.forEach { cleanUp(it) }
             sendActionState.value = SendActionState.Done
+            // FORK (Stoa): the caption came out of this room's draft (see the seeding LaunchedEffect
+            // in present()), so the draft is cleared now that it has actually gone out. Leaving it
+            // would restore the same text into the composer on the way back and invite a second send.
+            if (seededDraft != null) {
+                runCatching {
+                    draftService.updateDraft(roomId = roomId, threadRoot = null, draft = null, isVolatile = false)
+                }
+                seededDraft = null
+            }
             onDoneListener()
         },
         onFailure = { error ->

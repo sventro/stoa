@@ -28,6 +28,7 @@ import io.element.android.libraries.architecture.inputs
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.mediaviewer.api.local.LocalMediaRenderer
 import kotlinx.collections.immutable.ImmutableList
@@ -41,6 +42,7 @@ class AttachmentsPreviewNode(
     private val localMediaRenderer: LocalMediaRenderer,
     private val sessionId: SessionId,
     private val enterpriseService: EnterpriseService,
+    private val room: JoinedRoom,
 ) : Node(buildContext, plugins = plugins) {
     data class Inputs(
         val attachments: ImmutableList<Attachment>,
@@ -59,6 +61,9 @@ class AttachmentsPreviewNode(
         timelineMode = inputs.timelineMode,
         onDoneListener = onDoneListener,
         inReplyToEventId = inputs.inReplyToEventId,
+        // FORK (Stoa): the caption is seeded from this room's composer draft, so the presenter
+        // needs to know which room it is standing in for.
+        roomId = room.roomId,
     )
 
     @Composable
