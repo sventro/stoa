@@ -16,6 +16,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.Selection
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import androidx.core.widget.addTextChangedListener
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.androidutils.ui.showKeyboard
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.textcomposer.ElementRichTextEditorStyle
 import io.element.android.libraries.textcomposer.mentions.LocalMentionSpanUpdater
@@ -145,6 +147,15 @@ fun MarkdownTextInput(
                         arrayOf("image/*"),
                         ReceiveUriContentListener { onSelectRichContent(it) }
                     )
+                }
+                setOnTouchListener { _, event ->
+                    // FORK (Stoa): a tap on an already-focused field emits no focus-change event, so
+                    // a field whose IME never attached stays dead until the app is restarted. Re-issue
+                    // the show on every touch-down; when the keyboard is already up this is a no-op.
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN && hasFocus()) {
+                        post { showKeyboard() }
+                    }
+                    false
                 }
                 state.requestFocusAction = { this.requestFocus() }
             }

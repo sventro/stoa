@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 fun View.hideKeyboard() {
@@ -82,23 +83,29 @@ fun View.isKeyboardVisible(): Boolean {
     return imm?.isAcceptingText == true
 }
 
-suspend fun View.awaitWindowFocus() = suspendCancellableCoroutine { continuation ->
-    if (hasWindowFocus()) {
-        continuation.resume(Unit)
-    } else {
-        val listener = object : ViewTreeObserver.OnWindowFocusChangeListener {
-            override fun onWindowFocusChanged(hasFocus: Boolean) {
-                if (hasFocus) {
-                    viewTreeObserver.removeOnWindowFocusChangeListener(this)
-                    continuation.resume(Unit)
+// FORK (Stoa): bounded. An unbounded wait parked SoftKeyboardEffect forever whenever a window-focus
+// event never arrived, leaving the composer focused with no IME attached — and the effect only
+// re-armed on a composerMode / showTextFormatting change, so the state stuck. On timeout the caller
+// proceeds to request focus and show the keyboard anyway instead of suspending silently.
+suspend fun View.awaitWindowFocus(timeout: Duration = 1.seconds) = withTimeoutOrNull(timeout) {
+    suspendCancellableCoroutine { continuation ->
+        if (hasWindowFocus()) {
+            continuation.resume(Unit)
+        } else {
+            val listener = object : ViewTreeObserver.OnWindowFocusChangeListener {
+                override fun onWindowFocusChanged(hasFocus: Boolean) {
+                    if (hasFocus) {
+                        viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                        continuation.resume(Unit)
+                    }
                 }
             }
-        }
 
-        viewTreeObserver.addOnWindowFocusChangeListener(listener)
+            viewTreeObserver.addOnWindowFocusChangeListener(listener)
 
-        continuation.invokeOnCancellation {
-            viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+            continuation.invokeOnCancellation {
+                viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+            }
         }
     }
 }

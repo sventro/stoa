@@ -278,6 +278,25 @@ class MessageComposerPresenter(
             }
         }
 
+        // FORK (Stoa): the one insert path for the command menu. Replaces the composer with the
+        // command plus a trailing space (ruling 3) and bumps its usage count, unconditionally —
+        // the menu has no active `currentSuggestion`, which is exactly why routing a menu pick
+        // through InsertSuggestion was a silent no-op in markdown mode.
+        fun insertCommandFromMenu(command: String) {
+            menuOpen = false
+            suggestions.clear()
+            slashCommandService.recordUsage(command)
+            if (showTextFormatting) {
+                localCoroutineScope.launch {
+                    richTextEditorState.setMarkdown("$command ")
+                }
+            } else {
+                markdownTextEditorState.text.update("$command ", true)
+                val length = command.length + 1
+                markdownTextEditorState.selection = IntRange(length, length)
+            }
+        }
+
         fun handleEvent(event: MessageComposerEvent) {
             when (event) {
                 MessageComposerEvent.ToggleFullScreenState -> isFullScreen.value = !isFullScreen.value
@@ -383,7 +402,13 @@ class MessageComposerPresenter(
                     suggestionSearchTrigger.value = event.suggestion
                 }
                 is MessageComposerEvent.InsertSuggestion -> {
-                    localCoroutineScope.launch {
+                    val resolved = event.resolvedSuggestion
+                    if (menuOpen && resolved is ResolvedSuggestion.Command) {
+                        // A pick from the command menu: it opens the same overlay the '/'
+                        // autocomplete uses but never sets `currentSuggestion`, so without this
+                        // branch the tap fell through the markdown guard below and did nothing.
+                        insertCommandFromMenu(resolved.command.command)
+                    } else localCoroutineScope.launch {
                         if (showTextFormatting) {
                             when (val suggestion = event.resolvedSuggestion) {
                                 is ResolvedSuggestion.AtRoom -> {
@@ -436,22 +461,7 @@ class MessageComposerPresenter(
                     }
                 }
                 is MessageComposerEvent.InsertMenuCommand -> {
-                    menuOpen = false
-                    // Menu insert REPLACES composer content with the command and a trailing space
-                    // (ruling 3), unconditionally — no active currentSuggestion is needed.
-                    if (showTextFormatting) {
-                        localCoroutineScope.launch {
-                            richTextEditorState.setMarkdown("${event.command.command} ")
-                            slashCommandService.recordUsage(event.command.command)
-                            suggestions.clear()
-                        }
-                    } else {
-                        markdownTextEditorState.text.update("${event.command.command} ", true)
-                        val length = event.command.command.length + 1
-                        markdownTextEditorState.selection = IntRange(length, length)
-                        slashCommandService.recordUsage(event.command.command)
-                        suggestions.clear()
-                    }
+                    insertCommandFromMenu(event.command.command)
                 }
                 MessageComposerEvent.SaveDraft -> {
                     val draft = createDraftFromState(markdownTextEditorState, richTextEditorState)

@@ -191,7 +191,14 @@ fun TextComposer(
                             ) {
                                 coroutineScope.launch {
                                     state.requestFocus()
-                                    view.showKeyboard()
+                                    // FORK (Stoa): requestFocus() is asynchronous, so showing the
+                                    // IME in the same breath can be dropped silently — leaving a
+                                    // focused field with no keyboard and no retry, because an
+                                    // already-focused field emits no focus-change event. Post the
+                                    // show after focus lands, the way SoftKeyboardEffect does.
+                                    view.post {
+                                        (view.findFocus() ?: view).showKeyboard()
+                                    }
                                 }
                             }
                             .semantics {

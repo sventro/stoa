@@ -1321,6 +1321,37 @@ class MessageComposerPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - a menu pick arriving as InsertSuggestion replaces the composer text`() = runTest {
+        // The overlay emits InsertSuggestion for BOTH surfaces: the '/' autocomplete and the menu.
+        // This is the shape the UI actually sends, so the menu is only covered when a Command pick
+        // with no active currentSuggestion is routed through the menu insert. The test above sends
+        // InsertMenuCommand directly, which no production caller does — that gap is why a dead menu
+        // stayed green for weeks.
+        val recordUsage = lambdaRecorder<String, Unit> { }
+        val command = SlashCommandSuggestion("/status", null, "Show session, model, token, and context info")
+        val slashCommandService = FakeSlashCommandService(
+            getSuggestionsResult = { _, _ -> listOf(command) },
+            recordUsageResult = { recordUsage(it) },
+        )
+        val presenter = createPresenter(
+            slashCommandService = slashCommandService,
+            isRichTextEditorEnabled = false,
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.eventSink(MessageComposerEvent.OpenCommandMenu)
+            advanceUntilIdle()
+            initialState.eventSink(MessageComposerEvent.InsertSuggestion(ResolvedSuggestion.Command(command)))
+            advanceUntilIdle()
+            val permalinkBuilder = FakePermalinkBuilder()
+            assertThat(initialState.textEditorState.messageMarkdown(permalinkBuilder)).isEqualTo("/status ")
+            recordUsage.assertions().isCalledOnce().with(value("/status"))
+            assertThat(expectMostRecentItem().suggestions).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `present - send messages with intentional mentions`() = runTest {
