@@ -9,6 +9,7 @@
 package io.element.android.libraries.textcomposer.components.markdown
 
 import android.content.ClipData
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
@@ -16,6 +17,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.Selection
 import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -149,11 +151,17 @@ fun MarkdownTextInput(
                     )
                 }
                 setOnTouchListener { _, event ->
-                    // FORK (Stoa): a tap on an already-focused field emits no focus-change event, so
-                    // a field whose IME never attached stays dead until the app is restarted. Re-issue
-                    // the show on every touch-down; when the keyboard is already up this is a no-op.
+                    // FORK (Stoa): a tap on an already-focused field emits no focus-change event, so a
+                    // field whose IME never attached stays dead until the room is rebuilt. Two things
+                    // are needed, not one: show() alone is inert when the input connection the IME is
+                    // bound to is gone, so tear that connection down and re-create it first, then ask
+                    // for the keyboard. When everything is already healthy both calls are inert.
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && hasFocus()) {
-                        post { showKeyboard() }
+                        post {
+                            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                                ?.restartInput(this)
+                            showKeyboard()
+                        }
                     }
                     false
                 }
