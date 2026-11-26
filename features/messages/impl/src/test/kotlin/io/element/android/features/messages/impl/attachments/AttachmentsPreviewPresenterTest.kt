@@ -25,6 +25,7 @@ import io.element.android.features.messages.impl.attachments.preview.imageeditor
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorState
 import io.element.android.features.messages.impl.attachments.video.VideoCompressionPresetSelector
 import io.element.android.features.messages.impl.attachments.video.VideoUploadEstimation
+import io.element.android.features.messages.impl.draft.ComposerDraftConsumptionTracker
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.fixtures.aMediaAttachment
 import io.element.android.features.messages.test.attachments.video.FakeMediaOptimizationSelectorPresenterFactory
@@ -1026,6 +1027,7 @@ class AttachmentsPreviewPresenterTest : RobolectricTest() {
             inReplyToEventId = null,
             roomId = room.roomId,
             draftService = draftService,
+            draftConsumptionTracker = ComposerDraftConsumptionTracker(),
             mediaOptimizationConfigProvider = mediaOptimizationConfigProvider,
         )
     }

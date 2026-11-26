@@ -40,4 +40,6 @@ sealed interface MessageComposerEvent {
     data class InsertMenuCommand(val command: SlashCommandSuggestion) : MessageComposerEvent
     data object SaveDraft : MessageComposerEvent
     data object ClearSlashError : MessageComposerEvent
+    // FORK (Stoa): sent when the room resumes after an attachment send that consumed the draft.
+    data object ClearConsumedCaption : MessageComposerEvent
 }

@@ -57,6 +57,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.element.android.features.messages.impl.draft.ComposerDraftConsumptionTracker
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
@@ -72,6 +73,7 @@ class AttachmentsPreviewPresenter(
     @Assisted private val inReplyToEventId: EventId?,
     @Assisted private val roomId: RoomId,
     private val draftService: ComposerDraftService,
+    private val draftConsumptionTracker: ComposerDraftConsumptionTracker,
     mediaSenderFactory: MediaSenderFactory,
     private val permalinkBuilder: PermalinkBuilder,
     private val temporaryUriDeleter: TemporaryUriDeleter,
@@ -313,6 +315,27 @@ class AttachmentsPreviewPresenter(
                     // If we couldn't send the pre-processed media, remove it
                     mediaSender.cleanUp()
                     ongoingSendAttachmentJob.value?.cancel()
+
+                    // FORK (Stoa): the caption came out of the room's draft, and the draft store
+                    // clears a draft when it is read — so put the text back before leaving. Without
+                    // this, attaching a second time opens with an empty caption even though the
+                    // message is still sitting in the composer.
+                    if (seededDraft != null) {
+                        seededDraft = null
+                        val caption = markdownTextEditorState.getMessageMarkdown(permalinkBuilder)
+                        if (caption.isNotBlank()) {
+                            sessionCoroutineScope.launch {
+                                runCatching {
+                                    draftService.updateDraft(
+                                        roomId = roomId,
+                                        threadRoot = null,
+                                        draft = ComposerDraft(caption, null, ComposerDraftType.NewMessage),
+                                        isVolatile = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // Dismiss the screen
                     dismiss(
@@ -581,6 +604,9 @@ class AttachmentsPreviewPresenter(
                     draftService.updateDraft(roomId = roomId, threadRoot = null, draft = null, isVolatile = false)
                 }
                 seededDraft = null
+                // The room composer still holds this text in its editor state; this is the signal
+                // that clears it when the room resumes.
+                draftConsumptionTracker.markConsumed(roomId)
             }
             onDoneListener()
         },

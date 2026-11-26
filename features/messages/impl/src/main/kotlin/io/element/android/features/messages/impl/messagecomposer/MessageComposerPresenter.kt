@@ -37,6 +37,7 @@ import io.element.android.features.location.api.LocationService
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
+import io.element.android.features.messages.impl.draft.ComposerDraftConsumptionTracker
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -147,6 +148,7 @@ class MessageComposerPresenter(
     private val contentScannerService: ContentScannerService,
     private val contentValidationCache: EventContentValidationCache,
     private val agentClusterMembership: AgentClusterMembership,
+    private val draftConsumptionTracker: ComposerDraftConsumptionTracker,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -462,6 +464,16 @@ class MessageComposerPresenter(
                 }
                 is MessageComposerEvent.InsertMenuCommand -> {
                     insertCommandFromMenu(event.command.command)
+                }
+                MessageComposerEvent.ClearConsumedCaption -> {
+                    // FORK (Stoa): the attachment screen took this room's draft as its caption and
+                    // sent it. The editor state survived underneath, so clear it here — the stored
+                    // draft alone does not reach this screen.
+                    if (draftConsumptionTracker.consume(room.roomId)) {
+                        localCoroutineScope.launch {
+                            setText("", markdownTextEditorState, richTextEditorState)
+                        }
+                    }
                 }
                 MessageComposerEvent.SaveDraft -> {
                     val draft = createDraftFromState(markdownTextEditorState, richTextEditorState)

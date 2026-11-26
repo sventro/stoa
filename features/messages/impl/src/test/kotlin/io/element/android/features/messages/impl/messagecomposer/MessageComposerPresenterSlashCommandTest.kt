@@ -17,6 +17,7 @@ import io.element.android.features.location.test.FakeLocationService
 import io.element.android.features.home.api.AgentClusterMembership
 import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
+import io.element.android.features.messages.impl.draft.ComposerDraftConsumptionTracker
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
@@ -327,6 +328,7 @@ class MessageComposerPresenterSlashCommandTest {
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
         agentClusterMembership = agentClusterMembership,
+        draftConsumptionTracker = ComposerDraftConsumptionTracker(),
     ).apply {
         isTesting = true
         showTextFormatting = isRichTextEditorEnabled

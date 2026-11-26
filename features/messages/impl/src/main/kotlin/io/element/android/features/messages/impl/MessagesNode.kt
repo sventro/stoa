@@ -118,7 +118,8 @@ class MessagesNode(
     private val roomSearchPresenter = RoomSearchPresenter(
         roomId = room.roomId,
         serverMessageSearch = matrixClient.serverMessageSearch,
-        resolveDisplayName = { userId -> matrixClient.getProfile(userId).getOrNull()?.displayName },
+        resolveDisplayName = { userId -> matrixClient.getProfile(userId).getOrNull()?.displayName },
+
         resolveRoomName = { roomId -> matrixClient.getRoomInfo(roomId).getOrNull()?.name },
     )
     private val callback: Callback = callback()
@@ -295,6 +296,10 @@ class MessagesNode(
             OnLifecycleEvent { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_PAUSE -> state.composerState.eventSink(MessageComposerEvent.SaveDraft)
+                    // FORK (Stoa): an attachment sent from the preview took the draft as its caption
+                    // and sent it, but this screen's editor still holds the text — nothing re-reads
+                    // the draft on return. The preview marks the room; clear it here.
+                    Lifecycle.Event.ON_RESUME -> state.composerState.eventSink(MessageComposerEvent.ClearConsumedCaption)
                     else -> Unit
                 }
             }

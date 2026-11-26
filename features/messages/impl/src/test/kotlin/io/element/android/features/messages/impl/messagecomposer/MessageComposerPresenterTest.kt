@@ -26,6 +26,7 @@ import io.element.android.features.messages.impl.FakeMessagesNavigator
 import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.draft.ComposerDraftService
+import io.element.android.features.messages.impl.draft.ComposerDraftConsumptionTracker
 import io.element.android.features.messages.impl.draft.FakeComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
@@ -1264,6 +1265,24 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - a consumed caption clears the composer text`() = runTest {
+        // FORK (Stoa): the attachment preview marks the room when the draft it took as its caption
+        // has actually been sent. The composer still holds that text in its editor state, because
+        // the state survives underneath the preview — this event is the only thing that reaches it.
+        val tracker = ComposerDraftConsumptionTracker()
+        val presenter = createPresenter(draftConsumptionTracker = tracker)
+        presenter.test {
+            val initialState = awaitFirstItem()
+            initialState.textEditorState.setMarkdown(A_MESSAGE)
+            tracker.markConsumed(A_ROOM_ID)
+            initialState.eventSink(MessageComposerEvent.ClearConsumedCaption)
+            advanceUntilIdle()
+            assertThat(initialState.textEditorState.messageMarkdown(FakePermalinkBuilder())).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `present - command menu button hidden when not an agent cluster member`() = runTest {
         // Default fake reports no cluster membership -> a human 1:1 DM shows nothing (ruling 7 / F-6).
         val presenter = createPresenter(agentClusterMembership = FakeAgentClusterMembership(isMember = false))
@@ -1790,6 +1809,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         slashCommandService: SlashCommandService = FakeSlashCommandService(),
         featureFlagService: FakeFeatureFlagService = FakeFeatureFlagService(),
         agentClusterMembership: AgentClusterMembership = FakeAgentClusterMembership(),
+        draftConsumptionTracker: ComposerDraftConsumptionTracker = ComposerDraftConsumptionTracker(),
     ) = MessageComposerPresenter(
         navigator = navigator,
         sessionCoroutineScope = this,
@@ -1837,6 +1857,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         contentScannerService = { _, _ -> },
         contentValidationCache = InMemoryEventContentValidationCache(),
         agentClusterMembership = agentClusterMembership,
+        draftConsumptionTracker = draftConsumptionTracker,
     ).apply {
         isTesting = true
         showTextFormatting = isRichTextEditorEnabled
