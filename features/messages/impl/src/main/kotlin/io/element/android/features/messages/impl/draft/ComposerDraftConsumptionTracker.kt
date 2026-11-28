@@ -8,8 +8,13 @@
 package io.element.android.features.messages.impl.draft
 
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.RoomId
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * FORK (Stoa): the one-shot signal that a room's composer draft was taken as an attachment caption
@@ -23,16 +28,27 @@ import java.util.concurrent.ConcurrentHashMap
  * In-memory and one-shot by design: a mark that is never consumed (the room element was torn down
  * instead of resumed) would otherwise clear a draft the user later typed into that room.
  */
+// [SingleIn] is LOAD-BEARING: without it Metro hands every injection site its own instance, so the
+// preview marks one object, the composer reads another, and the clear silently never happens. A test
+// that passes its own tracker cannot catch that — it supplies the shared instance the graph was
+// supposed to provide.
+@SingleIn(RoomScope::class)
 @Inject
 class ComposerDraftConsumptionTracker {
-    private val consumedRooms = ConcurrentHashMap.newKeySet<String>()
+    private val markedAt = ConcurrentHashMap<String, TimeSource.Monotonic.ValueTimeMark>()
+    private val timeSource = TimeSource.Monotonic
 
-    fun markConsumed(roomId: RoomId) {
-        consumedRooms.add(roomId.value)
+    fun markConsumed(roomId: RoomId, now: TimeSource.Monotonic.ValueTimeMark = timeSource.markNow()) {
+        markedAt[roomId.value] = now
     }
 
     /**
-     * Returns true once per mark, so the composer clears exactly once and a later resume is inert.
+     * Returns true once per unexpired mark, so the composer clears exactly once and a later resume is
+     * inert. Marks expire because a mark that outlived its send would clear text the user typed
+     * afterwards, and losing the user's draft is worse than never clearing it.
      */
-    fun consume(roomId: RoomId): Boolean = consumedRooms.remove(roomId.value)
+    fun consume(roomId: RoomId, maxAge: Duration = 60.seconds): Boolean {
+        val mark = markedAt.remove(roomId.value) ?: return false
+        return mark.elapsedNow() <= maxAge
+    }
 }
