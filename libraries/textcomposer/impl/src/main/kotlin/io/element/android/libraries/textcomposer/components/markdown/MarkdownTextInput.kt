@@ -155,12 +155,20 @@ fun MarkdownTextInput(
                     // field whose IME never attached stays dead until the room is rebuilt. Two things
                     // are needed, not one: show() alone is inert when the input connection the IME is
                     // bound to is gone, so tear that connection down and re-create it first, then ask
-                    // for the keyboard. When everything is already healthy both calls are inert.
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN && hasFocus()) {
+                    // for the keyboard. Guarded on isAcceptingText, so a healthy keyboard is never
+                    // reset mid-word, and NOT gated on hasFocus: if focus sits on another view, that
+                    // guard would skip the only code that could fix this.
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                         post {
-                            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
-                                ?.restartInput(this)
-                            showKeyboard()
+                            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                            // Healthy path: the IME is already accepting text for this field, so leave
+                            // it alone — restarting then would drop the word the IME is composing.
+                            // Everything below runs only for the broken state this guard exists for.
+                            if (imm?.isAcceptingText != true) {
+                                requestFocus()
+                                imm?.restartInput(this)
+                                showKeyboard()
+                            }
                         }
                     }
                     false
