@@ -1371,6 +1371,41 @@ class MessageComposerPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - the palette reopens after a menu pick`() = runTest {
+        // The suggestion list is filled FROM suggestionSearchTrigger, and that trigger is a
+        // MutableStateFlow. A menu pick clears the list; if it leaves the trigger holding the last
+        // value, the '/' the field emits next is an EQUAL Suggestion and the flow drops it, so
+        // nothing re-resolves and the menu never comes back until the process is restarted.
+        val command = SlashCommandSuggestion("/status", null, "Show session, model, token, and context info")
+        val slashCommandService = FakeSlashCommandService(
+            getSuggestionsResult = { _, _ -> listOf(command) },
+        )
+        val presenter = createPresenter(
+            slashCommandService = slashCommandService,
+            isRichTextEditorEnabled = false,
+        )
+        presenter.test {
+            val initialState = awaitFirstItem()
+            // Types '/': the field emits an empty Command suggestion, which the palette resolves.
+            initialState.eventSink(MessageComposerEvent.SuggestionReceived(Suggestion(0, 1, SuggestionType.Command, "")))
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().suggestions).containsExactly(ResolvedSuggestion.Command(command))
+
+            // Picks that command from the hamburger menu: the list is cleared and the field rewritten.
+            initialState.eventSink(MessageComposerEvent.OpenCommandMenu)
+            advanceUntilIdle()
+            initialState.eventSink(MessageComposerEvent.InsertSuggestion(ResolvedSuggestion.Command(command)))
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().suggestions).isEmpty()
+
+            // Clears the field and types '/' again — exactly the same suggestion value as before.
+            initialState.eventSink(MessageComposerEvent.SuggestionReceived(Suggestion(0, 1, SuggestionType.Command, "")))
+            advanceUntilIdle()
+            assertThat(expectMostRecentItem().suggestions).containsExactly(ResolvedSuggestion.Command(command))
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `present - send messages with intentional mentions`() = runTest {

@@ -287,6 +287,12 @@ class MessageComposerPresenter(
         fun insertCommandFromMenu(command: String) {
             menuOpen = false
             suggestions.clear()
+            // FORK (Stoa): the list is filled FROM this trigger, and a MutableStateFlow drops an
+            // equal value. Clearing the list without clearing the trigger leaves the next '/'
+            // from the field (an identical Suggestion) unresolved, so the menu never returns until
+            // the process restarts. The '/'-driven insert path already resets it; this one is the
+            // menu's, and it is the path that also rewrites the text.
+            suggestionSearchTrigger.value = null
             slashCommandService.recordUsage(command)
             if (showTextFormatting) {
                 localCoroutineScope.launch {
