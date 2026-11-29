@@ -702,12 +702,9 @@ private fun FullScreenLayout(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                // Leave room so the draft never runs underneath the control bar.
-                .padding(bottom = 64.dp),
-        ) {
+        // No bottom reservation: the overlay's own Column ends this slot where the control bar
+        // starts, so padding the field here only opened a dead band above the buttons.
+        Box(modifier = Modifier.fillMaxSize()) {
             textInput()
         }
         // The control bar lives in the full-screen overlay (MessagesView), which lays out its own

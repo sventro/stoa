@@ -932,9 +932,9 @@ private fun FullScreenComposerOverlay(
                     .shadow(10.dp)
                     .background(ElementTheme.colors.bgCanvasDefault)
                     .align(Alignment.BottomStart)
-                    // ponytail: the bottom cluster (send button) is ~52dp tall; float the picker just
-                    // above it. If that cluster height changes, this offset must be updated too.
-                    .padding(bottom = 52.dp)
+                    // The picker's slot ends where the control bar begins, so it needs no bottom
+                    // offset — and an empty LazyColumn therefore measures zero instead of leaving
+                    // a shadowed 52dp strip parked above the buttons.
                     .heightIn(max = 230.dp),
                 roomId = state.roomId,
                 roomName = state.roomName,
