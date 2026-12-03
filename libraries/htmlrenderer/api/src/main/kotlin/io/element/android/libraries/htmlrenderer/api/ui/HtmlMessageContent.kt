@@ -518,6 +518,11 @@ private fun TableLayout(
     SubcomposeLayout(modifier = modifier) { constraints ->
         val rowCount = node.rows.size
         val columnCount = node.columnAlignments.size
+        if (rowCount == 0 || columnCount == 0) {
+            // A table can arrive with rows that hold no cells (e.g. <table><tr></tr></table>). There is
+            // nothing to lay out, and columnWidths[columnCount - 1] below would be index -1.
+            return@SubcomposeLayout layout(0, 0) { }
+        }
 
         // Measure each cell's max intrinsic width (its unbroken content width) once.
         val intrinsicWidths = Array(rowCount) { row ->

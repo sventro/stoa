@@ -121,7 +121,9 @@ fun ClickableLinkText(
                 val linkUrlAnnotations = annotatedString.getLinkAnnotations(position, position)
                     .map { AnnotatedString.Range(it.item, it.start, it.end, linkAnnotationTag) }
                 val linkStringAnnotations = linkUrlAnnotations +
-                    annotatedString.getStringAnnotations(linkAnnotationTag, position, position)
+                    annotatedString.getStringAnnotations(linkAnnotationTag, position, position) +
+                    // Links detected in plain text carry AUTO_LINK_TAG, not linkAnnotationTag.
+                    annotatedString.getStringAnnotations(AUTO_LINK_TAG, position, position)
                 if (linkStringAnnotations.isEmpty()) {
                     onClick()
                 } else {

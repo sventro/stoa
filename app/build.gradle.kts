@@ -97,13 +97,13 @@ android {
                 .orNull ?: file("C:/Users/tyrell/.keystores/stoa-release.keystore")
             storePassword = providers.environmentVariable("STOA_RELEASE_STORE_PASSWORD")
                 .orElse(providers.gradleProperty("signing.stoaRelease.storePassword"))
-                .orElse(providers.gradleProperty("signing.stoaRelease.storePassword")).orNull ?: "stoa-2026-keeper"
+                .orNull
             keyAlias = providers.environmentVariable("STOA_RELEASE_KEY_ALIAS")
                 .orElse(providers.gradleProperty("signing.stoaRelease.keyAlias"))
                 .orNull ?: "stoa"
             keyPassword = providers.environmentVariable("STOA_RELEASE_KEY_PASSWORD")
                 .orElse(providers.gradleProperty("signing.stoaRelease.keyPassword"))
-                .orNull ?: "stoa-2026-keeper"
+                .orNull
         }
         register("nightly") {
             keyAlias = environmentOrGradleValue("ELEMENT_ANDROID_NIGHTLY_KEYID", "signing.element.nightly.keyId")
