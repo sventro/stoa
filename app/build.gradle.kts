@@ -89,21 +89,37 @@ android {
             storePassword = "android"
         }
         register("stoaRelease") {
-            // Self-signed owner keystore, held OUTSIDE the repo (never commit it).
-            // Path/credentials via environment or gradle.properties so CI-less local builds sign cleanly.
+            // Self-signed owner keystore, held OUTSIDE the repo (never commit it). No secret lives in
+            // this file: the password comes from the environment or a user-level gradle.properties.
+            fun secret(variable: String, property: String): String? = providers
+                .environmentVariable(variable)
+                .orElse(providers.gradleProperty(property))
+                .orNull
+            val storePw = secret("STOA_RELEASE_STORE_PASSWORD", "signing.stoaRelease.storePassword")
+            val keyPw = secret("STOA_RELEASE_KEY_PASSWORD", "signing.stoaRelease.keyPassword")
+            val wantsSignature = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true) ||
+                    it.contains("Bundle", ignoreCase = true) ||
+                    it.contains("Signing", ignoreCase = true) ||
+                    it == "build"
+            }
+            if (wantsSignature && (storePw == null || keyPw == null)) {
+                throw GradleException(
+                    "stoaRelease signing is not configured. Set STOA_RELEASE_STORE_PASSWORD and " +
+                        "STOA_RELEASE_KEY_PASSWORD, or signing.stoaRelease.storePassword and " +
+                        "signing.stoaRelease.keyPassword in ~/.gradle/gradle.properties, then rebuild. " +
+                        "Debug builds do not need them.",
+                )
+            }
             storeFile = providers.environmentVariable("STOA_RELEASE_STORE_FILE")
                 .orElse(providers.gradleProperty("signing.stoaRelease.storeFile"))
                 .map { file(it) }
-                .orNull ?: file("C:/Users/tyrell/.keystores/stoa-release.keystore")
-            storePassword = providers.environmentVariable("STOA_RELEASE_STORE_PASSWORD")
-                .orElse(providers.gradleProperty("signing.stoaRelease.storePassword"))
-                .orNull
+                .orNull ?: file(System.getProperty("user.home") + "/.keystores/stoa-release.keystore")
+            storePassword = storePw
             keyAlias = providers.environmentVariable("STOA_RELEASE_KEY_ALIAS")
                 .orElse(providers.gradleProperty("signing.stoaRelease.keyAlias"))
                 .orNull ?: "stoa"
-            keyPassword = providers.environmentVariable("STOA_RELEASE_KEY_PASSWORD")
-                .orElse(providers.gradleProperty("signing.stoaRelease.keyPassword"))
-                .orNull
+            keyPassword = keyPw
         }
         register("nightly") {
             keyAlias = environmentOrGradleValue("ELEMENT_ANDROID_NIGHTLY_KEYID", "signing.element.nightly.keyId")
