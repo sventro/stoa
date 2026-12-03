@@ -112,3 +112,14 @@ lint/tmp/
 .DS_Store
 
 checkouts/**
+
+# Council working material — briefs, diagnoses, scratch copies, logs.
+# Tracked deliverables inside .council/ stay tracked and still show diffs;
+# a NEW deliverable there needs `git add -f`.
+/.council/
+
+# Agent planning scratch
+/.hermes/
+
+# Generated verification screenshots
+design/verify-*.png
