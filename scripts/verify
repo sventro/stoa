@@ -130,7 +130,10 @@ def run_gradle(tasks, java_home):
         env["JAVA_HOME"] = java_home
         env["PATH"] = str(Path(java_home) / "bin") + os.pathsep + env.get("PATH", "")
     is_windows = os.name == "nt"
-    launcher = "gradlew.bat" if is_windows else "./gradlew"
+    # Absolute path, not a bare name: Windows only resolves a bare `gradlew.bat` via the
+    # current directory, and cmd.exe skips that lookup when NoDefaultCurrentDirectoryInExePath
+    # is set (Hermes sets it). The gate then dies with "'gradlew.bat' is not recognized".
+    launcher = str(ROOT / "gradlew.bat") if is_windows else "./gradlew"
     # On Windows a .bat must run through cmd; on POSIX run the shell script directly.
     cmd = [launcher, *tasks, "--continue", "--console=plain"]
     print(f"  {BOLD}Running:{RESET} {' '.join(cmd)}\n")
