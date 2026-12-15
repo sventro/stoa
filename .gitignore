@@ -123,3 +123,6 @@ checkouts/**
 
 # Generated verification screenshots
 design/verify-*.png
+
+# Serena agent state (language-server cache, local project binding)
+.serena/
