@@ -1,4 +1,0 @@
-# Local scratch for the council-of-agents build workflow. Committed only where a
-# deliverable (spec, spike evidence, probe scripts) must be auditable by name;
-# never commit credentials.
-stoa-spike-token.json

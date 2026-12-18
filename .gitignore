@@ -113,10 +113,13 @@ lint/tmp/
 
 checkouts/**
 
-# Council working material — briefs, diagnoses, scratch copies, logs.
-# Tracked deliverables inside .council/ stay tracked and still show diffs;
-# a NEW deliverable there needs `git add -f`.
+# Council working material — briefs, diagnoses, scratch copies, logs, evidence.
+# Kept local only; not part of the public tree.
 /.council/
+
+# Upstream CI workflows — not tracked in the fork (they reference upstream secrets);
+# a local copy may sit on disk for reference.
+/.github/
 
 # Agent planning scratch
 /.hermes/

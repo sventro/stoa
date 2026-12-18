@@ -2,7 +2,7 @@
 
 Stoa is a private fork of [Element X Android](https://github.com/element-hq/element-x-android), the next-generation Matrix client, rebuilt for one purpose: **a Telegram-style experience for homeserver-owning families whose agents live in Matrix rooms.**
 
-The reason for the fork is a workflow gap no existing Android Matrix client covers: the owner's Hermes agent (@deckard) communicates through a cluster of topic rooms on a private homeserver (Tuwunel, `home.arpa`), and hopping between 30 threads should feel like Telegram — one tap, sidebar right there — not like re-opening a room from a list every time. Element X is the cleanest Matrix client on Android (the owner surveyed five before forking it); these are the changes that make it home.
+The reason for the fork is a workflow gap no existing Android Matrix client covers: the owner's Hermes agent (@deckard) communicates through a cluster of topic rooms on a private homeserver (Tuwunel, self-hosted, non-federated), and hopping between 30 threads should feel like Telegram — one tap, sidebar right there — not like re-opening a room from a list every time. Element X is the cleanest Matrix client on Android (the owner surveyed five before forking it); these are the changes that make it home.
 
 ## What Stoa changes
 
@@ -28,6 +28,8 @@ Same toolchain as upstream (JDK 21, Android SDK). The fork ships release builds 
 ```
 
 Debug builds work as upstream: `./gradlew :app:assembleFdroidDebug`.
+
+Pre-built release APKs are attached to [Releases](https://github.com/sventro/stoa/releases). For the server side — homeserver, push gateway and client setup — see [docs/stoa-server-setup.md](docs/stoa-server-setup.md) and [docs/push-notifications-runbook.md](docs/push-notifications-runbook.md).
 
 ## Upstream
 
