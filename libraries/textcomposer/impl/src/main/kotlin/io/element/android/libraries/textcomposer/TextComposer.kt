@@ -181,7 +181,7 @@ fun TextComposer(
         is TextEditorState.Rich -> {
             val coroutineScope = rememberCoroutineScope()
             val view = LocalView.current
-            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError) {
+            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError, fillAvailableHeight) {
                 @Composable {
                     TextInputBox(
                         modifier = Modifier
@@ -207,6 +207,7 @@ fun TextComposer(
                         composerMode = composerMode,
                         onResetComposerMode = onResetComposerMode,
                         isTextEmpty = state.richTextEditorState.messageHtml.isEmpty(),
+                        fillAvailableHeight = fillAvailableHeight,
                     ) {
                         RichTextEditor(
                             state = state.richTextEditorState,
@@ -214,7 +215,8 @@ fun TextComposer(
                             registerStateUpdates = true,
                             modifier = Modifier
                                 .padding(top = 4.dp, bottom = 6.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .then(if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier),
                             style = ElementRichTextEditorStyle.composerStyle(hasFocus = state.richTextEditorState.hasFocus),
                             resolveMentionDisplay = resolveMentionDisplay,
                             resolveRoomMentionDisplay = resolveAtRoomMentionDisplay,
@@ -409,12 +411,14 @@ fun TextComposer(
     }
 
     if (fillAvailableHeight) {
-        // FORK (Stoa): the expanded composer renders only the field. The control bar lives in the
-        // full-screen overlay (MessagesView) next to the back arrow, because a bar emitted here was
-        // laid out past the composer's allotted height and hidden under the keyboard.
+        // FORK (Stoa): the expanded composer renders the field, plus the rich formatting bar when
+        // the rich editor is active. The control bar lives in the full-screen overlay (MessagesView)
+        // next to the back arrow, because a bar emitted here was laid out past the composer's
+        // allotted height and hidden under the keyboard.
         FullScreenLayout(
             modifier = layoutModifier,
             textInput = textInput,
+            textFormatting = if (showTextFormatting) textFormattingOptions else null,
         )
     } else if (showTextFormatting && textFormattingOptions != null) {
         val endButtonParams = rememberEndButtonParamsFormatting()
@@ -430,6 +434,8 @@ fun TextComposer(
             },
             textFormatting = textFormattingOptions,
             endButtonParams = endButtonParams,
+            showExpandButton = showExpandButton,
+            onExpandClick = onExpandClick ?: {},
         )
     } else {
         val endButtonParams = rememberEndButtonParams()
@@ -644,7 +650,9 @@ private fun TextFormattingLayout(
     dismissTextFormattingButton: @Composable () -> Unit,
     textFormatting: @Composable () -> Unit,
     endButtonParams: EndButtonParams,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showExpandButton: Boolean = false,
+    onExpandClick: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.padding(vertical = 4.dp),
@@ -670,6 +678,22 @@ private fun TextFormattingLayout(
             Box(modifier = Modifier.weight(1f)) {
                 textFormatting()
             }
+            // FORK (Stoa): the expand affordance follows the draft into the rich layout too, so
+            // rich mode can reach the full-screen composer (it used to exist only in StandardLayout).
+            if (showExpandButton) {
+                IconButton(
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(32.dp),
+                    onClick = onExpandClick,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(20.dp),
+                        imageVector = Icons.Filled.OpenInFull,
+                        contentDescription = stringResource(CommonStrings.a11y_expand_message_text_field),
+                    )
+                }
+            }
             // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
             val endButtonContentDescription = stringResource(endButtonParams.endButtonContentDescriptionResId)
             IconButton(
@@ -691,21 +715,33 @@ private fun TextFormattingLayout(
 }
 
 /**
- * FORK (Stoa): the expanded composer. This layout owns the field only — the top chrome (back
- * arrow) and the bottom control bar both live in the full-screen overlay that hoists this surface
- * over the window, because anything drawn below the field here is laid out past the composer's
- * allotted height and ends up under the keyboard.
+ * FORK (Stoa): the expanded composer. This layout owns the field and — when the rich editor is
+ * active — the formatting bar directly below it. The top chrome (back arrow) and the bottom
+ * control bar both live in the full-screen overlay that hoists this surface over the window;
+ * the formatting bar is a child of this Column (weighted field above, bar below) so it is laid
+ * out inside the composer's allotted height rather than past it.
  */
 @Composable
 private fun FullScreenLayout(
     textInput: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    textFormatting: (@Composable () -> Unit)? = null,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
         // No bottom reservation: the overlay's own Column ends this slot where the control bar
         // starts, so padding the field here only opened a dead band above the buttons.
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             textInput()
+        }
+        if (textFormatting != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                textFormatting()
+            }
         }
         // The control bar lives in the full-screen overlay (MessagesView), which lays out its own
         // children correctly. A bar emitted here was being dragged past the composer's allotted
