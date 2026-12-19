@@ -205,6 +205,7 @@ datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "d
 serialization_json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization_json" }
 kotlinx_collections_immutable = "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2"
 jsoup = "org.jsoup:jsoup:1.23.2"
+commonmark = "org.commonmark:commonmark:0.29.0"
 latex_renderer = { module = "io.github.huarangmeng:latex-renderer", version.ref = "latex" }
 latex_fonts_katex = { module = "io.github.huarangmeng:latex-fonts-katex", version.ref = "latex" }
 appyx_core = { module = "com.bumble.appyx:core", version.ref = "appyx" }

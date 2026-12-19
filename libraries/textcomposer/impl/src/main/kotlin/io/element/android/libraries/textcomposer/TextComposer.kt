@@ -425,6 +425,9 @@ fun TextComposer(
             textInput = textInput,
             textFormatting = textFormattingOptions,
             endButtonParams = endButtonParams,
+            onAddAttachment = onAddAttachment,
+            showCommandMenuButton = showCommandMenuButton,
+            onOpenCommandMenu = onOpenCommandMenu,
             showExpandButton = showExpandButton,
             onExpandClick = onExpandClick ?: {},
         )
@@ -641,6 +644,9 @@ private fun TextFormattingLayout(
     textFormatting: @Composable () -> Unit,
     endButtonParams: EndButtonParams,
     modifier: Modifier = Modifier,
+    onAddAttachment: () -> Unit = {},
+    showCommandMenuButton: Boolean = false,
+    onOpenCommandMenu: () -> Unit = {},
     showExpandButton: Boolean = false,
     onExpandClick: () -> Unit = {},
 ) {
@@ -660,6 +666,41 @@ private fun TextFormattingLayout(
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            // FORK (Stoa): the rich editor is the composer, so the rich layout carries the same
+            // left-hand controls as StandardLayout — the command menu (in agent-cluster rooms)
+            // and the attachment button. Without them rich-by-default lost attachments entirely.
+            if (showCommandMenuButton) {
+                IconButton(
+                    modifier = Modifier
+                        .padding(top = 5.dp, bottom = 5.dp, start = 3.dp)
+                        .size(48.dp),
+                    onClick = onOpenCommandMenu,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(30.dp),
+                        imageVector = CompoundIcons.Menu(),
+                        contentDescription = stringResource(R.string.rich_text_editor_a11y_open_command_menu),
+                    )
+                }
+            }
+            // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
+            IconButton(
+                modifier = Modifier
+                    .padding(top = 5.dp, bottom = 5.dp, start = 3.dp, end = 0.dp)
+                    .size(48.dp),
+                onClick = onAddAttachment,
+            ) {
+                Icon(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .size(30.dp)
+                        .background(ElementTheme.colors.iconPrimary)
+                        .padding(3.dp),
+                    imageVector = CompoundIcons.Plus(),
+                    contentDescription = stringResource(R.string.rich_text_editor_a11y_add_attachment),
+                    tint = ElementTheme.colors.iconOnSolidPrimary
+                )
+            }
             Box(modifier = Modifier.weight(1f)) {
                 textFormatting()
             }

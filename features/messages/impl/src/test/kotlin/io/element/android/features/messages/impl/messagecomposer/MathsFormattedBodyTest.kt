@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026 Element Creations Ltd.
+ * Copyright 2023-2025 New Vector Ltd.
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
  * Please see LICENSE files in the repository root for full details.
@@ -36,10 +37,18 @@ class MathsFormattedBodyTest {
     }
 
     @Test
-    fun `markup in surrounding text is escaped not rendered`() {
+    fun `markdown formatting around a formula is rendered, not escaped`() {
+        val html = mathsFormattedBody("**Note** \$\$x\$\$ and *more*")
+        assertThat(html).isEqualTo(
+            "<p><strong>Note</strong> <span data-mx-maths=\"x\">\$\$x\$\$</span> and <em>more</em></p>"
+        )
+    }
+
+    @Test
+    fun `raw html in the draft passes through as html`() {
         val html = mathsFormattedBody("a <b> & </b> b \$\$x\$\$ c")
         assertThat(html).isEqualTo(
-            "<p>a &lt;b&gt; &amp; &lt;/b&gt; b <span data-mx-maths=\"x\">\$\$x\$\$</span> c</p>"
+            "<p>a <b> &amp; </b> b <span data-mx-maths=\"x\">\$\$x\$\$</span> c</p>"
         )
     }
 
