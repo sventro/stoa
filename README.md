@@ -1,69 +1,67 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/stoa-logo.png" width="140" alt="Stoa">
+</p>
+
 # Stoa
 
-Stoa is an Android Matrix client for **talking to AI agents that live in Matrix rooms** — a fork of
-[Element X Android](https://github.com/element-hq/element-x-android) rebuilt around the way a household
-actually uses a private homeserver: one family, one agent per person, and many topic rooms that should
-switch like Telegram threads instead of being reopened from a room list every time.
+Stoa is an Android Matrix client for **talking to AI agents that live in Matrix rooms**. It is a fork
+of [Element X Android](https://github.com/element-hq/element-x-android) rebuilt around a household
+talking to its agents on a private homeserver: one agent per person, many topic rooms, and a rail
+that switches between them like Telegram threads.
 
-It is built to pair with a small self-hosted stack: [Tuwunel](https://github.com/matrix-construct/tuwunel)
-as the (non-federated) homeserver, [ntfy](https://ntfy.sh) as the UnifiedPush push gateway, and a
-[Hermes](https://hermes-agent.nousresearch.com/docs) agent gateway on the other side of the rooms.
+It pairs with a small self-hosted stack: [Tuwunel](https://github.com/matrix-construct/tuwunel) as the
+(non-federated) homeserver, [ntfy](https://ntfy.sh) for UnifiedPush, and a
+[Hermes](https://hermes-agent.nousresearch.com/docs) gateway on the other side of the rooms.
 
 ## Why a fork
 
-Element X is the cleanest Android Matrix client (the owner surveyed five before forking it), and it
-handles federation, E2EE and the general Matrix room list well. What it does not have — what no
-mainstream client has — is the workflow of an agent household: one agent account, thirty topic rooms
-shared with it, and a home screen that should show *the agent*, not the room list. Hopping between
-thirty threads should feel like Telegram: one tap, sidebar right there, no navigation ceremony.
+Element X handles federation, E2EE and the general Matrix room list well. What it — like every
+mainstream client — does not do is the agent-household workflow: one agent account shared with thirty
+topic rooms, and a home screen that should show *the agent*, not the room list.
 
-Several things Stoa does depend on assumptions upstream cannot make for general Matrix users:
+Three assumptions Stoa makes that upstream cannot:
 
-- the **agent-cluster** model (rooms grouped by the counterpart you share them with, a bot-gated
-  composer menu, a fixed room template for rooms created from the app);
-- a **room rail** that overlays whichever room is open rather than living in a navigation pane;
-- **push through a self-hosted ntfy** gateway beside a private homeserver instead of a public relay.
+- the **agent-cluster** model — rooms grouped by counterpart, a bot-gated composer menu, a fixed room
+  template for rooms created from the app;
+- a **room rail** that overlays the open room instead of living in a navigation pane;
+- **push through a self-hosted ntfy** beside a private homeserver, not a public relay.
 
-So it is a fork, kept as close to upstream as possible: features attach through the existing seams
-(overlay view, presenter/state, DI bindings), upstream stays the `origin` remote, and the fork is
-rebased on upstream CalVer tags periodically. Upstream issues and contributions belong upstream.
+So it is a fork kept as close to upstream as possible: upstream stays the `origin` remote, fork
+changes attach at existing extension points, and the fork rebases on upstream CalVer tags. Upstream
+issues and contributions belong there.
 
 ## What Stoa adds
 
-- **The room rail** — a persistent, floating sidebar inside any room listing every room you share
-  with the current room's members, ordered by latest activity; one tap switches rooms with no rebuild
-  flash (recently used rooms are kept warm and reused). A "+" tile at the top creates a new room. On
-  tablets and wide layouts the rail expands to a named sidebar.
-- **Room creation, the way Telegram does it** — name + icon on one screen: a bundled Noto emoji picker
-  (flat and 3D), a custom-image option, live icon preview, and a letter-bubble default. Every room
-  created from the app uses a fixed preset template (room version 11, private chat, shared history, no
-  encryption) and pre-selects the source room's members so the setup is predictable from the first room.
-- **Hold-to-edit room tiles** — long-press any tile for Pin / Edit / Mute / Delete, with live state;
-  pinned rooms sort first under the "+".
-- **Agent-clustered home page** — every room you share with one counterpart (an agent or a person)
-  collapses into a single home entry: avatar and name, the latest room's name with a message snippet,
-  a summed unread badge. Tapping lands in the latest room with the rail showing the cluster. Works for
-  any counterpart — multiple family agents each get their own entry.
-- **The Hermes command palette** — typing `/` in the composer pops an autocomplete of the Hermes
-  gateway's commands, each with a plain-language description. A menu (in agent-cluster rooms) shows
-  the same catalog frequency-sorted with a curated default order (`/help`, `/new`, `/stop`, `/status`
-  first). Unknown `/commands` pass through to the gateway instead of being swallowed by the client.
-- **Rich message rendering** — tables and LaTeX maths draw natively on the Compose timeline
-  (`data-mx-maths` from other clients, inline and display), with a bundled permissive LaTeX renderer.
-- **Text selection and message actions** — text selection in the Compose renderer, multi-select
-  messages with an action bar, a quick tap opening the message action list, tap-to-copy for detected
-  links, phone numbers and email addresses, and message search through the homeserver.
-- **Full-screen composer** — expand the composer into a full-window overlay for long drafts.
-- **Appearance and theming** — theme bundles curated from open palettes (Catppuccin, GitHub,
-  One Dark/Light, Primer and more) selectable in Settings → Appearance, with bubble-forward message
-  colours; the app icon, status-bar mark and splash are rebranded (the owl).
-- **Push via self-hosted ntfy** — pairs with an ntfy/UnifiedPush server beside your homeserver, so
-  notifications work with the app closed and nothing routes through a third-party gateway. The fork
-  renders the Matrix push payload without Google services (the F-Droid flavour).
+- **Room rail** — a floating sidebar in any room listing every room you share with the current room's
+  members, most recent first; tap to switch with no reload flash. A **+** tile creates a room. Widens
+  to a named sidebar on tablets.
+- **Room creation, the Telegram way** — name and icon on one screen: Noto emoji picker (flat and 3D),
+  custom image, live preview, letter-bubble default. Rooms created from the app use a preset (version
+  11, private, shared history, unencrypted) and inherit the source room's members.
+- **Hold-to-edit room tiles** — long-press any tile for Pin / Edit / Mute / Delete. Pinned rooms sort
+  first.
+- **Agent-clustered home** — rooms shared with one counterpart collapse into one entry: avatar, name,
+  latest room's name and snippet, summed unread badge. Tapping opens the latest room with the rail
+  showing the cluster.
+- **Hermes command palette** — typing `/` in the composer autocompletes the gateway's commands with
+  plain-language descriptions; a menu in agent-cluster rooms shows the same catalogue with curated
+  defaults (`/help`, `/new`, `/stop`, `/status`). Unknown `/commands` pass through to the gateway.
+- **Rich message rendering** — tables and LaTeX maths (inline and display) render natively on the
+  Compose timeline.
+- **Message selection and actions** — text selection in the Compose renderer, multi-select with an
+  action bar, tap for the message action list, tap-to-copy for links, phone numbers and email
+  addresses, and message search through the homeserver.
+- **Full-screen composer** — expand the draft to a full-window overlay.
+- **Appearance and theming** — theme bundles from open palettes (Catppuccin, GitHub, One Dark/Light,
+  Primer and more) in Settings → Appearance, bubble-forward message colours, and the owl app icon,
+  status-bar mark and splash.
+- **Push via self-hosted ntfy** — notifications with the app closed, nothing routed through a
+  third-party gateway; the F-Droid flavour renders the Matrix push payload without Google services.
 
 ## Screenshots
 
-Demo data on a local test homeserver — light mode on the left, dark mode on the right. Click any image to open the full-size PNG.
+Light mode on the left, dark mode on the right; click an image for full size. Taken with demo data on
+a local test homeserver.
 
 **Chats — agent-clustered home**
 
@@ -84,42 +82,35 @@ Demo data on a local test homeserver — light mode on the left, dark mode on th
 
 ## Install
 
-Pre-built release APKs are attached to [Releases](https://github.com/sventro/stoa/releases)
-(arm64-v8a, Android 7+; sideload the APK and allow installation from unknown sources). Releases are
-signed with the Stoa release key — every future release is signed with the same key and installs as
-an update over this one.
+Pre-built APKs (arm64-v8a, Android 7+) are in [Releases](https://github.com/sventro/stoa/releases).
+Sideload and allow installation from unknown sources.
 
 ## Building
 
-Same toolchain as upstream: JDK 21 and the Android SDK.
+Same toolchain as upstream — JDK 21 and the Android SDK.
 
 ```
 ./gradlew :app:assembleFdroidDebug
 ```
 
-Release builds are signed with a key held outside the repository and published to
-[Releases](https://github.com/sventro/stoa/releases); signing notes for maintainers are in
+Release builds are signed with a key held outside the repository; maintainer notes are in
 [docs/release-signing.md](docs/release-signing.md).
 
 ## Server side
 
-- [docs/stoa-server-setup.md](docs/stoa-server-setup.md) — standing up the homeserver, push gateway
-  and client for a household: Tuwunel + ntfy behind `tailscale serve`, the gateway wiring, and the
-  phone steps.
-- [docs/push-notifications-runbook.md](docs/push-notifications-runbook.md) — push notification
-  troubleshooting: the three silent failure modes, the verification instruments, and triage.
+- [docs/stoa-server-setup.md](docs/stoa-server-setup.md) — homeserver, push gateway and client for a
+  household: Tuwunel + ntfy behind `tailscale serve`, gateway wiring, phone steps.
+- [docs/push-notifications-runbook.md](docs/push-notifications-runbook.md) — push troubleshooting:
+  the three silent failure modes, verification, triage.
 
 ## Upstream
 
-Element X Android is the next-generation [Matrix](https://matrix.org/) client provided by
-[Element](https://element.io/), a total rewrite using the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk),
-Jetpack Compose, and [Appyx](https://github.com/bumble-tech/appyx) navigation, targeting Android 7+.
+Element X Android is Element's next-generation Matrix client — a total rewrite on the
+[Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk), Jetpack Compose and
+[Appyx](https://github.com/bumble-tech/appyx), Android 7+. Upstream issues and contributions belong
+upstream, not here.
 
-- Upstream screenshots, translations and documentation live in the upstream repository.
-- Upstream issues and contributions belong there, not here.
+## License
 
-## Copyright and License
-
-Same as upstream — see the [LICENSE](./LICENSE) file. Stoa's changes carry the same license: AGPL-3.0
-(upstream offers a commercial alternative; see [LICENSE-COMMERCIAL](./LICENSE-COMMERCIAL)). Source for
-each release is this repository at the corresponding tag.
+AGPL-3.0, same as upstream — see [LICENSE](./LICENSE). Upstream offers a commercial licence
+([LICENSE-COMMERCIAL](./LICENSE-COMMERCIAL)). Each release's source is this repository at its tag.
