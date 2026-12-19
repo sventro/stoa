@@ -883,7 +883,11 @@ class MessageComposerPresenter(
         withMentions: Boolean,
     ): Message {
         return if (showTextFormatting) {
-            val html = richTextEditorState.messageHtml
+            val rawHtml = richTextEditorState.messageHtml
+            // FORK (Stoa): a formula typed in the rich editor arrives in the HTML as plain `$$…$$`
+            // text. Wrap it in `data-mx-maths` spans the way the Markdown composer does, so
+            // other Matrix clients render the maths instead of showing the TeX source.
+            val html = richMathsFormattedBody(rawHtml) ?: rawHtml
             val markdown = richTextEditorState.messageMarkdown
             val mentions = richTextEditorState.mentionsState
                 .takeIf { withMentions }

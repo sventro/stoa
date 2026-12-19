@@ -236,11 +236,13 @@ class DefaultHtmlMessageParser(
             // inside a `<p>` (the gateway's wire shape) is handled identically to an inline `<span>`.
             val maths = element.attr(ATTR_MX_MATHS)
             if (maths.isNotEmpty()) {
-                // A `<div>` is a block formula (`$$…$$`); a `<span>` is inline maths (`$…$`). Emitting
-                // `$$…$$` for a span makes agent-sent inline maths arrive as display maths, which takes
-                // a different renderer branch than the literal `$…$` an owner-composed message carries.
-                val delimiters = if (element.tagName() == TAG_SPAN) "$" else "$$"
-                builder.append(delimiters + maths + delimiters)
+                // FORK (Stoa): a `<span data-mx-maths="x">` used to emit `$x$`, which the inline
+                // detector's price-protection rule (content must contain `\`, `^` or `_`) then
+                // rejected for a bare variable — the formula rendered as literal text. Both span
+                // and div now emit `$$…$$`, which the display rules always accept. The Compose
+                // renderer draws an inline-content formula the same way for both, so nothing
+                // else changes.
+                builder.append("$$" + maths + "$$")
                 return
             }
             when (element.tagName()) {
