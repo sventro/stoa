@@ -503,36 +503,19 @@ fun MessagesView(
                     )
                 }
             },
+            // FORK (Stoa): the composer sheet no longer has a drag handle or swipe-to-expand — the
+            // handle took a whole row of vertical space. The sheet stays collapsed; the field's
+            // expand button (after two lines) is the way into the full-screen composer.
             sheetDragHandle = @Composable { toggleAction ->
-                if (state.composerState.showTextFormatting) {
-                    val expandA11yLabel = stringResource(CommonStrings.a11y_expand_message_text_field)
-                    val collapseA11yLabel = stringResource(CommonStrings.a11y_collapse_message_text_field)
-                    BottomSheetDragHandle(
-                        modifier = Modifier.semantics {
-                            role = Role.Button
-                            // Accessibility action to toggle the bottom sheet state
-                            val label = when (expandableState.position) {
-                                ExpandableBottomSheetLayoutState.Position.COLLAPSED, ExpandableBottomSheetLayoutState.Position.DRAGGING -> expandA11yLabel
-                                ExpandableBottomSheetLayoutState.Position.EXPANDED -> collapseA11yLabel
-                            }
-                            onClick(label) {
-                                toggleAction()
-                                true
-                            }
-                        }
-                    )
-                } else {
-                    LaunchedEffect(Unit) {
-                        // Ensure that the bottom sheet is collapsed
-                        if (expandableState.position == ExpandableBottomSheetLayoutState.Position.EXPANDED) {
-                            toggleAction()
-                        }
+                LaunchedEffect(Unit) {
+                    if (expandableState.position == ExpandableBottomSheetLayoutState.Position.EXPANDED) {
+                        toggleAction()
                     }
                 }
             },
-            isSwipeGestureEnabled = state.composerState.showTextFormatting,
+            isSwipeGestureEnabled = false,
             state = expandableState,
-            sheetShape = if (state.composerState.showTextFormatting || state.composerState.suggestions.isNotEmpty()) {
+            sheetShape = if (state.composerState.suggestions.isNotEmpty()) {
                 MaterialTheme.shapes.large
             } else {
                 RectangleShape

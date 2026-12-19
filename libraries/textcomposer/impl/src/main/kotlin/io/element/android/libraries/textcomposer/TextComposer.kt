@@ -79,7 +79,7 @@ import io.element.android.libraries.matrix.ui.messages.reply.aProfileDetailsRead
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.textcomposer.components.SendButtonIcon
-import io.element.android.libraries.textcomposer.components.TextFormatting
+import io.element.android.libraries.textcomposer.components.GroupedTextFormatting
 import io.element.android.libraries.textcomposer.components.VoiceMessageDeleteButtonIcon
 import io.element.android.libraries.textcomposer.components.VoiceMessagePreview
 import io.element.android.libraries.textcomposer.components.VoiceMessageRecorderButtonIcon
@@ -213,8 +213,7 @@ fun TextComposer(
                             registerStateUpdates = true,
                             modifier = Modifier
                                 .padding(top = 4.dp, bottom = 6.dp)
-                                .fillMaxWidth()
-                                .then(if (fillAvailableHeight) Modifier.fillMaxHeight() else Modifier),
+                                .fillMaxWidth(),
                             style = ElementRichTextEditorStyle.composerStyle(hasFocus = state.richTextEditorState.hasFocus),
                             resolveMentionDisplay = resolveMentionDisplay,
                             resolveRoomMentionDisplay = resolveAtRoomMentionDisplay,
@@ -250,10 +249,6 @@ fun TextComposer(
                 }
             }
         }
-    }
-
-    val textFormattingOptions: @Composable (() -> Unit)? = (state as? TextEditorState.Rich)?.let {
-        @Composable { TextFormatting(state = it.richTextEditorState) }
     }
 
     val hapticFeedback = LocalHapticFeedback.current
@@ -349,41 +344,6 @@ fun TextComposer(
         }
     }
 
-    @Composable
-    fun rememberEndButtonParamsFormatting() = remember(composerMode.isEditing, canSendTextMessage) {
-        if (composerMode.isEditing) {
-            EndButtonParams(
-                endButtonContentDescriptionResId = CommonStrings.action_send_edited_message,
-                endButtonClick = {
-                    if (canSendTextMessage) {
-                        onSendMessage()
-                    }
-                },
-                endButtonContent = @Composable {
-                    SendButtonIcon(
-                        canSendMessage = canSendTextMessage,
-                        isEditing = true,
-                    )
-                },
-            )
-        } else {
-            EndButtonParams(
-                endButtonContentDescriptionResId = CommonStrings.action_send_message,
-                endButtonClick = {
-                    if (canSendTextMessage) {
-                        onSendMessage()
-                    }
-                },
-                endButtonContent = @Composable {
-                    SendButtonIcon(
-                        canSendMessage = canSendTextMessage,
-                        isEditing = false,
-                    )
-                },
-            )
-        }
-    }
-
     val voiceRecording = @Composable {
         when (voiceMessageState) {
             is VoiceMessageState.Preview ->
@@ -410,24 +370,10 @@ fun TextComposer(
 
     if (fillAvailableHeight) {
         // FORK (Stoa): the expanded composer renders the field only. The overlay that hoists this
-        // surface owns the bottom row (attachment + formatting bar + send), so the formatting bar
-        // shares that row the way it does in the inline composer.
+        // surface owns the bottom row (attachment + grouped formatting bar + send).
         FullScreenLayout(
             modifier = layoutModifier,
             textInput = textInput,
-        )
-    } else if (showTextFormatting && textFormattingOptions != null) {
-        val endButtonParams = rememberEndButtonParamsFormatting()
-        TextFormattingLayout(
-            modifier = layoutModifier,
-            textInput = textInput,
-            textFormatting = textFormattingOptions,
-            endButtonParams = endButtonParams,
-            onAddAttachment = onAddAttachment,
-            showCommandMenuButton = showCommandMenuButton,
-            onOpenCommandMenu = onOpenCommandMenu,
-            showExpandButton = showExpandButton,
-            onExpandClick = onExpandClick ?: {},
         )
     } else {
         val endButtonParams = rememberEndButtonParams()
@@ -636,108 +582,6 @@ private fun StandardLayout(
     }
 }
 
-@Composable
-private fun TextFormattingLayout(
-    textInput: @Composable () -> Unit,
-    textFormatting: @Composable () -> Unit,
-    endButtonParams: EndButtonParams,
-    modifier: Modifier = Modifier,
-    onAddAttachment: () -> Unit = {},
-    showCommandMenuButton: Boolean = false,
-    onOpenCommandMenu: () -> Unit = {},
-    showExpandButton: Boolean = false,
-    onExpandClick: () -> Unit = {},
-) {
-    Column(
-        modifier = modifier.padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp)
-        ) {
-            textInput()
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // FORK (Stoa): the rich editor is the composer, so the rich layout carries the same
-            // left-hand controls as StandardLayout — the command menu (in agent-cluster rooms)
-            // and the attachment button. Without them rich-by-default lost attachments entirely.
-            if (showCommandMenuButton) {
-                IconButton(
-                    modifier = Modifier
-                        .padding(top = 5.dp, bottom = 5.dp, start = 3.dp)
-                        .size(48.dp),
-                    onClick = onOpenCommandMenu,
-                ) {
-                    Icon(
-                        modifier = Modifier.size(30.dp),
-                        imageVector = CompoundIcons.Menu(),
-                        contentDescription = stringResource(R.string.rich_text_editor_a11y_open_command_menu),
-                    )
-                }
-            }
-            // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
-            IconButton(
-                modifier = Modifier
-                    .padding(top = 5.dp, bottom = 5.dp, start = 3.dp, end = 0.dp)
-                    .size(48.dp),
-                onClick = onAddAttachment,
-            ) {
-                Icon(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .size(30.dp)
-                        .background(ElementTheme.colors.iconPrimary)
-                        .padding(3.dp),
-                    imageVector = CompoundIcons.Plus(),
-                    contentDescription = stringResource(R.string.rich_text_editor_a11y_add_attachment),
-                    tint = ElementTheme.colors.iconOnSolidPrimary
-                )
-            }
-            Box(modifier = Modifier.weight(1f)) {
-                textFormatting()
-            }
-            // FORK (Stoa): the expand affordance follows the draft into the rich layout too, so
-            // rich mode can reach the full-screen composer (it used to exist only in StandardLayout).
-            if (showExpandButton) {
-                IconButton(
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(32.dp),
-                    onClick = onExpandClick,
-                ) {
-                    Icon(
-                        modifier = Modifier.size(20.dp),
-                        imageVector = Icons.Filled.OpenInFull,
-                        contentDescription = stringResource(CommonStrings.a11y_expand_message_text_field),
-                    )
-                }
-            }
-            // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
-            val endButtonContentDescription = stringResource(endButtonParams.endButtonContentDescriptionResId)
-            IconButton(
-                modifier = Modifier
-                    .padding(
-                        start = 14.dp,
-                        end = 6.dp,
-                    )
-                    .size(48.dp)
-                    .clearAndSetSemantics {
-                        contentDescription = endButtonContentDescription
-                        onClick(null, null)
-                    },
-                onClick = endButtonParams.endButtonClick,
-                content = endButtonParams.endButtonContent,
-            )
-        }
-    }
-}
-
 /**
  * FORK (Stoa): the rich formatting bar as a standalone composable, for a host that draws the
  * composer's control row itself — the full-screen composer's bottom bar puts it between the
@@ -749,7 +593,7 @@ fun RichTextFormattingBar(
     modifier: Modifier = Modifier,
 ) {
     val richState = state as? TextEditorState.Rich ?: return
-    TextFormatting(state = richState.richTextEditorState, modifier = modifier)
+    GroupedTextFormatting(state = richState.richTextEditorState, modifier = modifier)
 }
 
 /**

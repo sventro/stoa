@@ -10,8 +10,12 @@ package io.element.android.libraries.textcomposer.components
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,11 +24,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.libraries.designsystem.components.dialogs.ListDialog
+import io.element.android.libraries.designsystem.components.list.TextFieldListItem
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.DropdownMenu
+import io.element.android.libraries.designsystem.theme.components.DropdownMenuItem
+import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.IconButton
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.textcomposer.R
 import io.element.android.libraries.textcomposer.TextComposerLinkDialog
 import io.element.android.libraries.textcomposer.model.aRichTextEditorState
@@ -215,4 +230,210 @@ private fun ActionState?.toButtonState(): FormattingOptionState =
 @Composable
 internal fun TextFormattingPreview() = ElementPreview {
     TextFormatting(state = aRichTextEditorState())
+}
+
+/**
+ * FORK (Stoa): the formatting toolbar for the expanded composer. Instead of a flat row of a dozen
+ * icons it shows three group buttons — style, lists/quotes, code — each opening a popup menu of
+ * its members, plus a Link button and a TeX button that appends a display formula (`$$…$$`).
+ */
+@Composable
+internal fun GroupedTextFormatting(
+    state: RichTextEditorState,
+    modifier: Modifier = Modifier,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val latexLabel = stringResource(R.string.rich_text_editor_insert_latex)
+
+    fun run(block: suspend () -> Unit) {
+        coroutineScope.launch { block() }
+    }
+
+    var linkDialogAction by remember { mutableStateOf<LinkAction?>(null) }
+    var showLatexDialog by remember { mutableStateOf(false) }
+
+    linkDialogAction?.let {
+        TextComposerLinkDialog(
+            onDismissRequest = { linkDialogAction = null },
+            onCreateLinkRequest = { url, text -> run { state.insertLink(url, text) } },
+            onSaveLinkRequest = { url -> run { state.setLink(url) } },
+            onRemoveLinkRequest = { run { state.removeLink() } },
+            linkAction = it,
+        )
+    }
+    if (showLatexDialog) {
+        LatexFormulaDialog(
+            onDismissRequest = { showLatexDialog = false },
+            onConfirm = { latex ->
+                showLatexDialog = false
+                run {
+                    val markdown = state.messageMarkdown.trimEnd('\n')
+                    val formula = "\$\$${latex.trim()}\$\$"
+                    state.setMarkdown(if (markdown.isEmpty()) formula else "$markdown\n\n$formula")
+                }
+            },
+        )
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        FormattingGroup(
+            icon = CompoundIcons.TextFormatting(),
+            contentDescription = stringResource(R.string.rich_text_editor_group_style),
+        ) { close ->
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_format_bold), CompoundIcons.Bold()) {
+                close()
+                run { state.toggleInlineFormat(InlineFormat.Bold) }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_format_italic), CompoundIcons.Italic()) {
+                close()
+                run { state.toggleInlineFormat(InlineFormat.Italic) }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_format_underline), CompoundIcons.Underline()) {
+                close()
+                run { state.toggleInlineFormat(InlineFormat.Underline) }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_format_strikethrough), CompoundIcons.Strikethrough()) {
+                close()
+                run { state.toggleInlineFormat(InlineFormat.StrikeThrough) }
+            }
+        }
+        FormattingGroup(
+            icon = CompoundIcons.ListBulleted(),
+            contentDescription = stringResource(R.string.rich_text_editor_group_lists),
+        ) { close ->
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_bullet_list), CompoundIcons.ListBulleted()) {
+                close()
+                run { state.toggleList(ordered = false) }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_numbered_list), CompoundIcons.ListNumbered()) {
+                close()
+                run { state.toggleList(ordered = true) }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_indent), CompoundIcons.IndentIncrease()) {
+                close()
+                run { state.indent() }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_unindent), CompoundIcons.IndentDecrease()) {
+                close()
+                run { state.unindent() }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_quote), CompoundIcons.Quote()) {
+                close()
+                run { state.toggleQuote() }
+            }
+        }
+        FormattingGroup(
+            icon = CompoundIcons.Code(),
+            contentDescription = stringResource(R.string.rich_text_editor_group_code),
+        ) { close ->
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_inline_code), CompoundIcons.InlineCode()) {
+                close()
+                run { state.toggleInlineFormat(InlineFormat.InlineCode) }
+            }
+            FormattingMenuMember(stringResource(R.string.rich_text_editor_code_block), CompoundIcons.Code()) {
+                close()
+                run { state.toggleCodeBlock() }
+            }
+        }
+        IconButton(
+            modifier = Modifier.size(40.dp),
+            onClick = { linkDialogAction = state.linkAction },
+        ) {
+            Icon(
+                modifier = Modifier.size(22.dp),
+                imageVector = CompoundIcons.Link(),
+                contentDescription = stringResource(R.string.rich_text_editor_link),
+            )
+        }
+        IconButton(
+            modifier = Modifier.size(40.dp),
+            onClick = { showLatexDialog = true },
+        ) {
+            Text(
+                text = "TeX",
+                modifier = Modifier.clearAndSetSemantics { contentDescription = latexLabel },
+                color = ElementTheme.colors.iconPrimary,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FormattingGroup(
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(
+            modifier = Modifier.size(40.dp),
+            onClick = { expanded = true },
+        ) {
+            Icon(
+                modifier = Modifier.size(22.dp),
+                imageVector = icon,
+                contentDescription = contentDescription,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            content { expanded = false }
+        }
+    }
+}
+
+@Composable
+private fun FormattingMenuMember(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = ElementTheme.colors.iconSecondary,
+            )
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun LatexFormulaDialog(
+    onDismissRequest: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var latex by remember { mutableStateOf("") }
+    ListDialog(
+        onDismissRequest = onDismissRequest,
+        onSubmit = { onConfirm(latex) },
+        title = stringResource(R.string.rich_text_editor_latex_title),
+        enabled = latex.isNotBlank(),
+    ) {
+        item {
+            TextFieldListItem(
+                placeholder = stringResource(R.string.rich_text_editor_latex_placeholder),
+                text = latex,
+                onTextChange = { latex = it },
+            )
+        }
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun GroupedTextFormattingPreview() = ElementPreview {
+    GroupedTextFormatting(state = aRichTextEditorState())
 }

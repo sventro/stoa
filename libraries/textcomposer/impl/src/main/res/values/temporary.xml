@@ -7,4 +7,10 @@
   -->
 <resources>
     <string name="rich_text_editor_a11y_open_command_menu">Open command menu</string>
+    <string name="rich_text_editor_group_style">Text style</string>
+    <string name="rich_text_editor_group_lists">Lists and quotes</string>
+    <string name="rich_text_editor_group_code">Code</string>
+    <string name="rich_text_editor_insert_latex">Insert formula (LaTeX)</string>
+    <string name="rich_text_editor_latex_title">Insert formula (LaTeX)</string>
+    <string name="rich_text_editor_latex_placeholder">x^2 + y^2 = z^2</string>
 </resources>
