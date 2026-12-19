@@ -409,14 +409,12 @@ fun TextComposer(
     }
 
     if (fillAvailableHeight) {
-        // FORK (Stoa): the expanded composer renders the field, plus the rich formatting bar when
-        // the rich editor is active. The control bar lives in the full-screen overlay (MessagesView)
-        // next to the back arrow, because a bar emitted here was laid out past the composer's
-        // allotted height and hidden under the keyboard.
+        // FORK (Stoa): the expanded composer renders the field only. The overlay that hoists this
+        // surface owns the bottom row (attachment + formatting bar + send), so the formatting bar
+        // shares that row the way it does in the inline composer.
         FullScreenLayout(
             modifier = layoutModifier,
             textInput = textInput,
-            textFormatting = if (showTextFormatting) textFormattingOptions else null,
         )
     } else if (showTextFormatting && textFormattingOptions != null) {
         val endButtonParams = rememberEndButtonParamsFormatting()
@@ -741,33 +739,35 @@ private fun TextFormattingLayout(
 }
 
 /**
- * FORK (Stoa): the expanded composer. This layout owns the field and — when the rich editor is
- * active — the formatting bar directly below it. The top chrome (back arrow) and the bottom
- * control bar both live in the full-screen overlay that hoists this surface over the window;
- * the formatting bar is a child of this Column (weighted field above, bar below) so it is laid
- * out inside the composer's allotted height rather than past it.
+ * FORK (Stoa): the rich formatting bar as a standalone composable, for a host that draws the
+ * composer's control row itself — the full-screen composer's bottom bar puts it between the
+ * attachment button and send, on one line. Emits nothing when the composer is not in rich mode.
+ */
+@Composable
+fun RichTextFormattingBar(
+    state: TextEditorState,
+    modifier: Modifier = Modifier,
+) {
+    val richState = state as? TextEditorState.Rich ?: return
+    TextFormatting(state = richState.richTextEditorState, modifier = modifier)
+}
+
+/**
+ * FORK (Stoa): the expanded composer. This layout owns the field only — the top chrome (back
+ * arrow) and the bottom control bar both live in the full-screen overlay that hoists this surface
+ * over the window, because anything drawn below the field here is laid out past the composer's
+ * allotted height and ends up under the keyboard.
  */
 @Composable
 private fun FullScreenLayout(
     textInput: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    textFormatting: (@Composable () -> Unit)? = null,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         // No bottom reservation: the overlay's own Column ends this slot where the control bar
         // starts, so padding the field here only opened a dead band above the buttons.
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             textInput()
-        }
-        if (textFormatting != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                textFormatting()
-            }
         }
         // The control bar lives in the full-screen overlay (MessagesView), which lays out its own
         // children correctly. A bar emitted here was being dragged past the composer's allotted

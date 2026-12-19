@@ -153,6 +153,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationValue
 import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEventContentValidationState
+import io.element.android.libraries.textcomposer.RichTextFormattingBar
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.libraries.ui.common.layout.LocalRoomSwitcherSlot
@@ -961,7 +962,18 @@ private fun FullScreenComposerOverlay(
                     contentDescription = stringResource(io.element.android.libraries.textcomposer.R.string.rich_text_editor_a11y_add_attachment),
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
+            if (state.composerState.showTextFormatting) {
+                // FORK (Stoa): the formatting bar shares this row with + and send, as it does in
+                // the inline composer (it used to sit on its own row above this one).
+                RichTextFormattingBar(
+                    state = state.composerState.textEditorState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
             IconButton(
                 onClick = { state.composerState.eventSink(MessageComposerEvent.SendMessage) },
             ) {
