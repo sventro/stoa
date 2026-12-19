@@ -63,7 +63,11 @@ rebased on upstream CalVer tags periodically. Upstream issues and contributions 
 
 ## Screenshots
 
-<!-- screenshots: home, rail, palette, room creation -->
+Demo data on a local test homeserver.
+
+| Home — agent-clustered chats | Room rail | Command palette | New room |
+|---|---|---|---|
+| <img src="docs/images/screenshots/home.png" width="220" alt="Home screen with an agent cluster"> | <img src="docs/images/screenshots/room-rail.png" width="220" alt="A room open with the room rail on the left"> | <img src="docs/images/screenshots/palette.png" width="220" alt="The command palette popup"> | <img src="docs/images/screenshots/new-room.png" width="220" alt="New room screen with name and emoji picker"> |
 
 ## Install
 
