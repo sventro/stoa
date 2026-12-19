@@ -63,11 +63,13 @@ rebased on upstream CalVer tags periodically. Upstream issues and contributions 
 
 ## Screenshots
 
-Demo data on a local test homeserver.
+Demo data on a local test homeserver. Captured in light and dark mode, side by side.
 
-| Home — agent-clustered chats | Room rail | Command palette | New room |
-|---|---|---|---|
-| <img src="docs/images/screenshots/home.png" width="220" alt="Home screen with an agent cluster"> | <img src="docs/images/screenshots/room-rail.png" width="220" alt="A room open with the room rail on the left"> | <img src="docs/images/screenshots/palette.png" width="220" alt="The command palette popup"> | <img src="docs/images/screenshots/new-room.png" width="220" alt="New room screen with name and emoji picker"> |
+| Chats — agent-clustered home | Room rail | Appearance settings |
+|---|---|---|
+| ![Chats home screen, light and dark mode side by side](docs/images/screenshots/home.png) | ![A room open with the room rail on the left, light and dark mode side by side](docs/images/screenshots/room-rail.png) | ![Appearance settings screen, light and dark mode side by side](docs/images/screenshots/appearance.png) |
+| **Command palette** | **New room** | |
+| ![The Hermes command palette popup](docs/images/screenshots/palette.png) | ![New room screen with name field, avatar style and emoji picker](docs/images/screenshots/new-room.png) | |
 
 ## Install
 
