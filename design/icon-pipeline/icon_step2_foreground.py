@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-ROOT = "C:/Users/tyrell/projects/elementx-fork"
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = f"{ROOT}/.council/layers"
 
 manifest = json.load(io.open(f"{OUT}/manifest.json", encoding="utf-8"))

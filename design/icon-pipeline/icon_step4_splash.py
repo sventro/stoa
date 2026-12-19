@@ -6,9 +6,10 @@ The art itself is the owner's SVG, not a redraw: the same path data as the launc
 scaled so the mark's height is 128dp and centred with that nudge.
 """
 import io
+import os
 import re
 
-ROOT = "C:/Users/tyrell/projects/elementx-fork"
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC = f"{ROOT}/design/stoa-owl-full.svg"
 OUT = f"{ROOT}/app/src/main/res/drawable/ic_splash_mark.xml"
 

@@ -3,7 +3,7 @@ import io
 import os
 from PIL import Image, ImageDraw
 
-ROOT = "C:/Users/tyrell/projects/elementx-fork"
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 PNG = f"{ROOT}/.council/layers/png"
 RES = f"{ROOT}/appicon/element/src/main/res"
 

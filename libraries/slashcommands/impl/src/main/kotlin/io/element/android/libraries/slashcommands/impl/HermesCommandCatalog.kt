@@ -9,7 +9,7 @@ package io.element.android.libraries.slashcommands.impl
 
 /**
  * A Hermes gateway command offered in the slash palette, seeded from the gateway's
- * `COMMAND_REGISTRY` (C:/Users/tyrell/AppData/Local/hermes/hermes-agent/hermes_cli/commands.py).
+ * `COMMAND_REGISTRY` (the gateway's `hermes_cli/commands.py`).
  * Descriptions and args hints are verbatim from that registry.
  */
 internal data class HermesCommand(

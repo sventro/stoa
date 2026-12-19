@@ -7,7 +7,7 @@ import os
 import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-OUT = "C:/Users/tyrell/projects/elementx-fork/.council/layers/png"
+OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".council", "layers", "png"))
 os.makedirs(OUT, exist_ok=True)
 SAFE = re.compile(r"^[a-z0-9_]+$")
 

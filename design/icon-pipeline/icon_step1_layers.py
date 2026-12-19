@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-ROOT = "C:/Users/tyrell/projects/elementx-fork"
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 FULL = f"{ROOT}/.council/new-icon.svg"
 BAR = f"{ROOT}/.council/status-bar-logo.svg"
 OUT = f"{ROOT}/.council/layers"
