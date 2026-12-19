@@ -63,13 +63,24 @@ rebased on upstream CalVer tags periodically. Upstream issues and contributions 
 
 ## Screenshots
 
-Demo data on a local test homeserver. Captured in light and dark mode, side by side.
+Demo data on a local test homeserver — light mode on the left, dark mode on the right. Click any image to open the full-size PNG.
 
-| Chats — agent-clustered home | Room rail | Appearance settings |
-|---|---|---|
-| ![Chats home screen, light and dark mode side by side](docs/images/screenshots/home.png) | ![A room open with the room rail on the left, light and dark mode side by side](docs/images/screenshots/room-rail.png) | ![Appearance settings screen, light and dark mode side by side](docs/images/screenshots/appearance.png) |
-| **Command palette** | **New room** | |
-| ![The Hermes command palette popup](docs/images/screenshots/palette.png) | ![New room screen with name field, avatar style and emoji picker](docs/images/screenshots/new-room.png) | |
+**Chats — agent-clustered home**
+
+[![Chats home screen, light and dark mode side by side](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/home.png)](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/home.png)
+
+**Room rail**
+
+[![A room open with the room rail on the left, light and dark mode side by side](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/room-rail.png)](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/room-rail.png)
+
+**Appearance settings**
+
+[![Appearance settings screen, light and dark mode side by side](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/appearance.png)](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/appearance.png)
+
+**Command palette and new room**
+
+[![The Hermes command palette popup](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/palette.png)](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/palette.png)
+[![New room screen with name field, avatar style and emoji picker](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/new-room.png)](https://raw.githubusercontent.com/sventro/stoa/stoa/docs/images/screenshots/new-room.png)
 
 ## Install
 
