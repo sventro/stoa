@@ -94,15 +94,12 @@ an update over this one.
 Same toolchain as upstream: JDK 21 and the Android SDK.
 
 ```
-./gradlew :app:assembleFdroidRelease      # release APK (needs the release signing secrets, see below)
-./gradlew :app:assembleFdroidDebug        # debug build, no signing secrets needed
+./gradlew :app:assembleFdroidDebug
 ```
 
-The release build type signs with a release key held **outside** the repository. It reads the
-passwords from the environment (`STOA_RELEASE_STORE_PASSWORD`, `STOA_RELEASE_KEY_PASSWORD`) or from
-`~/.gradle/gradle.properties` (`signing.stoaRelease.storePassword` / `keyPassword`), with the keystore
-at `~/.keystores/stoa-release.keystore` (alias `stoa`); a release build without them fails with a
-message naming the missing setting. The keystore itself is never committed.
+Release builds are signed with a key held outside the repository and published to
+[Releases](https://github.com/sventro/stoa/releases); signing notes for maintainers are in
+[docs/release-signing.md](docs/release-signing.md).
 
 ## Server side
 
