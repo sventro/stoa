@@ -31,6 +31,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.Composer
 import im.vector.app.features.analytics.plan.Interaction
+import io.element.android.appconfig.MessageComposerConfig
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.features.home.api.AgentClusterMembership
 import io.element.android.features.location.api.LocationService
@@ -171,7 +172,7 @@ class MessageComposerPresenter(
     internal var isTesting: Boolean = false
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    internal var showTextFormatting: Boolean by mutableStateOf(false)
+    internal var showTextFormatting: Boolean by mutableStateOf(MessageComposerConfig.ENABLE_RICH_TEXT_EDITING)
 
     @SuppressLint("UnsafeOptInUsageError")
     @Composable
@@ -818,11 +819,16 @@ class MessageComposerPresenter(
     ) {
         val htmlText = draft.htmlText
         val markdownText = draft.plainText
-        if (htmlText != null) {
-            showTextFormatting = true
-            setText(htmlText, markdownTextEditorState, richTextEditorState, requestFocus = true)
+        if (showTextFormatting) {
+            // FORK (Stoa): the rich editor is the composer, so a restored draft always lands in it;
+            // a markdown-only draft (saved before the switch) is parsed as markdown.
+            if (htmlText != null) {
+                setText(htmlText, markdownTextEditorState, richTextEditorState, requestFocus = true)
+            } else {
+                richTextEditorState.setMarkdown(markdownText)
+                richTextEditorState.requestFocus()
+            }
         } else {
-            showTextFormatting = false
             setText(markdownText, markdownTextEditorState, richTextEditorState, requestFocus = true)
         }
         when (val draftType = draft.draftType) {

@@ -712,7 +712,6 @@ private fun MessagesViewContent(
             state = state.composerState,
             onSendLocationClick = onSendLocationClick,
             onCreatePollClick = onCreatePollClick,
-            enableTextFormatting = state.enableTextFormatting,
         )
 
         if (state.voiceMessageComposerState.showPermissionRationaleDialog) {

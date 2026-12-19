@@ -534,7 +534,6 @@ private fun AttachmentsPreviewBottomActions(
         showTextFormatting = false,
         onResetComposerMode = {},
         onAddAttachment = {},
-        onDismissTextFormatting = {},
         onVoiceRecorderEvent = {},
         onVoicePlayerEvent = {},
         onSendVoiceMessage = {},

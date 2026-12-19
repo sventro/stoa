@@ -55,11 +55,6 @@ internal fun MessageComposerView(
         state.eventSink(MessageComposerEvent.CloseSpecialMode)
     }
 
-    fun onDismissTextFormatting() {
-        view.clearFocus()
-        state.eventSink(MessageComposerEvent.ToggleTextFormatting(enabled = false))
-    }
-
     fun onSuggestionReceived(suggestion: Suggestion?) {
         state.eventSink(MessageComposerEvent.SuggestionReceived(suggestion))
     }
@@ -115,7 +110,6 @@ internal fun MessageComposerView(
         showTextFormatting = state.showTextFormatting,
         onResetComposerMode = ::onCloseSpecialMode,
         onAddAttachment = ::onAddAttachment,
-        onDismissTextFormatting = ::onDismissTextFormatting,
         onVoiceRecorderEvent = onVoiceRecorderEvent,
         onVoicePlayerEvent = onVoicePlayerEvent,
         onSendVoiceMessage = onSendVoiceMessage,

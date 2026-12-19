@@ -67,7 +67,6 @@ import io.element.android.libraries.designsystem.theme.components.CircularProgre
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
-import io.element.android.libraries.designsystem.theme.components.IconColorButton
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
@@ -118,7 +117,6 @@ fun TextComposer(
     onSendMessage: () -> Unit,
     onResetComposerMode: () -> Unit,
     onAddAttachment: () -> Unit,
-    onDismissTextFormatting: () -> Unit,
     onVoiceRecorderEvent: (VoiceMessageRecorderEvent) -> Unit,
     onVoicePlayerEvent: (VoiceMessagePlayerEvent) -> Unit,
     onSendVoiceMessage: () -> Unit,
@@ -425,13 +423,6 @@ fun TextComposer(
         TextFormattingLayout(
             modifier = layoutModifier,
             textInput = textInput,
-            dismissTextFormattingButton = {
-                IconColorButton(
-                    onClick = onDismissTextFormatting,
-                    imageVector = CompoundIcons.Close(),
-                    contentDescription = stringResource(R.string.rich_text_editor_close_formatting_options),
-                )
-            },
             textFormatting = textFormattingOptions,
             endButtonParams = endButtonParams,
             showExpandButton = showExpandButton,
@@ -647,7 +638,6 @@ private fun StandardLayout(
 @Composable
 private fun TextFormattingLayout(
     textInput: @Composable () -> Unit,
-    dismissTextFormattingButton: @Composable () -> Unit,
     textFormatting: @Composable () -> Unit,
     endButtonParams: EndButtonParams,
     modifier: Modifier = Modifier,
@@ -670,11 +660,6 @@ private fun TextFormattingLayout(
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier.padding(start = 3.dp)
-            ) {
-                dismissTextFormattingButton()
-            }
             Box(modifier = Modifier.weight(1f)) {
                 textFormatting()
             }
@@ -1089,7 +1074,6 @@ private fun ATextComposer(
         onSendMessage = {},
         onResetComposerMode = {},
         onAddAttachment = {},
-        onDismissTextFormatting = {},
         onVoiceRecorderEvent = {},
         onVoicePlayerEvent = {},
         onSendVoiceMessage = {},

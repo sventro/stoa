@@ -44,7 +44,6 @@ internal fun AttachmentsBottomSheet(
     state: MessageComposerState,
     onSendLocationClick: () -> Unit,
     onCreatePollClick: () -> Unit,
-    enableTextFormatting: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val localView = LocalView.current
@@ -82,7 +81,6 @@ internal fun AttachmentsBottomSheet(
         ) {
             AttachmentSourcePickerMenu(
                 state = state,
-                enableTextFormatting = enableTextFormatting,
                 onSendLocationClick = onSendLocationClick,
                 onCreatePollClick = onCreatePollClick,
             )
@@ -95,7 +93,6 @@ private fun AttachmentSourcePickerMenu(
     state: MessageComposerState,
     onSendLocationClick: () -> Unit,
     onCreatePollClick: () -> Unit,
-    enableTextFormatting: Boolean,
 ) {
     Column(
         modifier = Modifier
@@ -141,13 +138,6 @@ private fun AttachmentSourcePickerMenu(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Polls())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_poll)) },
         )
-        if (enableTextFormatting) {
-            ListItem(
-                modifier = Modifier.clickable { state.eventSink(MessageComposerEvent.ToggleTextFormatting(enabled = true)) },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),
-                content = { Text(stringResource(R.string.screen_room_attachment_text_formatting)) },
-            )
-        }
     }
 }
 
@@ -161,6 +151,5 @@ internal fun AttachmentsBottomSheetPreview() = ElementPreview(fillMaxSize = true
         ),
         onSendLocationClick = {},
         onCreatePollClick = {},
-        enableTextFormatting = true,
     )
 }

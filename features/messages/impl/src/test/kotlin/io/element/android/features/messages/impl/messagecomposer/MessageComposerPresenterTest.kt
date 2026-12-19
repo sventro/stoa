@@ -1584,10 +1584,10 @@ class MessageComposerPresenterTest : RobolectricTest() {
             permalinkBuilder = permalinkBuilder,
         )
         presenter.test {
-            skipItems(2)
+            skipItems(1)
             awaitItem().also { state ->
+                assertThat(state.showTextFormatting).isTrue()
                 assertThat(state.textEditorState.messageMarkdown(permalinkBuilder)).isEqualTo(A_MESSAGE)
-                assertThat(state.textEditorState.messageHtml()).isNull()
             }
             assert(loadDraftLambda)
                 .isCalledOnce()
@@ -1646,12 +1646,11 @@ class MessageComposerPresenterTest : RobolectricTest() {
             permalinkBuilder = permalinkBuilder,
         )
         presenter.test {
-            skipItems(2)
+            skipItems(1)
             awaitItem().also { state ->
-                assertThat(state.showTextFormatting).isFalse()
+                assertThat(state.showTextFormatting).isTrue()
                 assertThat(state.mode).isEqualTo(anEditMode())
                 assertThat(state.textEditorState.messageMarkdown(permalinkBuilder)).isEqualTo(A_MESSAGE)
-                assertThat(state.textEditorState.messageHtml()).isNull()
             }
             assert(loadDraftLambda)
                 .isCalledOnce()
@@ -1690,12 +1689,11 @@ class MessageComposerPresenterTest : RobolectricTest() {
             permalinkBuilder = permalinkBuilder,
         )
         presenter.test {
-            skipItems(2)
+            skipItems(1)
             awaitItem().also { state ->
-                assertThat(state.showTextFormatting).isFalse()
+                assertThat(state.showTextFormatting).isTrue()
                 assertThat(state.mode).isEqualTo(aReplyMode())
                 assertThat(state.textEditorState.messageMarkdown(permalinkBuilder)).isEqualTo(A_MESSAGE)
-                assertThat(state.textEditorState.messageHtml()).isNull()
             }
             assert(loadDraftLambda)
                 .isCalledOnce()

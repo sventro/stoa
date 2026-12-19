@@ -68,7 +68,6 @@ class TextComposerEndButtonTest : RobolectricTest() {
                 onSendMessage = {},
                 onResetComposerMode = {},
                 onAddAttachment = {},
-                onDismissTextFormatting = {},
                 onVoiceRecorderEvent = {},
                 onVoicePlayerEvent = {},
                 onSendVoiceMessage = {},
