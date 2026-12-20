@@ -135,7 +135,9 @@ enum class FeatureFlags(
         key = "feature.send_gallery_messages",
         title = "Send gallery messages",
         description = "Allow sending multiple media items in a single message.",
-        defaultValue = { false },
+        // Stoa: enabled by default — multi-pick is the expected behaviour, and the Labs toggle
+        // stays available to turn it off.
+        defaultValue = { true },
         isFinished = false,
         isInLabs = true,
     ),

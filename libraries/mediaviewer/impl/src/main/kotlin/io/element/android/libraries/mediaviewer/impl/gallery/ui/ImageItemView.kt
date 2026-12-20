@@ -8,23 +8,16 @@
 
 package io.element.android.libraries.mediaviewer.impl.gallery.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -49,16 +42,15 @@ fun ImageItemView(
             )
             .onKeyboardContextMenuAction(onLongClick),
     ) {
-        var isLoaded by remember { mutableStateOf(false) }
+        // FORK (Stoa): no white plate behind gallery thumbnails — transparent images should show
+        // the gallery background.
         AsyncImage(
             modifier = Modifier
-                .fillMaxWidth()
-                .then(if (isLoaded) Modifier.background(Color.White) else Modifier),
+                .fillMaxWidth(),
             model = image.thumbnailMediaRequestData,
             contentScale = ContentScale.Crop,
             alignment = Alignment.Center,
             contentDescription = null,
-            onState = { isLoaded = it is AsyncImagePainter.State.Success },
         )
     }
 }
