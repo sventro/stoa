@@ -14,3 +14,9 @@ class FakeSyncPendingNotificationsRequestBuilder(
 ) : SyncPendingNotificationsRequestBuilder {
     override suspend fun build(): Result<List<WorkManagerRequestWrapper>> = build.invoke()
 }
+
+class FakeRefreshStreamedNotificationRequestBuilder(
+    private val build: () -> Result<List<WorkManagerRequestWrapper>> = { Result.success(emptyList()) },
+) : RefreshStreamedNotificationRequestBuilder {
+    override suspend fun build(): Result<List<WorkManagerRequestWrapper>> = build.invoke()
+}

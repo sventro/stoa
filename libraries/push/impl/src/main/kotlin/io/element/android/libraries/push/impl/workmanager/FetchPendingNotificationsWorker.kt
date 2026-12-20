@@ -23,6 +23,8 @@ import io.element.android.features.networkmonitor.api.NetworkStatus
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.auth.SessionRestorationException
+import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.matrix.api.exception.isNetworkError
@@ -31,8 +33,11 @@ import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.libraries.push.impl.history.PushHistoryService
 import io.element.android.libraries.push.impl.notifications.NotifiableEventResolver
 import io.element.android.libraries.push.impl.notifications.NotificationResultProcessor
+import io.element.android.libraries.push.impl.notifications.model.NotifiableMessageEvent
+import io.element.android.libraries.push.impl.notifications.model.ResolvedPushEvent
 import io.element.android.libraries.push.impl.push.PushRequestStatus
 import io.element.android.libraries.push.impl.push.SyncOnNotifiableEvent
+import io.element.android.libraries.workmanager.api.WorkManagerScheduler
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
 import io.element.android.libraries.workmanager.api.di.WorkerKey
 import io.element.android.services.analytics.api.AnalyticsLongRunningTransaction
@@ -64,6 +69,8 @@ class FetchPendingNotificationsWorker(
     private val systemClock: SystemClock,
     private val fetchPushForegroundServiceManager: FetchPushForegroundServiceManager,
     private val buildVersionSdkIntProvider: BuildVersionSdkIntProvider,
+    private val workManagerScheduler: WorkManagerScheduler,
+    private val refreshStreamedNotificationRequestBuilderFactory: RefreshStreamedNotificationRequestBuilder.Factory,
 ) : CoroutineWorker(context, params) {
     private var foregroundServiceReleased = false
 
@@ -153,6 +160,11 @@ class FetchPendingNotificationsWorker(
 
         pushHistoryService.insertOrUpdatePushRequests(updatedRequests)
 
+        // FORK (Stoa): a message that has already been edited is a streamed message (posted as an
+        // opening fragment, then edited). Schedule delayed re-resolutions so the notification body
+        // catches up with the text that keeps arriving after this fetch.
+        scheduleStreamedMessageRefreshes(sessionId, results)
+
         // The results have been handed over, so release the foreground service before the opportunistic sync, which deliberately takes a while
         // in the background. This keeps the service short-lived in the common case, so its notification is normally never displayed.
         releaseForegroundService()
@@ -177,6 +189,30 @@ class FetchPendingNotificationsWorker(
         if (foregroundServiceReleased) return
         foregroundServiceReleased = true
         fetchPushForegroundServiceManager.stop()
+    }
+
+    /**
+     * FORK (Stoa): schedules delayed re-resolutions for message notifications that were resolved
+     * from an event that has already been edited (a streamed message). See [RefreshStreamedNotificationWorker].
+     */
+    private suspend fun scheduleStreamedMessageRefreshes(
+        sessionId: SessionId,
+        results: Map<PushRequest, kotlin.Result<ResolvedPushEvent>>,
+    ) {
+        for ((request, result) in results) {
+            val notifiableEvent = (result.getOrNull() as? ResolvedPushEvent.Event)?.notifiableEvent as? NotifiableMessageEvent ?: continue
+            if (notifiableEvent.editedEventId == null) continue
+            runCatchingExceptions {
+                workManagerScheduler.submit(
+                    refreshStreamedNotificationRequestBuilderFactory.create(
+                        sessionId = sessionId,
+                        roomId = RoomId(request.roomId),
+                        eventId = EventId(request.eventId),
+                        round = 1,
+                    )
+                )
+            }.onFailure { Timber.w(it, "Could not schedule refresh for edit of ${request.eventId}") }
+        }
     }
 
     private suspend fun performOpportunisticSyncIfNeeded(

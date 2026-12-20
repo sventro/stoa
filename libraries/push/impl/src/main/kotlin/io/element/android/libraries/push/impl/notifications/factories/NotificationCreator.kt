@@ -187,7 +187,7 @@ class DefaultNotificationCreator(
                 // Remove notification after opening it or using an action
                 .setAutoCancel(true)
         }
-        val messagingStyle = existingNotification?.let {
+        val baseMessagingStyle = existingNotification?.let {
             MessagingStyle.extractMessagingStyleFromNotification(it)
         } ?: createMessagingStyleFromCurrentUser(
             user = notificationAccountParams.user,
@@ -196,6 +196,10 @@ class DefaultNotificationCreator(
             isThread = threadId != null,
             roomIsGroup = !roomInfo.isDm,
         )
+        // FORK (Stoa): a displayed message can come back with a new body — a streamed message that
+        // was edited after its notification was shown. Replace the text of that message in place
+        // instead of filtering the event out as already displayed.
+        val messagingStyle = baseMessagingStyle.withEditedBodiesApplied(events)
         val newEvents = messagingStyle.filterOutAlreadyDisplayedEvents(events)
         messagingStyle.addMessagesFromEvents(newEvents, imageLoader)
         return builder
@@ -424,6 +428,48 @@ class DefaultNotificationCreator(
         return events.filter { event ->
             event.isSmartReplyError() || displayedEventIds.add(event.eventId.value)
         }
+    }
+
+    /**
+     * FORK (Stoa): returns this style with the text of displayed messages replaced when [events]
+     * carries the same event id with a different body (edit of a streamed message). Returns this
+     * style unchanged when there is nothing to replace.
+     */
+    private fun MessagingStyle.withEditedBodiesApplied(
+        events: List<NotifiableMessageEvent>,
+    ): MessagingStyle {
+        val eventsByEventId = events.associateBy { it.eventId.value }
+        fun editedBodyFor(eventId: String?): String? {
+            val event = eventId?.let(eventsByEventId::get) ?: return null
+            // Image messages are displayed as the image placeholder plus an optional caption message,
+            // so a body comparison does not apply to them.
+            if (event.imageMimeType != null && event.imageUri != null) return null
+            return event.body
+        }
+        val hasEdit = messages.any { message ->
+            val newBody = editedBodyFor(message.extras.getString(MESSAGE_EVENT_ID))
+            newBody != null && newBody != message.text?.toString()
+        }
+        if (!hasEdit) return this
+        val updatedStyle = MessagingStyle(user)
+        conversationTitle?.let { updatedStyle.setConversationTitle(it) }
+        updatedStyle.setGroupConversation(isGroupConversation)
+        messages.forEach { message ->
+            val eventId = message.extras.getString(MESSAGE_EVENT_ID)
+            val newBody = editedBodyFor(eventId)
+            if (eventId != null && newBody != null && newBody != message.text?.toString()) {
+                val replacement = MessagingStyle.Message(
+                    newBody.annotateForDebug(71),
+                    message.timestamp,
+                    message.person,
+                )
+                replacement.extras.putString(MESSAGE_EVENT_ID, eventId)
+                updatedStyle.addMessage(replacement)
+            } else {
+                updatedStyle.addMessage(message)
+            }
+        }
+        return updatedStyle
     }
 
     private suspend fun MessagingStyle.addMessagesFromEvents(

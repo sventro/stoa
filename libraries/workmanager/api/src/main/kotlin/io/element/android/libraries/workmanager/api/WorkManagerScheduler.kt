@@ -43,6 +43,7 @@ fun workManagerTag(sessionId: SessionId, requestType: WorkManagerRequestType): S
     val prefix = when (requestType) {
         WorkManagerRequestType.NOTIFICATION_SYNC -> "notifications"
         WorkManagerRequestType.DB_VACUUM -> "db_vacuum"
+        WorkManagerRequestType.NOTIFICATION_REFRESH -> "notification_refresh"
     }
     return "$prefix-$sessionId"
 }
@@ -50,4 +51,6 @@ fun workManagerTag(sessionId: SessionId, requestType: WorkManagerRequestType): S
 enum class WorkManagerRequestType {
     NOTIFICATION_SYNC,
     DB_VACUUM,
+    // FORK (Stoa): delayed re-resolution of a message notification (streamed message that keeps getting edited)
+    NOTIFICATION_REFRESH,
 }

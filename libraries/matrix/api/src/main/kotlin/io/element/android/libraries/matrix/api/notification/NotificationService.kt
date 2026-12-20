@@ -29,4 +29,13 @@ interface NotificationService {
      * @param ids the events to resolve, grouped by the room they belong to.
      */
     suspend fun getNotifications(ids: Map<RoomId, List<EventId>>): GetNotificationDataResult
+
+    /**
+     * FORK (Stoa): fetch the content of the newest replacement (`m.replace` edit) of [eventId] in [roomId],
+     * or `null` if the event has not been edited.
+     *
+     * Hermes streams its replies by posting an opening fragment and then editing it; the push only
+     * covers the first event, so the notification body would otherwise stay frozen at the fragment.
+     */
+    suspend fun getLatestEditContent(roomId: RoomId, eventId: EventId): Result<NotificationContent?>
 }

@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.exception.NotificationResolverException
 import io.element.android.libraries.matrix.api.notification.GetNotificationDataResult
+import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationService
 import io.element.android.services.toolbox.api.systemclock.SystemClock
 import kotlinx.coroutines.withContext
@@ -22,6 +23,7 @@ import org.matrix.rustcomponents.sdk.BatchNotificationResult
 import org.matrix.rustcomponents.sdk.NotificationClient
 import org.matrix.rustcomponents.sdk.NotificationItemsRequest
 import org.matrix.rustcomponents.sdk.NotificationStatus
+import org.matrix.rustcomponents.sdk.RelationType
 import org.matrix.rustcomponents.sdk.use
 import timber.log.Timber
 
@@ -32,6 +34,32 @@ class RustNotificationService(
     clock: SystemClock,
 ) : NotificationService {
     private val notificationMapper: NotificationMapper = NotificationMapper(clock)
+    private val timelineEventToNotificationContentMapper: TimelineEventToNotificationContentMapper = TimelineEventToNotificationContentMapper()
+
+    /**
+     * FORK (Stoa): resolves the newest `m.replace` edit of an event, so a notification for a
+     * streamed message (opening fragment, then edits) can show the current text instead of the fragment.
+     */
+    override suspend fun getLatestEditContent(roomId: RoomId, eventId: EventId): Result<NotificationContent?> = withContext(dispatchers.io) {
+        runCatchingExceptions {
+            val room = notificationClient.getRoom(roomId.value)
+            room?.use {
+                it.loadOrFetchEventWithRelations(eventId.value, listOf(RelationType.REPLACEMENT)).use { eventWithRelations ->
+                    val relatedEvents = eventWithRelations.relatedEvents
+                    val latestEdit = relatedEvents.maxByOrNull { edit -> edit.timestamp()?.toLong() ?: 0L }
+                    if (latestEdit == null) {
+                        relatedEvents.forEach { edit -> edit.destroy() }
+                        null
+                    } else {
+                        // The mapper closes (destroys) the event it maps.
+                        val result = timelineEventToNotificationContentMapper.map(latestEdit).getOrNull()
+                        relatedEvents.forEach { edit -> if (edit !== latestEdit) edit.destroy() }
+                        result
+                    }
+                }
+            }
+        }
+    }
 
     override suspend fun getNotifications(
         ids: Map<RoomId, List<EventId>>

@@ -186,16 +186,27 @@ class DefaultNotifiableEventResolver(
                     senderDisambiguatedDisplayName = senderDisambiguatedDisplayName,
                     hasImageUri = imageUriString != null,
                 )
+                // FORK (Stoa): Hermes streams replies by posting an opening fragment and then editing
+                // it (m.replace). The push only covers the first event, so without this the notification
+                // body is frozen at the fragment. Use the newest edit's text when there is one.
+                val editedBody = latestEditBody(
+                    client = client,
+                    roomId = roomId,
+                    eventId = eventId,
+                    senderDisambiguatedDisplayName = senderDisambiguatedDisplayName,
+                    hasImageUri = imageUriString != null,
+                )
                 val notifiableMessageEvent = buildNotifiableMessageEvent(
                     sessionId = userId,
                     senderId = content.senderId,
                     roomId = roomId,
                     eventId = eventId,
+                    editedEventId = editedBody?.let { eventId },
                     threadId = threadId.takeIf { featureFlagService.isFeatureEnabled(FeatureFlags.Threads) },
                     noisy = isNoisy,
                     timestamp = this.timestamp,
                     senderDisambiguatedDisplayName = senderDisambiguatedDisplayName,
-                    body = messageBody,
+                    body = editedBody ?: messageBody,
                     imageUriString = imageUriString,
                     imageMimeType = imageMimeType.takeIf { imageUriString != null },
                     roomName = roomDisplayName,
@@ -389,6 +400,29 @@ class DefaultNotifiableEventResolver(
                 throw NotificationResolverException.EventFilteredOut
             }
         }
+    }
+
+    /**
+     * FORK (Stoa): text of the newest edit (m.replace) of [eventId], or null when the event has not
+     * been edited. Strips the "* <text>" fallback body clients put in the replacement event.
+     */
+    private suspend fun latestEditBody(
+        client: MatrixClient,
+        roomId: RoomId,
+        eventId: EventId,
+        senderDisambiguatedDisplayName: String,
+        hasImageUri: Boolean,
+    ): String? {
+        val latestEdit = client.notificationService.getLatestEditContent(roomId, eventId)
+            .onFailure { Timber.tag(loggerTag.value).w(it, "Could not resolve latest edit for $eventId") }
+            .getOrNull() as? NotificationContent.MessageLike.RoomMessage
+            ?: return null
+        val body = descriptionFromMessageContent(
+            content = latestEdit,
+            senderDisambiguatedDisplayName = senderDisambiguatedDisplayName,
+            hasImageUri = hasImageUri,
+        ) ?: return null
+        return body.removePrefix("* ").trim().takeIf { it.isNotEmpty() }
     }
 
     private fun descriptionFromMessageContent(

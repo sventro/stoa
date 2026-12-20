@@ -30,6 +30,7 @@ import io.element.android.libraries.push.impl.push.SyncOnNotifiableEvent
 import io.element.android.libraries.push.test.push.FakeFetchPushForegroundServiceManager
 import io.element.android.libraries.workmanager.api.WorkManagerRequestBuilder
 import io.element.android.libraries.workmanager.api.di.MetroWorkerFactory
+import io.element.android.libraries.workmanager.test.FakeWorkManagerScheduler
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.toolbox.test.sdk.FakeBuildVersionSdkIntProvider
 import io.element.android.services.toolbox.test.systemclock.FakeSystemClock
@@ -299,6 +300,9 @@ class FetchPendingNotificationWorkerTest : RobolectricTest() {
         systemClock: FakeSystemClock = FakeSystemClock(),
         pushHandlingWakeLock: FakeFetchPushForegroundServiceManager = FakeFetchPushForegroundServiceManager(),
         buildVersionSdkIntProvider: FakeBuildVersionSdkIntProvider = FakeBuildVersionSdkIntProvider(33),
+        workManagerScheduler: FakeWorkManagerScheduler = FakeWorkManagerScheduler(),
+        refreshStreamedNotificationRequestBuilderFactory: RefreshStreamedNotificationRequestBuilder.Factory =
+            RefreshStreamedNotificationRequestBuilder.Factory { _, _, _, _ -> FakeRefreshStreamedNotificationRequestBuilder() },
     ) = FetchPendingNotificationsWorker(
         params = createWorkerParams(workDataOf("session_id" to input)),
         context = InstrumentationRegistry.getInstrumentation().context,
@@ -311,6 +315,8 @@ class FetchPendingNotificationWorkerTest : RobolectricTest() {
         systemClock = systemClock,
         fetchPushForegroundServiceManager = pushHandlingWakeLock,
         buildVersionSdkIntProvider = buildVersionSdkIntProvider,
+        workManagerScheduler = workManagerScheduler,
+        refreshStreamedNotificationRequestBuilderFactory = refreshStreamedNotificationRequestBuilderFactory,
     )
 
     private fun TestScope.createWorkerParams(

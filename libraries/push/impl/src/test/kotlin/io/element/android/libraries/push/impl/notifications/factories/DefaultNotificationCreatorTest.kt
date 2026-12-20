@@ -402,6 +402,18 @@ class DefaultNotificationCreatorTest : RobolectricTest() {
         assertThat(result.messageTexts()).containsExactly("test", "A caption").inOrder()
     }
 
+    @Test
+    fun `test createMessagesListNotification replaces the body of a displayed message when it is edited`() = runTest {
+        val sut = createNotificationCreator()
+        val event = aNotifiableMessageEvent(body = "Hello")
+        val existingNotification = sut.createRoomNotification(events = listOf(event))
+        assertThat(existingNotification.messageTexts()).containsExactly("Hello").inOrder()
+        // Same event id, new body: a streamed message edited after its notification was shown
+        val editedEvent = event.copy(body = "Hello world, this is the rest")
+        val result = sut.createRoomNotification(events = listOf(editedEvent), existingNotification = existingNotification)
+        assertThat(result.messageTexts()).containsExactly("Hello world, this is the rest").inOrder()
+    }
+
     private suspend fun NotificationCreator.createRoomNotification(
         events: List<NotifiableMessageEvent>,
         existingNotification: Notification? = null,
