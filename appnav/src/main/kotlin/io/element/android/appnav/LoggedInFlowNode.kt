@@ -20,7 +20,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -886,6 +888,12 @@ class LoggedInFlowNode(
                             // Captured outside the tap callback: reading a CompositionLocal inside
                             // a non-composable lambda is not allowed.
                             val keyboardController = LocalSoftwareKeyboardController.current
+                            // FORK (Stoa): the outgoing room is parked in the backstack pool, not
+                            // disposed, so its rich text editor kept Android focus — returning to
+                            // that room (and often the new one) re-attached the IME. Clear focus on
+                            // the way out in addition to hiding the keyboard.
+                            val focusManager = LocalFocusManager.current
+                            val rootView = LocalView.current
                             // The last-known settled composer height for the current room, so a
                             // rebuilt (LRU-evicted) room screen seeds its composer geometry and
                             // the timeline container does not pop on the switch.
@@ -898,6 +906,11 @@ class LoggedInFlowNode(
                                     // room's HideKeyboardWhenDisposed would otherwise fire at the
                                     // cut and animate the ime inset across the incoming room.
                                     keyboardController?.hide()
+                                    // FORK (Stoa): the parked room keeps its composed editor, so its
+                                    // focus must be cleared too — otherwise the next switch back
+                                    // (or into another pooled room) re-opens the keyboard.
+                                    focusManager.clearFocus(force = true)
+                                    rootView.clearFocus()
                                     // Optimistic selection: the bar targets the tapped room from
                                     // frame one, then the settled backstack confirms (or corrects) it.
                                     pendingRoomId = room.roomId

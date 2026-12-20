@@ -819,17 +819,19 @@ class MessageComposerPresenter(
     ) {
         val htmlText = draft.htmlText
         val markdownText = draft.plainText
+        // FORK (Stoa): restoring a draft must not take focus — requesting focus here opened the
+        // keyboard every time a room with a saved draft was entered from the room rail. The text
+        // lands in the composer; the user taps the field when they want to type.
         if (showTextFormatting) {
             // FORK (Stoa): the rich editor is the composer, so a restored draft always lands in it;
             // a markdown-only draft (saved before the switch) is parsed as markdown.
             if (htmlText != null) {
-                setText(htmlText, markdownTextEditorState, richTextEditorState, requestFocus = true)
+                setText(htmlText, markdownTextEditorState, richTextEditorState, requestFocus = false)
             } else {
                 richTextEditorState.setMarkdown(markdownText)
-                richTextEditorState.requestFocus()
             }
         } else {
-            setText(markdownText, markdownTextEditorState, richTextEditorState, requestFocus = true)
+            setText(markdownText, markdownTextEditorState, richTextEditorState, requestFocus = false)
         }
         when (val draftType = draft.draftType) {
             ComposerDraftType.NewMessage -> messageComposerContext.composerMode = MessageComposerMode.Normal
