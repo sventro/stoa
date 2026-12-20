@@ -984,6 +984,14 @@ class MessageComposerPresenter(
         richTextEditorState: RichTextEditorState,
         fromEdit: Boolean,
     ) {
+        // FORK (Stoa): sending (or cancelling) leaves the composer empty — drop the persisted draft
+        // as well, otherwise the old text is restored the next time the room is opened.
+        draftService.updateDraft(
+            roomId = room.roomId,
+            threadRoot = threadRoot,
+            draft = null,
+            isVolatile = false,
+        )
         // Use the volatile draft only when coming from edit mode otherwise.
         val draft = draftService.loadDraft(
             roomId = room.roomId,

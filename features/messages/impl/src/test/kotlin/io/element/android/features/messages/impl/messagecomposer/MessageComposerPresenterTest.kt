@@ -255,8 +255,12 @@ class MessageComposerPresenterTest : RobolectricTest() {
                 )
 
             assert(updateDraftLambda)
-                .isCalledOnce()
-                .with(value(A_ROOM_ID), value(null), any(), value(true))
+                .isCalledExactly(2)
+                .withSequence(
+                    listOf(value(A_ROOM_ID), value(null), any(), value(true)),
+                    // FORK (Stoa): closing the special mode also clears the persisted (non-volatile) draft
+                    listOf(value(A_ROOM_ID), value(null), value(null), value(false))
+                )
         }
     }
 
@@ -296,8 +300,12 @@ class MessageComposerPresenterTest : RobolectricTest() {
                     listOf(value(A_ROOM_ID), value(null), value(true))
                 )
             assert(updateDraftLambda)
-                .isCalledOnce()
-                .with(value(A_ROOM_ID), value(null), any(), value(true))
+                .isCalledExactly(2)
+                .withSequence(
+                    listOf(value(A_ROOM_ID), value(null), any(), value(true)),
+                    // FORK (Stoa): closing the special mode also clears the persisted (non-volatile) draft
+                    listOf(value(A_ROOM_ID), value(null), value(null), value(false))
+                )
         }
     }
 

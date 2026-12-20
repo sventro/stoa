@@ -14,9 +14,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -288,6 +290,16 @@ class MessagesNode(
             LocalEventContentValidationState provides eventContentValidationCache,
         ) {
             val state = presenter.present()
+
+            // FORK (Stoa): also persist the draft when this screen goes away. Leaving a room from
+            // the rail disposes the composition without pausing the activity, so clearing the
+            // composer was never written back and the old draft came back on the next entry.
+            val latestComposerState by rememberUpdatedState(state.composerState)
+            DisposableEffect(Unit) {
+                onDispose {
+                    latestComposerState.eventSink(MessageComposerEvent.SaveDraft)
+                }
+            }
 
             BackHandler {
                 state.eventSink(MessagesEvent.MarkAsFullyReadAndExit)
