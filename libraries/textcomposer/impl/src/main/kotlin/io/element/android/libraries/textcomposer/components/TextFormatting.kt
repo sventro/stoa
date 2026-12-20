@@ -241,7 +241,7 @@ internal fun TextFormattingPreview() = ElementPreview {
 /**
  * FORK (Stoa): the formatting toolbar for the expanded composer. Instead of a flat row of a dozen
  * icons it shows three group buttons — style, lists/quotes, code — each opening a popup menu of
- * its members, plus a Link button and a TeX button that appends a display formula (`$$…$$`).
+ * its members, plus a TeX button that appends a display formula (`$$…$$`).
  */
 @Composable
 internal fun GroupedTextFormatting(
@@ -255,18 +255,8 @@ internal fun GroupedTextFormatting(
         coroutineScope.launch { block() }
     }
 
-    var linkDialogAction by remember { mutableStateOf<LinkAction?>(null) }
     var showLatexDialog by remember { mutableStateOf(false) }
 
-    linkDialogAction?.let {
-        TextComposerLinkDialog(
-            onDismissRequest = { linkDialogAction = null },
-            onCreateLinkRequest = { url, text -> run { state.insertLink(url, text) } },
-            onSaveLinkRequest = { url -> run { state.setLink(url) } },
-            onRemoveLinkRequest = { run { state.removeLink() } },
-            linkAction = it,
-        )
-    }
     if (showLatexDialog) {
         LatexFormulaDialog(
             onDismissRequest = { showLatexDialog = false },
@@ -344,16 +334,6 @@ internal fun GroupedTextFormatting(
                 close()
                 run { state.toggleCodeBlock() }
             }
-        }
-        IconButton(
-            modifier = Modifier.size(40.dp),
-            onClick = { linkDialogAction = state.linkAction },
-        ) {
-            Icon(
-                modifier = Modifier.size(22.dp),
-                imageVector = CompoundIcons.Link(),
-                contentDescription = stringResource(R.string.rich_text_editor_link),
-            )
         }
         IconButton(
             modifier = Modifier.size(40.dp),
