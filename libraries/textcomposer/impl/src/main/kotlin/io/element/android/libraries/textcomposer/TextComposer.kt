@@ -399,7 +399,10 @@ fun TextComposer(
         it is MessageComposerMode.Special
     }
 
-    SoftKeyboardEffect(showTextFormatting, onRequestFocus) { it }
+    // FORK (Stoa): the rich editor is the composer now (showTextFormatting is always true), so the
+    // old "show keyboard when formatting mode turns on" effect fired on every fresh composition —
+    // i.e. every time a room screen was opened from the room rail — and popped the keyboard.
+    // Removed: nothing toggles formatting any more, so there is no transition to react to.
 
     // Re-focus the text input when voice recording ends so the user can continue typing
     var previousVoiceMessageState by remember { mutableStateOf(voiceMessageState) }
