@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.textcomposer.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.dialogs.ListDialog
@@ -379,6 +381,9 @@ private fun FormattingGroup(
     content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // FORK (Stoa): the popup must not take window focus — a focusable popup steals focus from the
+    // rich text editor, which makes the IME close every time a formatting group is opened.
+    BackHandler(enabled = expanded) { expanded = false }
     Box(modifier = modifier) {
         IconButton(
             modifier = Modifier.size(40.dp),
@@ -393,6 +398,7 @@ private fun FormattingGroup(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false),
         ) {
             content { expanded = false }
         }
