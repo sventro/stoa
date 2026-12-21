@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# post-commit: keep the graphify code graph current (agent reference graph).
+# Detached: the graph update for this repo takes ~2-3 minutes; a commit must not wait.
+repo="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -n "$repo" ] || exit 0
+command -v graphify >/dev/null 2>&1 || exit 0
+log="$repo/.git/graphify-hook.log"
+lock="$repo/.git/graphify-hook.lock"
+if ! mkdir "$lock" 2>/dev/null; then
+    printf '%s skip: update already running\n' "$(date -Iseconds)" >>"$log"
+    exit 0
+fi
+(
+    trap 'rmdir "$lock" 2>/dev/null' EXIT
+    printf '%s update @ %s\n' "$(date -Iseconds)" "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)" >>"$log"
+    ( cd "$repo" && env -u PYTHONPATH graphify update . >>"$log" 2>&1 )
+) >/dev/null 2>&1 &
+exit 0

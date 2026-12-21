@@ -129,3 +129,6 @@ design/verify-*.png
 
 # Serena agent state (language-server cache, local project binding)
 .serena/
+
+# Graphify agent reference graph
+graphify-out/
