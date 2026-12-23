@@ -26,6 +26,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.ui.common.layout.LocalRoomSwitcherSlot
 import io.element.android.libraries.ui.common.layout.RoomSwitcherSlot
@@ -80,6 +81,31 @@ class MessagesViewRoomSwitcherSlotTest : RobolectricTest() {
                 .getBoundsInRoot()
                 .left
                 .assertIsEqualTo(0.dp, "timeline start inset")
+        }
+    }
+
+    @Config(qualifiers = "w1000dp-h800dp")
+    @Test
+    fun `a cold room with no recorded height still seeds a non-zero composer on its first frame`() {
+        runAndroidComposeUiTest {
+            val settled = mutableListOf<Int>()
+            val defaultPx = with(density) { 94.dp.roundToPx() }
+
+            // A slot with no per-room hint (a never-settled room) must still settle the composer at
+            // the single-line default on frame 1 — never 0, which would stretch the timeline and the
+            // rail pill to the bottom of the screen for a frame. Observed through the same settle
+            // callback the pool uses to record a rebuilt room's geometry.
+            setMessagesViewWithSlot(
+                slot = RoomSwitcherSlot(
+                    timelineStartInset = 72.dp,
+                    composerHeightHintPx = null,
+                    onComposerHeightSettled = { settled.add(it) },
+                    content = {},
+                ),
+            )
+
+            assertThat(settled).isNotEmpty()
+            assertThat(settled.first()).isAtLeast(defaultPx)
         }
     }
 }

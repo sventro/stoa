@@ -80,6 +80,14 @@ fun ExpandableBottomSheetLayout(
     content: @Composable () -> Unit,
     initialBottomContentHeightPx: Int? = null,
     /**
+     * The composer height to seed on the FIRST composition when no recorded per-room height
+     * ([initialBottomContentHeightPx]) exists — a room that has never settled (first visit / cold
+     * node). Prevents frame 1 from measuring the composer at 0, which stretches the timeline to
+     * the full screen for one frame before the composer's real min-intrinsic is known. The
+     * single-line composer height, in pixels; 0 (the default) keeps the legacy behaviour.
+     */
+    defaultBottomContentHeightPx: Int = 0,
+    /**
      * Called whenever the bottom sheet settles at a new height (pixels) — after measurement and
      * snapping, including the seed pass. Lets a parent (the room switcher's pool) record the
      * room's composer geometry so a rebuilt room can seed from it.
@@ -87,12 +95,19 @@ fun ExpandableBottomSheetLayout(
     onBottomContentHeightSettled: ((Int) -> Unit)? = null,
 ) {
     var minBottomContentHeightPx by remember { mutableIntStateOf(0) }
+    // FORK (Stoa): frame 1 must never measure the composer at 0. Prefer the recorded per-room
+    // height; when a room has never settled (cold node), fall back to the single-line default. A
+    // cold node's AndroidView-backed composer reports min-intrinsic 0 until its platform View is
+    // laid out, so without a seed the sheet collapses to 0 on frame 1 and the timeline stretches
+    // full-screen.
+    val effectiveInitialBottomContentHeightPx = initialBottomContentHeightPx
+        ?: defaultBottomContentHeightPx.takeIf { it > 0 }
     var currentBottomContentHeightPx by remember {
-        mutableIntStateOf(initialBottomContentHeightPx ?: minBottomContentHeightPx)
+        mutableIntStateOf(effectiveInitialBottomContentHeightPx ?: minBottomContentHeightPx)
     }
     // The seed applies on the FIRST measure only (when the composer's true minIntrinsic becomes
     // known); afterwards the sheet tracks its own geometry as before.
-    var seedApplied by remember(initialBottomContentHeightPx) { mutableStateOf(initialBottomContentHeightPx == null) }
+    var seedApplied by remember(effectiveInitialBottomContentHeightPx) { mutableStateOf(effectiveInitialBottomContentHeightPx == null) }
     val maxBottomContentHeightPx = with(LocalDensity.current) { maxBottomSheetContentHeight.roundToPx() }
     var calculatedMaxBottomContentHeightPx by remember(maxBottomContentHeightPx) { mutableIntStateOf(maxBottomContentHeightPx) }
     val animatable = remember { Animatable(0f) }

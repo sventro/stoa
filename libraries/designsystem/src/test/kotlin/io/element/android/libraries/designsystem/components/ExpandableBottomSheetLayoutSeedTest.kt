@@ -82,6 +82,67 @@ class ExpandableBottomSheetLayoutSeedTest : RobolectricTest() {
             assertThat(settled.first()).isEqualTo(with(density) { 120.dp.roundToPx() })
         }
     }
+
+    @Config(qualifiers = "w1000dp-h800dp")
+    @Test
+    fun `a cold sheet with no recorded seed falls back to the default height, never zero`() {
+        runAndroidComposeUiTest {
+            val settled = mutableListOf<Int>()
+            // The default (94dp — the single-line composer) seeds the sheet when no per-room height
+            // has ever been recorded. A cold node's AndroidView-backed composer reports min-intrinsic
+            // 0 on its first measure pass (before its platform View is laid out), which is what
+            // drives the frame-1 full-screen timeline; the default must stop that collapse.
+            val defaultPx = with(density) { 94.dp.roundToPx() }
+
+            setContentWithZeroIntrinsicSheet(
+                initialBottomContentHeightPx = null,
+                defaultBottomContentHeightPx = defaultPx,
+                onBottomContentHeightSettled = { settled.add(it) },
+            )
+
+            // The first settle is the default (never 0, never the raw 0 intrinsic), and the sheet
+            // reports it through the same channel the pool records for a rebuilt room.
+            assertThat(settled).isNotEmpty()
+            assertThat(settled.first()).isEqualTo(defaultPx)
+        }
+    }
+
+    @Config(qualifiers = "w1000dp-h800dp")
+    @Test
+    fun `a recorded seed wins over the default height`() {
+        runAndroidComposeUiTest {
+            val settled = mutableListOf<Int>()
+            val seedPx = with(density) { 180.dp.roundToPx() }
+            val defaultPx = with(density) { 94.dp.roundToPx() }
+
+            setContentWithZeroIntrinsicSheet(
+                initialBottomContentHeightPx = seedPx,
+                defaultBottomContentHeightPx = defaultPx,
+                onBottomContentHeightSettled = { settled.add(it) },
+            )
+
+            // A room that HAS settled before seeds from its own recorded height, not the default.
+            assertThat(settled.first()).isEqualTo(seedPx)
+        }
+    }
+
+    @Config(qualifiers = "w1000dp-h800dp")
+    @Test
+    fun `a default taller than the container clamps to available space, never dismisses`() {
+        runAndroidComposeUiTest {
+            val settled = mutableListOf<Int>()
+            val defaultPx = with(density) { 500.dp.roundToPx() }
+
+            setContentWithZeroIntrinsicSheet(
+                initialBottomContentHeightPx = null,
+                defaultBottomContentHeightPx = defaultPx,
+                onBottomContentHeightSettled = { settled.add(it) },
+            )
+
+            // The default is clamped to the container max (400dp) and the composer stays visible.
+            assertThat(settled.first()).isEqualTo(with(density) { 400.dp.roundToPx() })
+        }
+    }
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.setContentWithSheet(
@@ -106,6 +167,38 @@ private fun AndroidComposeUiTest<ComponentActivity>.setContentWithSheet(
                 maxBottomSheetContentHeight = 400.dp,
                 isSwipeGestureEnabled = false,
                 initialBottomContentHeightPx = initialBottomContentHeightPx,
+                onBottomContentHeightSettled = onBottomContentHeightSettled,
+                content = {
+                    Box(Modifier.size(100.dp)) { Text("Timeline") }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Renders a sheet whose bottom content reports min-intrinsic 0 on its first measure pass — the
+ * shape of a cold room's AndroidView-backed composer before its platform View is laid out. That
+ * zero intrinsic is exactly what drives the frame-1 full-screen timeline bug.
+ */
+private fun AndroidComposeUiTest<ComponentActivity>.setContentWithZeroIntrinsicSheet(
+    initialBottomContentHeightPx: Int?,
+    defaultBottomContentHeightPx: Int,
+    onBottomContentHeightSettled: ((Int) -> Unit)?,
+) {
+    setSafeContent {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            ExpandableBottomSheetLayout(
+                sheetDragHandle = {},
+                bottomSheetContent = {
+                    // Empty: min-intrinsic height is 0 (no platform View has laid out yet).
+                    Column(modifier = Modifier.fillMaxWidth()) {}
+                },
+                state = rememberExpandableBottomSheetLayoutState(),
+                maxBottomSheetContentHeight = 400.dp,
+                isSwipeGestureEnabled = false,
+                initialBottomContentHeightPx = initialBottomContentHeightPx,
+                defaultBottomContentHeightPx = defaultBottomContentHeightPx,
                 onBottomContentHeightSettled = onBottomContentHeightSettled,
                 content = {
                     Box(Modifier.size(100.dp)) { Text("Timeline") }

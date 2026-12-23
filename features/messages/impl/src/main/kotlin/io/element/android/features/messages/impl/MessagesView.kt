@@ -330,6 +330,11 @@ fun MessagesView(
     // The session flow's room-switcher slot: the outgoing room's settled composer height seeds
     // this room's bottom sheet so the timeline container's geometry holds across the switch.
     val roomSwitcherSlot = LocalRoomSwitcherSlot.current
+    // FORK (Stoa): a room that has never settled (cold node) has no recorded composer height:
+    // frame 1 must not measure the composer at 0 (which stretches the timeline full-screen for
+    // one frame). Seed the single-line composer geometry until the composer's real min-intrinsic
+    // is known on the next measure pass.
+    val singleLineComposerHeightPx = with(LocalDensity.current) { 94.dp.roundToPx() }
     // The full-screen composer overlay is hoisted out of the Scaffold content slot (where it only
     // filled the timeline band) to this root Box, so it covers the whole window — timeline, top bar
     // and composer — as the last child, above everything else.
@@ -357,6 +362,7 @@ fun MessagesView(
                     maxComposerHeightPx = (size.height * 0.5f).toInt()
                 },
             initialBottomContentHeightPx = roomSwitcherSlot?.composerHeightHintPx,
+            defaultBottomContentHeightPx = singleLineComposerHeightPx,
             onBottomContentHeightSettled = roomSwitcherSlot?.onComposerHeightSettled,
             content = {
                 Scaffold(
