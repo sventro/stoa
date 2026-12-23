@@ -243,9 +243,13 @@ class MessageComposerPresenter(
         // composition; no open-time snapshot.
         val isSlashCommandEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.SlashCommand)
             .collectAsState(initial = true)
+        // FORK (Stoa): seed from the synchronous snapshot — collectAsState(initial = false) made
+        // the command-menu button vanish for a frame on every fresh room composition.
         val isAgentClusterMember by remember(room.roomId) {
             agentClusterMembership.isClusterMember(room.roomId)
-        }.collectAsState(initial = false)
+        }.collectAsState(
+            initial = remember(room.roomId) { agentClusterMembership.isClusterMemberSnapshot(room.roomId) }
+        )
         val showCommandMenuButton = isSlashCommandEnabled && isAgentClusterMember
         var menuOpen by remember { mutableStateOf(false) }
 

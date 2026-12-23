@@ -27,4 +27,7 @@ class DefaultAgentClusterMembership(
         agentClusterIndex.clusters.map { clusters ->
             clusters.any { roomId in it.memberRoomIds }
         }
+
+    override fun isClusterMemberSnapshot(roomId: RoomId): Boolean =
+        agentClusterIndex.clusters.value.any { roomId in it.memberRoomIds }
 }

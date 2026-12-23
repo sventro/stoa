@@ -18,4 +18,12 @@ import kotlinx.coroutines.flow.Flow
 interface AgentClusterMembership {
     /** Emits true once [roomId] is known to be a member of an agent cluster. */
     fun isClusterMember(roomId: RoomId): Flow<Boolean>
+
+    /**
+     * Synchronous current-value snapshot of [isClusterMember], for the first composition of a
+     * screen: a collectAsState(initial = false) starts at false on every fresh composition, so
+     * gated UI (the composer's command-menu button) vanished for a frame on each room switch
+     * before the flow emitted.
+     */
+    fun isClusterMemberSnapshot(roomId: RoomId): Boolean
 }

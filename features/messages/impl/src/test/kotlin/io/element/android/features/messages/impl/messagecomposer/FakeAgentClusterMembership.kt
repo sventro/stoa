@@ -18,4 +18,6 @@ class FakeAgentClusterMembership(
     val membershipState = MutableStateFlow(isMember)
 
     override fun isClusterMember(roomId: RoomId): Flow<Boolean> = membershipState
+
+    override fun isClusterMemberSnapshot(roomId: RoomId): Boolean = membershipState.value
 }
