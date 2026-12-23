@@ -208,7 +208,11 @@ fun MessagesView(
 
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
 
-    var maxComposerHeightPx by remember { mutableIntStateOf(120) }
+    // FORK (Stoa): 0 = not measured yet. Starting at 120 (pixels, then read as dp) clamped the
+    // bottom sheet to 120px on the first measure of every fresh room composition — the composer
+    // sat 30-120px shorter for a frame and then snapped back (the rail-switch flash). Until
+    // onSizeChanged reports the real height, the sheet must not be constrained by this value.
+    var maxComposerHeightPx by remember { mutableIntStateOf(0) }
 
     // This is needed because the composer is inside an AndroidView that can't be affected by the FocusManager in Compose
     val localView = LocalView.current
@@ -332,9 +336,9 @@ fun MessagesView(
     val roomSwitcherSlot = LocalRoomSwitcherSlot.current
     // FORK (Stoa): a room that has never settled (cold node) has no recorded composer height:
     // frame 1 must not measure the composer at 0 (which stretches the timeline full-screen for
-    // one frame). Seed the single-line composer geometry until the composer's real min-intrinsic
-    // is known on the next measure pass.
-    val singleLineComposerHeightPx = with(LocalDensity.current) { 94.dp.roundToPx() }
+    // one frame). Seed the single-line composer geometry (58dp — the composer row; Stoa has no
+    // drag handle) until the composer's real min-intrinsic is known on the next measure pass.
+    val singleLineComposerHeightPx = with(LocalDensity.current) { 58.dp.roundToPx() }
     // The full-screen composer overlay is hoisted out of the Scaffold content slot (where it only
     // filled the timeline band) to this root Box, so it covers the whole window — timeline, top bar
     // and composer — as the last child, above everything else.
@@ -526,7 +530,7 @@ fun MessagesView(
             } else {
                 RectangleShape
             },
-            maxBottomSheetContentHeight = maxComposerHeightPx.toDp(),
+            maxBottomSheetContentHeight = if (maxComposerHeightPx > 0) maxComposerHeightPx.toDp() else 10_000.dp,
         )
 
         if (state.composerState.isFullScreen) {

@@ -89,7 +89,8 @@ class MessagesViewRoomSwitcherSlotTest : RobolectricTest() {
     fun `a cold room with no recorded height still seeds a non-zero composer on its first frame`() {
         runAndroidComposeUiTest {
             val settled = mutableListOf<Int>()
-            val defaultPx = with(density) { 94.dp.roundToPx() }
+            // 58dp: the single-line composer row (Stoa has no drag handle) — the default seed.
+            val defaultPx = with(density) { 58.dp.roundToPx() }
 
             // A slot with no per-room hint (a never-settled room) must still settle the composer at
             // the single-line default on frame 1 — never 0, which would stretch the timeline and the
