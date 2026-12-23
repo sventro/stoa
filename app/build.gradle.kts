@@ -78,6 +78,11 @@ android {
 
         androidResources {
             localeFilters += locales
+            // FORK (Stoa): the element-call webview ships JS source maps (~18 MB raw, ~4 MB
+            // compressed in the APK) that nothing on-device reads — keep them out of the APK.
+            // Same aapt pattern syntax as the default list; the defaults are repeated so they
+            // are not lost by overriding the property.
+            ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.map"
         }
     }
 
@@ -234,7 +239,11 @@ android {
         )
 
         jniLibs {
-            useLegacyPackaging = project.findProperty("useLegacyPackaging")?.toString()?.toBoolean()
+            // FORK (Stoa): compress the native libs inside the APK by default. They are ~110 MB
+            // and AGP stores them uncompressed (useLegacyPackaging=false); compressing them cuts
+            // the release APK from ~144 MB to roughly a third less. Android extracts them at
+            // install time; pass -PuseLegacyPackaging=false to get the uncompressed layout back.
+            useLegacyPackaging = project.findProperty("useLegacyPackaging")?.toString()?.toBoolean() ?: true
         }
     }
 }
