@@ -773,8 +773,13 @@ private fun Modifier.drawInlineCodeBackgrounds(
             val lineStart = maxOf(range.start, layout.getLineStart(line))
             val lineEnd = minOf(range.end, layout.getLineEnd(line, visibleEnd = true))
             if (lineEnd <= lineStart) continue
-            val startX = layout.getHorizontalPosition(lineStart, usePrimaryDirection = true)
-            val endX = layout.getHorizontalPosition(lineEnd, usePrimaryDirection = true)
+            // FORK (Stoa): getHorizontalPosition(offset) picks the line by that offset, and an
+            // offset equal to a line's end resolves to the NEXT line — so using it for lineEnd
+            // collapsed every non-final line of a wrapped code span to the next line's left edge
+            // (a sliver box, or a box over the text before the code). Ask for the bounding boxes
+            // of the first and last characters of this line's segment instead.
+            val startX = layout.getBoundingBox(lineStart).left
+            val endX = layout.getBoundingBox(lineEnd - 1).right
             val left = minOf(startX, endX) - horizontalPadding
             val right = maxOf(startX, endX) + horizontalPadding
             val topLeft = Offset(left, layout.getLineTop(line))
