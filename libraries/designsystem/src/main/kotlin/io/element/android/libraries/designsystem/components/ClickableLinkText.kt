@@ -148,6 +148,11 @@ fun ClickableLinkText(
     )
 }
 
+/** Characters that could be part of the same token as a detected URL (handles, words, paths). */
+private fun Char.isUrlTokenChar(): Boolean =
+    isLetterOrDigit() || this == '@' || this == '#' || this == '.' || this == '/' ||
+        this == ':' || this == '-' || this == '_' || this == '+' || this == '~'
+
 fun AnnotatedString.linkify(linkStyle: SpanStyle): AnnotatedString {
     val original = this
     val spannable = SpannableString.valueOf(this.text)
@@ -162,8 +167,12 @@ fun AnnotatedString.linkify(linkStyle: SpanStyle): AnnotatedString {
             if (original.getLinkAnnotations(start, end).isEmpty() &&
                 original.getStringAnnotations(LINK_TAG, start, end).isEmpty() &&
                 original.getStringAnnotations("inline_code", start, end).isEmpty()) {
-                // Prevent linkifying domains in user or room handles (@user:domain.com, #room:domain.com)
-                if (start > 0 && !spannable[start - 1].isWhitespace()) continue
+                // FORK (Stoa): a bare URL only counts when it stands on its own. Skip only when the
+                // character before it could belong to the same token — a handle (@user:domain.com,
+                // #room:domain.com) or the middle of another word/URL. Brackets, quotes and
+                // punctuation are allowed, so "(https://…)", "see: https://…" and "— https://…"
+                // are linkified instead of being dropped (they used to be missed).
+                if (start > 0 && spannable[start - 1].isUrlTokenChar()) continue
 
                 addStyle(
                     start = start,
